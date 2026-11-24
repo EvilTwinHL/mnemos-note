@@ -12,6 +12,7 @@ const CFG = {
   name: 'Mnemos Note',
   appUrl: 'https://mnemos-note-app.mvoron.workers.dev', // публічна веб-версія (кнопка «Спробувати»)
   githubUrl: 'https://github.com/EvilTwinHL/mnemos-note', // коли з'явиться репозиторій, вкажіть адресу: з'являться кнопки GitHub
+  winUrl: 'https://mynote.mvoron.workers.dev/updates/Mnemos-Note-setup.exe', // інсталятор Windows: стала адреса, її оновлює scripts/publish-update.mjs
   siteUrl: '', // адреса сайту для канонічних посилань, коли буде відома
 }
 
@@ -27,6 +28,7 @@ const T = {
       p: 'Швидкий редактор, щоденник і теки. Усе зберігається на вашому пристрої та працює без інтернету, а синхронізація йде через ваш власний безкоштовний сервер.',
       open: 'Відкрити веб-версію',
       gh: 'Код на GitHub',
+      win: 'Завантажити для Windows',
       note: 'Встановлюється на iPhone й Android як застосунок, є версія для Windows.',
     },
     screens: { h2: 'Спокійний інтерфейс, однаковий усюди', p: 'Світла й темна теми, компактний вигляд на комп\'ютері та зручний мобільний.', cap1: 'Комп\'ютер', cap2: 'Телефон' },
@@ -59,8 +61,10 @@ const T = {
       ],
       have: 'Є',
       soon: 'Скоро',
+      get: 'Завантажити .exe',
+      smart: 'Інсталятор поки без платного сертифіката розробника, тому Windows може показати «Windows захистила ваш ПК». Натисніть «Докладніше», потім «Все одно запустити». Застосунок оновлюватиметься сам.',
     },
-    roadmap: { h2: 'Далі', items: ['Англійський інтерфейс', 'Нагадування на iPhone', 'Наскрізне шифрування синхронізації', 'Публічний демо-сервер'] },
+    roadmap: { h2: 'Далі', items: ['Застосунок для Linux', 'Зберігання в теці чи на Google Диску (за бажанням)', 'Магазини застосунків'] },
     foot: { license: 'Ліцензія AGPL-3.0', made: 'Зроблено в Україні', build: 'Сайт у розробці: скріншоти показують інтерфейс українською.' },
   },
   en: {
@@ -74,6 +78,7 @@ const T = {
       p: 'A fast editor, a diary and folders. Everything lives on your device and works offline, while sync runs through your own free server.',
       open: 'Open the web app',
       gh: 'Code on GitHub',
+      win: 'Download for Windows',
       note: 'Installs on iPhone and Android as an app; a Windows version is available.',
     },
     screens: { h2: 'A calm interface, the same everywhere', p: 'Light and dark themes, a compact desktop layout and a comfortable mobile one.', cap1: 'Desktop', cap2: 'Phone' },
@@ -106,8 +111,10 @@ const T = {
       ],
       have: 'Available',
       soon: 'Soon',
+      get: 'Download .exe',
+      smart: 'The installer does not have a paid developer certificate yet, so Windows may show “Windows protected your PC”. Click “More info”, then “Run anyway”. The app updates itself afterwards.',
     },
-    roadmap: { h2: 'Coming next', items: ['English interface', 'iPhone reminders', 'End-to-end encrypted sync', 'Public demo server'] },
+    roadmap: { h2: 'Coming next', items: ['Linux app', 'Storage in a folder or Google Drive (optional)', 'App stores'] },
     foot: { license: 'AGPL-3.0 license', made: 'Made in Ukraine', build: 'Work in progress: screenshots show the Ukrainian interface for now.' },
   },
 }
@@ -158,6 +165,7 @@ ${canon}
   <p class="lead">${t.hero.p}</p>
   <div class="cta">
     <a class="btn primary" href="${CFG.appUrl}">${t.hero.open}</a>
+    <a class="btn" href="${CFG.winUrl}">${t.hero.win}</a>
     ${gh ? `<a class="btn" href="${gh}">${t.hero.gh}</a>` : ''}
   </div>
   <p class="small">${t.hero.note}</p>
@@ -197,9 +205,10 @@ ${canon}
   <h2>${t.platforms.h2}</h2>
   <div class="grid plat">
     ${t.platforms.items
-      .map(([n, d, s]) => `<article class="card"><h3>${esc(n)}</h3><p>${esc(d)}</p><span class="tag ${s === 'soon' ? 'soon' : 'ok'}">${s === 'soon' ? t.platforms.soon : t.platforms.have}</span></article>`)
+      .map(([n, d, s]) => `<article class="card"><h3>${esc(n)}</h3><p>${esc(d)}</p><span class="tag ${s === 'soon' ? 'soon' : 'ok'}">${s === 'soon' ? t.platforms.soon : t.platforms.have}</span>${n === 'Windows' ? ` <a class="tag dl" href="${CFG.winUrl}">${t.platforms.get}</a>` : ''}</article>`)
       .join('\n    ')}
   </div>
+  <p class="small">${t.platforms.smart}</p>
 </section>
 
 <section class="band">
@@ -286,6 +295,8 @@ h3{margin:0 0 6px;font-size:17px}
 .tag{display:inline-block;margin-top:12px;padding:2px 10px;border-radius:999px;font-size:12px;font-weight:600}
 .tag.ok{background:color-mix(in srgb,var(--ok) 18%,transparent);color:var(--ok)}
 .tag.soon{background:var(--fl2);color:var(--ink2)}
+.tag.dl{background:var(--inv);color:var(--oninv);text-decoration:none}
+.tag.dl:hover{opacity:.85}
 .road{list-style:none;display:flex;gap:12px;flex-wrap:wrap;justify-content:center;padding:0;margin:24px 0 0}
 .road li{background:var(--bg);border:1px solid var(--bd);border-radius:999px;padding:8px 18px}
 footer{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;padding:28px max(20px,calc(50% - 560px));color:var(--ink2);font-size:14px}
@@ -301,7 +312,7 @@ const PRIVACY = {
       ['Що це', 'Mnemos Note це застосунок для нотаток з відкритим кодом. Публічний сервер https://mnemos-note-app.mvoron.workers.dev надається безкоштовно, без гарантій, і може змінюватись.'],
       ['Які дані ми отримуємо', 'Під час входу через Google ми отримуємо лише ім\'я, адресу електронної пошти й фото профілю вашого акаунта Google. Пароль Google нам не передається. Також зберігається все, що ви самі додаєте: нотатки, теки, картинки, налаштування й записи щоденника.'],
       ['Навіщо', 'Лише для роботи застосунку: щоб відрізнити ваш профіль від інших і синхронізувати нотатки між вашими пристроями. Ми не показуємо рекламу, не продаємо дані й не передаємо їх третім особам, крім хмарної платформи Cloudflare, на якій працює сервер.'],
-      ['Де зберігаються', 'Нотатки лежать у базі Cloudflare D1 і в самому вашому пристрої. Зараз вони зберігаються на сервері у відкритому вигляді (наскрізне шифрування у планах). Окремі нотатки можна захистити паролем: тоді на сервері лежить лише шифртекст.'],
+      ['Де зберігаються', 'Нотатки лежать у базі Cloudflare D1 і в самому вашому пристрої. За замовчуванням вони зберігаються на сервері у відкритому вигляді, але ви можете ввімкнути наскрізне шифрування (Налаштування → Профіль → Шифрування): тоді на сервері лежить лише шифртекст, а ключ є тільки на ваших пристроях. Окремі нотатки можна захистити паролем: тоді на сервері лежить лише шифртекст.'],
       ['Ліміти', 'Для кожного профілю діє ліміт: 50 МБ даних і 5000 нотаток.'],
       ['Видалення', 'Ви можете в будь-який час вилучити свої нотатки в застосунку або видалити профіль, написавши запит у розділі Issues репозиторію проєкту. Профіль і всі його дані буде видалено з сервера.'],
       ['Власний сервер', 'Якщо ви розгорнули власний сервер за інструкцією, ваші дані лежать лише у вашому акаунті Cloudflare, і ми їх не бачимо.'],
@@ -315,7 +326,7 @@ const PRIVACY = {
       ['What this is', 'Mnemos Note is an open-source notes app. The public server at https://mnemos-note-app.mvoron.workers.dev is provided for free, without guarantees, and may change.'],
       ['What data we receive', 'When you sign in with Google we receive only the name, e-mail address and profile photo of your Google account. We do not receive your Google password. We also store everything you add yourself: notes, folders, images, settings and diary entries.'],
       ['Why', 'Only to run the app: to tell your profile apart from others and to sync notes between your devices. We show no ads, do not sell data and do not share it with third parties, except the Cloudflare platform that the server runs on.'],
-      ['Where it is stored', 'Notes are kept in a Cloudflare D1 database and on your own device. Today they are stored on the server in readable form (end-to-end encryption is planned). You can protect individual notes with a password: then the server keeps only ciphertext.'],
+      ['Where it is stored', 'Notes are kept in a Cloudflare D1 database and on your own device. By default they are stored on the server in readable form, but you can turn on end-to-end encryption (Settings → Profile → Encryption): then the server holds only ciphertext and the key exists only on your devices. You can protect individual notes with a password: then the server keeps only ciphertext.'],
       ['Limits', 'Every profile has a limit: 50 MB of data and 5000 notes.'],
       ['Deletion', 'You can remove your notes in the app at any time, or have your profile deleted by opening a request in the Issues section of the project repository. The profile and all its data will be removed from the server.'],
       ['Your own server', 'If you deployed your own server using the guide, your data lives only in your Cloudflare account and we cannot see it.'],

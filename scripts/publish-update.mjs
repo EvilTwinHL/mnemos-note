@@ -37,6 +37,8 @@ mkdirSync(dir, { recursive: true })
 // Інсталятор повний, тож тримаємо лише останній
 for (const f of readdirSync(dir)) if (f.endsWith('.exe')) rmSync(join(dir, f))
 copyFileSync(built, join(dir, name))
+// Стала адреса для сайту й README: щоб посилання на завантаження не застарівало з новою версією
+copyFileSync(built, join(dir, 'Mnemos-Note-setup.exe'))
 
 const manifest = {
   version,
