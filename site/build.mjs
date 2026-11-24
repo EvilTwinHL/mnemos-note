@@ -209,6 +209,7 @@ ${canon}
 <footer>
   <span>${CFG.name} · ${t.foot.license}</span>
   <span>${t.foot.made} 🇺🇦</span>
+  <a href="privacy/">${l === 'uk' ? 'Політика приватності' : 'Privacy policy'}</a>
   <a href="../${other}/">${other === 'uk' ? 'Українська' : 'English'}</a>
 </footer>
 </body>
@@ -275,6 +276,49 @@ footer{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;paddin
 @media (max-width:640px){section{padding-block:52px}.nav nav a:not(.lang){display:none}.phone{width:230px}}
 `
 
+
+const PRIVACY = {
+  uk: {
+    title: 'Політика приватності: Mnemos Note',
+    h1: 'Політика приватності',
+    body: [
+      ['Що це', 'Mnemos Note це застосунок для нотаток з відкритим кодом. Публічний сервер https://mnemos-note-app.mvoron.workers.dev надається безкоштовно, без гарантій, і може змінюватись.'],
+      ['Які дані ми отримуємо', 'Під час входу через Google ми отримуємо лише ім\'я, адресу електронної пошти й фото профілю вашого акаунта Google. Пароль Google нам не передається. Також зберігається все, що ви самі додаєте: нотатки, теки, картинки, налаштування й записи щоденника.'],
+      ['Навіщо', 'Лише для роботи застосунку: щоб відрізнити ваш профіль від інших і синхронізувати нотатки між вашими пристроями. Ми не показуємо рекламу, не продаємо дані й не передаємо їх третім особам, крім хмарної платформи Cloudflare, на якій працює сервер.'],
+      ['Де зберігаються', 'Нотатки лежать у базі Cloudflare D1 і в самому вашому пристрої. Зараз вони зберігаються на сервері у відкритому вигляді (наскрізне шифрування у планах). Окремі нотатки можна захистити паролем: тоді на сервері лежить лише шифртекст.'],
+      ['Ліміти', 'Для кожного профілю діє ліміт: 50 МБ даних і 5000 нотаток.'],
+      ['Видалення', 'Ви можете в будь-який час вилучити свої нотатки в застосунку або видалити профіль, написавши запит у розділі Issues репозиторію проєкту. Профіль і всі його дані буде видалено з сервера.'],
+      ['Власний сервер', 'Якщо ви розгорнули власний сервер за інструкцією, ваші дані лежать лише у вашому акаунті Cloudflare, і ми їх не бачимо.'],
+      ['Зв\'язок', 'Питання та запити: розділ Issues репозиторію проєкту.'],
+    ],
+  },
+  en: {
+    title: 'Privacy policy: Mnemos Note',
+    h1: 'Privacy policy',
+    body: [
+      ['What this is', 'Mnemos Note is an open-source notes app. The public server at https://mnemos-note-app.mvoron.workers.dev is provided for free, without guarantees, and may change.'],
+      ['What data we receive', 'When you sign in with Google we receive only the name, e-mail address and profile photo of your Google account. We do not receive your Google password. We also store everything you add yourself: notes, folders, images, settings and diary entries.'],
+      ['Why', 'Only to run the app: to tell your profile apart from others and to sync notes between your devices. We show no ads, do not sell data and do not share it with third parties, except the Cloudflare platform that the server runs on.'],
+      ['Where it is stored', 'Notes are kept in a Cloudflare D1 database and on your own device. Today they are stored on the server in readable form (end-to-end encryption is planned). You can protect individual notes with a password: then the server keeps only ciphertext.'],
+      ['Limits', 'Every profile has a limit: 50 MB of data and 5000 notes.'],
+      ['Deletion', 'You can remove your notes in the app at any time, or have your profile deleted by opening a request in the Issues section of the project repository. The profile and all its data will be removed from the server.'],
+      ['Your own server', 'If you deployed your own server using the guide, your data lives only in your Cloudflare account and we cannot see it.'],
+      ['Contact', 'Questions and requests: the Issues section of the project repository.'],
+    ],
+  },
+}
+
+function privacyPage(l) {
+  const p = PRIVACY[l]
+  const gh = CFG.githubUrl ? `<p class="small"><a href="${CFG.githubUrl}/issues">${CFG.githubUrl}/issues</a></p>` : ''
+  return `<!doctype html>
+<html lang="${l}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(p.title)}</title>
+<meta name="color-scheme" content="light dark"><link rel="icon" href="../assets/favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="../assets/site.css"></head>
+<body><header class="nav"><a class="brand" href="./"><img src="../assets/favicon.svg" alt="" width="28" height="28"><span>${CFG.name}</span></a></header>
+<main><section style="max-width:760px;margin:0 auto"><h1 style="max-width:none">${esc(p.h1)}</h1>
+${p.body.map(([h, t]) => `<h3>${esc(h)}</h3><p>${esc(t)}</p>`).join('\n')}${gh}</section></main></body></html>
+`
+}
 rmSync(out, { recursive: true, force: true })
 mkdirSync(join(out, 'assets'), { recursive: true })
 mkdirSync(join(out, 'uk'), { recursive: true })
@@ -287,6 +331,10 @@ if (existsSync(fonts)) {
 }
 cpSync(join(root, '..', 'public', 'favicon.svg'), join(out, 'assets', 'favicon.svg'))
 writeFileSync(join(out, 'assets', 'site.css'), css)
+mkdirSync(join(out, 'uk', 'privacy'), { recursive: true })
+mkdirSync(join(out, 'en', 'privacy'), { recursive: true })
+writeFileSync(join(out, 'uk', 'privacy', 'index.html'), privacyPage('uk').replaceAll('../assets', '../../assets').replace('href="./"', 'href="../"'))
+writeFileSync(join(out, 'en', 'privacy', 'index.html'), privacyPage('en').replaceAll('../assets', '../../assets').replace('href="./"', 'href="../"'))
 writeFileSync(join(out, 'uk', 'index.html'), page('uk'))
 writeFileSync(join(out, 'en', 'index.html'), page('en'))
 // Корінь: за мовою браузера веде на /uk/ або /en/ (без JS лишається посилання)

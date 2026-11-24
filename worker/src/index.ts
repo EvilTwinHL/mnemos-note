@@ -15,7 +15,7 @@ import { AuthError, googleEnabled, verifyGoogleIdToken, type GoogleEnv, type Goo
 import { clampStamp, mergeNote, stamp, type Entity } from './merge'
 
 /** Версія сервера й опис змін: docs/CHANGELOG-server.md. Змінюйте разом із журналом. */
-const SERVER_VERSION = '0.8.0'
+const SERVER_VERSION = '0.8.1'
 const SERVER_NAME = 'Mnemos Note sync'
 
 import { sendPush, type VapidKeys } from './webpush'
@@ -898,7 +898,8 @@ export default {
         '/admin/state', '/admin/allow', '/admin/unallow', '/admin/open', '/admin/role',
       ]
       if (!known.includes(path)) return json({ error: 'Не знайдено' }, 404)
-      if (!env.SYNC_TOKEN) return json({ error: 'Сервер ще не налаштований: немає SYNC_TOKEN' }, 503)
+      // Головний ключ SYNC_TOKEN необов'язковий: публічний сервер працює лише з входом через Google
+      if (!env.SYNC_TOKEN && !googleEnabled(env)) return json({ error: 'Сервер ще не налаштований: немає ні SYNC_TOKEN, ні GOOGLE_CLIENT_ID' }, 503)
       const caller = await authenticate(req, env)
       if (!caller) return json({ error: 'Невірний ключ' }, 401)
       const owner = caller.owner
