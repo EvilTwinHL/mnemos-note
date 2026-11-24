@@ -1,4 +1,4 @@
-## 0.42.0 «Hermes» · release date to be set
+## 0.42.0 «Hermes» · 24.11.2026
 ### Added
 - Push reminders: Settings → Notifications → ## 0.41.0 «Athena» · 24.11.2026
 ### Added

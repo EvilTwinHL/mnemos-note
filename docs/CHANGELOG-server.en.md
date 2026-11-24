@@ -4,7 +4,7 @@ The server version is in `worker/src/index.ts` (`SERVER_VERSION`) and available 
 The server is versioned separately from the web version and the Windows app. Significant releases have a codename (see [VERSIONING.md](VERSIONING.md)).
 Entries before 0.6.0 were restored retrospectively from the development history, so no dates are given.
 
-## 0.8.0 «Hermes» · release date to be set
+## 0.8.0 «Hermes» · 24.11.2026
 ### Added
 - Web Push: the server sends note reminders on a timer (cron every minute) to devices that turned push on, even when the app is closed. New addresses `/push/key`, `/push/subscribe`, `/push/unsubscribe`; tables `push_subs` and `reminders` (migration `worker/migrations/002-push.sql`); secrets `VAPID_PUBLIC` and `VAPID_PRIVATE`. See docs/PUSH.md.
 
