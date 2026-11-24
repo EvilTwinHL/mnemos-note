@@ -5,7 +5,9 @@ Write in a fast Markdown editor, keep everything on your own device, and sync th
 
 🇺🇦 [Українська версія](README.uk.md)
 
-> Status: pre-1.0, used daily by its author. Interface language: Ukrainian (English is the next milestone, see the roadmap).
+> Status: pre-1.0, used daily by its author. Interface: Ukrainian and English. Free and non-profit: any money would go only to servers and domains.
+>
+> **Honest note:** the author is not a developer, and most of the code was written by an AI (Claude). It works, but it needs experienced engineers: see [How to help](#how-to-help).
 
 ## Features
 
@@ -22,8 +24,8 @@ Write in a fast Markdown editor, keep everything on your own device, and sync th
 ## Quick start (development)
 
 ```bash
-git clone https://github.com/EvilTwinHL/mynote.git
-cd mynote
+git clone https://github.com/EvilTwinHL/mnemos-note.git
+cd mnemos-note
 npm install
 npm run dev          # http://localhost:5173
 ```
@@ -42,15 +44,32 @@ Without a server the app works fully offline on one device. To sync devices, run
 | `worker/` | Sync server (Cloudflare Worker + D1) and its tests |
 | `docs/` | Design notes, module API, release process |
 
+## Known limitations
+
+Please read these before relying on the app:
+
+- **Push reminders can be late.** The server checks reminders on a timer once a minute (the minimum Cloudflare allows), and delivery through Google/Apple adds more. Expect up to a minute or two, not exact-to-the-second.
+- **The public server has no custom domain yet.** It runs on a `workers.dev` address, and Google's sign-in screen shows a warning because the app is not verified. A custom domain would fix both.
+- **The public server is free but limited:** 50 MB and 5,000 notes per profile. Your own server has no such limits.
+- **End-to-end encryption is optional and has not been independently audited.** It is irreversible once enabled, and if you lose both the passphrase and the recovery key, the data cannot be restored. Share links stay readable by the server.
+- **The Windows installer is unsigned,** so SmartScreen warns on first run. The Linux build is not tested. There are no App Store / Google Play versions yet; on phones, install the PWA from the browser.
+- **Pre-1.0:** keep exports/backups of important notes.
+
 ## Roadmap
 
-English interface · Linux builds · Web Push reminders for iPhone · end-to-end encrypted sync (default on for hosted servers) ·
-optional Google Drive / folder storage · public demo server · website.
+Linux app · optional Google Drive / folder storage · App Store and Google Play · custom domain · plugins.
+Done: English interface, Web Push, end-to-end encrypted sync, public server, website.
 
-## Contributing
+## How to help
 
-Issues and pull requests are welcome. Read [CONTRIBUTING.md](CONTRIBUTING.md) first.
-Security problems: see [SECURITY.md](SECURITY.md).
+This is a free, non-profit project built to be a simple, modular notes app that suits anyone (Google Keep is not really a notebook, Apple Notes lives only in Apple's world, Notion is heavy, Obsidian can be too complex). Every user picks their own set of modules; plugins may follow.
+
+**You do not have to write code.** We need code and architecture review, a look at the encryption, a Linux build, publishing to the stores, UX/design, testing on real devices, translations, documentation and help with a custom domain.
+
+- Start with the issues labelled [`good first issue`](https://github.com/EvilTwinHL/mnemos-note/labels/good%20first%20issue) or [`help wanted`](https://github.com/EvilTwinHL/mnemos-note/labels/help%20wanted).
+- Read [CONTRIBUTING.md](CONTRIBUTING.md): how to run the project, where things are, how to test.
+- Not sure where to begin? Open an issue and tell us what you are good at.
+- Security problems: see [SECURITY.md](SECURITY.md).
 
 ## License
 
