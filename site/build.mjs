@@ -64,7 +64,7 @@ const T = {
       get: 'Завантажити .exe',
       smart: 'Інсталятор поки без платного сертифіката розробника, тому Windows може показати «Windows захистила ваш ПК». Натисніть «Докладніше», потім «Все одно запустити». Застосунок оновлюватиметься сам.',
     },
-    roadmap: { h2: 'Далі', items: ['Застосунок для Linux', 'Зберігання в теці чи на Google Диску (за бажанням)', 'Магазини застосунків'] },
+    roadmap: { h2: 'Далі', items: ['Застосунок для Linux', 'Google Play (Android)', 'App Store (iPhone)'] },
     foot: { license: 'Ліцензія AGPL-3.0', made: 'Зроблено в Україні', build: 'Сайт у розробці: скріншоти показують інтерфейс українською.' },
   },
   en: {
@@ -114,7 +114,7 @@ const T = {
       get: 'Download .exe',
       smart: 'The installer does not have a paid developer certificate yet, so Windows may show “Windows protected your PC”. Click “More info”, then “Run anyway”. The app updates itself afterwards.',
     },
-    roadmap: { h2: 'Coming next', items: ['Linux app', 'Storage in a folder or Google Drive (optional)', 'App stores'] },
+    roadmap: { h2: 'Coming next', items: ['Linux app', 'Google Play (Android)', 'App Store (iPhone)'] },
     foot: { license: 'AGPL-3.0 license', made: 'Made in Ukraine', build: 'Work in progress: screenshots show the Ukrainian interface for now.' },
   },
 }

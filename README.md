@@ -57,7 +57,7 @@ Please read these before relying on the app:
 
 ## Roadmap
 
-Linux app · optional Google Drive / folder storage · App Store and Google Play · custom domain · plugins.
+The main goal is full native apps for every platform: Linux app · Google Play (Android) · App Store (iPhone) · custom domain · plugins. Optional Google Drive / folder storage is a lower priority.
 Done: English interface, Web Push, end-to-end encrypted sync, public server, website.
 
 ## How to help
