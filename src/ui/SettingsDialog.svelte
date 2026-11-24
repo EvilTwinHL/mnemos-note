@@ -6,7 +6,7 @@
   import { notifyState, testNotification, type NotifyState } from '../core/reminders'
   import { app, notify, setFont, setNoteFont, setProfile, setRemindUi, setTheme, UI_FONTS } from '../core/store.svelte'
   import { PREF_GROUPS, prefsState, setSyncGroup } from '../core/prefs.svelte'
-  import { account, signOut, sync } from '../core/sync.svelte'
+  import { account, disablePush, enablePush, pushActive, pushSupported, signOut, sync } from '../core/sync.svelte'
   import { exportJson, exportZip } from '../core/transfer'
   import { checkForUpdate, installUpdate, updater } from '../core/updater.svelte'
   import { buildDate, isTauri, webVersion, windowsVersion } from '../core/version'
@@ -129,6 +129,22 @@
             ? tt('Цей браузер не підтримує системні сповіщення')
             : tt('Дозвіл ще не надано: натисніть «Надіслати пробне сповіщення»'),
   )
+  let pushOn = $state(pushActive())
+  let pushBusy = $state(false)
+  let pushMsg = $state('')
+  async function togglePush() {
+    pushBusy = true
+    pushMsg = ''
+    if (pushOn) {
+      await disablePush()
+      pushOn = false
+    } else {
+      const why = await enablePush()
+      pushOn = !why
+      pushMsg = why ?? ''
+    }
+    pushBusy = false
+  }
   async function testNotify() {
     const why = await testNotification()
     refreshNs()
@@ -323,8 +339,23 @@
         <p class="st"><i class="dot" class:ok={ns?.state === 'granted'} class:err={ns?.state === 'denied'}></i>{nsText}</p>
         <div class="row"><button class="bt" onclick={testNotify}><Icon name="bell" size={16} />{tt('Надіслати пробне сповіщення')}</button></div>
         <p class="hint">{tt('Нагадування показуються на пристрої, де застосунок відкритий. У Windows сповіщення йдуть через систему: перевірте, що не ввімкнено режим «Не турбувати» чи «Фокусування».')}</p>
-        <p class="hint">{tt('На iPhone сповіщення працюють у застосунку, доданому на екран «Початок». Коли екран заблоковано, iOS зупиняє застосунок і сповіщення не прийде, доки ви його не розблокуєте. Щоб нагадувало й із заблокованим екраном, потрібні push-повідомлення із сервера.')}</p>
+        <p class="hint">{tt('На iPhone сповіщення працюють у застосунку, доданому на екран «Початок». Щоб нагадування приходили й із закритим застосунком, увімкніть push нижче.')}</p>
       </div>
+      {#if pushSupported()}
+        <div class="grp">
+          <span class="lb">{tt('Push-сповіщення (iPhone, коли застосунок закрито)')}</span>
+          <p class="st"><i class="dot" class:ok={pushOn}></i>{pushOn ? tt('Push увімкнено: нагадування прийде, навіть коли застосунок закрито.') : tt('Push вимкнено на цьому пристрої.')}</p>
+          <div class="row">
+            {#if pushOn}
+              <button class="bt" onclick={togglePush}>{tt('Вимкнути push на цьому пристрої')}</button>
+            {:else}
+              <button class="bt" onclick={togglePush} disabled={pushBusy}><Icon name="bell" size={16} />{tt('Увімкнути push на цьому пристрої')}</button>
+            {/if}
+          </div>
+          {#if pushMsg}<p class="hint" role="alert">{pushMsg}</p>{/if}
+          <p class="hint">{tt('Сервер надсилає нагадування нотаток; події щоденника поки нагадують лише коли застосунок відкрито.')}</p>
+        </div>
+      {/if}
       <div class="grp">
         <span class="lb">{tt('Нагадування в нотатці')}</span>
         <label class="mr">

@@ -4,6 +4,10 @@ The server version is in `worker/src/index.ts` (`SERVER_VERSION`) and available 
 The server is versioned separately from the web version and the Windows app. Significant releases have a codename (see [VERSIONING.md](VERSIONING.md)).
 Entries before 0.6.0 were restored retrospectively from the development history, so no dates are given.
 
+## 0.8.0 «Hermes» · release date to be set
+### Added
+- Web Push: the server sends note reminders on a timer (cron every minute) to devices that turned push on, even when the app is closed. New addresses `/push/key`, `/push/subscribe`, `/push/unsubscribe`; tables `push_subs` and `reminders` (migration `worker/migrations/002-push.sql`); secrets `VAPID_PUBLIC` and `VAPID_PRIVATE`. See docs/PUSH.md.
+
 ## 0.7.0 «Agora» · 24.11.2026
 ### Added
 - Per-profile limits for a public server: the variables `QUOTA_MB` (size of notes and files) and `QUOTA_NOTES` (number of notes). Not set: no limits (your own server). After the limit new and changed notes are not accepted, reading and deleting work; the app shows a message.

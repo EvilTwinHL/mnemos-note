@@ -37,6 +37,7 @@ $cfg = 'worker/wrangler.jsonc'
 npx wrangler d1 execute mynote --local --persist-to $state --config $cfg --file (Join-Path $state 'old.sql') | Out-Null
 npx wrangler d1 execute mynote --local --persist-to $state --config $cfg --file (Join-Path $state 'seed.sql') | Out-Null
 npx wrangler d1 execute mynote --local --persist-to $state --config $cfg --file worker/migrations/001-profiles.sql | Out-Null
+npx wrangler d1 execute mynote --local --persist-to $state --config $cfg --file worker/migrations/002-push.sql | Out-Null
 Write-Host 'Міграція застосована'
 
 $server = Start-Process -FilePath npx.cmd -ArgumentList @('wrangler', 'dev', '--local', '--port', '8787', '--persist-to', $state, '--config', $cfg,

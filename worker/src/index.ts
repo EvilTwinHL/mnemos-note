@@ -15,8 +15,10 @@ import { AuthError, googleEnabled, verifyGoogleIdToken, type GoogleEnv, type Goo
 import { clampStamp, mergeNote, stamp, type Entity } from './merge'
 
 /** Версія сервера й опис змін: docs/CHANGELOG-server.md. Змінюйте разом із журналом. */
-const SERVER_VERSION = '0.7.0'
+const SERVER_VERSION = '0.8.0'
 const SERVER_NAME = 'Mnemos Note sync'
+
+import { sendPush, type VapidKeys } from './webpush'
 
 interface Env extends GoogleEnv {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -25,6 +27,9 @@ interface Env extends GoogleEnv {
   /** Публічний сервер: ліміти на профіль. Не задано = без обмежень (власний сервер) */
   QUOTA_MB?: string
   QUOTA_NOTES?: string
+  /** Web Push: відкритий ключ VAPID і секретний ключ у форматі JWK (див. docs/PUSH.md) */
+  VAPID_PUBLIC?: string
+  VAPID_PRIVATE?: string
 }
 
 interface Tombstone {
@@ -195,6 +200,21 @@ const VERSION_GAP = 5 * 60_000
 const VERSION_KEEP = 50
 const VERSION_DAYS = 90
 
+/** Нагадування нотатки для розсилки push: рядок є, поки нагадування не спрацювало; змінилось чи знято, рядок оновлюється або видаляється */
+function remindStmts(db: Env['DB'], owner: string, id: string, data: Entity) {
+  const meta = (data as { meta?: { remind?: { at?: unknown; fired?: unknown } } }).meta
+  const r = meta?.remind
+  if (r && typeof r.at === 'number' && !r.fired) {
+    const title = String((data as { title?: unknown }).title ?? '').slice(0, 120)
+    return [
+      db
+        .prepare('INSERT INTO reminders (owner, note_id, at, title) VALUES (?1, ?2, ?3, ?4) ON CONFLICT(owner, note_id) DO UPDATE SET at = excluded.at, title = excluded.title')
+        .bind(owner, id, r.at, title),
+    ]
+  }
+  return [db.prepare('DELETE FROM reminders WHERE owner = ?1 AND note_id = ?2').bind(owner, id)]
+}
+
 /** Записує нотатки з merge: тексти зливаються, а перед зміною тексту лишається знімок попереднього. Повертає кількість пропущених завеликих */
 async function storeNotes(db: Env['DB'], owner: string, items: Entity[], now: number): Promise<number> {
   let skipped = 0
@@ -224,7 +244,7 @@ async function storeNotes(db: Env['DB'], owner: string, items: Entity[], now: nu
         continue
       }
       if (!s) {
-        stmts.push(db.prepare(upsert('notes')).bind(owner, item.id, json, stamp(data), now))
+        stmts.push(db.prepare(upsert('notes')).bind(owner, item.id, json, stamp(data), now), ...remindStmts(db, owner, item.id, data))
         continue
       }
       const before = String(s.data.text ?? '')
@@ -262,6 +282,7 @@ async function storeNotes(db: Env['DB'], owner: string, items: Entity[], now: nu
                AND NOT EXISTS (SELECT 1 FROM tombstones WHERE owner = ?1 AND id = ?2 AND at >= ?4)`,
           )
           .bind(owner, item.id, json, stamp(data), now, s.ts),
+        ...remindStmts(db, owner, item.id, data),
       )
     }
     const results: { meta?: { changes?: number } }[] = []
@@ -340,7 +361,10 @@ async function handleSync(req: Request, env: Env, owner: string): Promise<Respon
         )
         .bind(owner, t.id, t.kind, t.at, now),
     )
-    if (t.kind === 'note') statements.push(db.prepare('DELETE FROM notes WHERE owner = ?1 AND id = ?2 AND updated <= ?3').bind(owner, t.id, t.at))
+    if (t.kind === 'note') {
+      statements.push(db.prepare('DELETE FROM notes WHERE owner = ?1 AND id = ?2 AND updated <= ?3').bind(owner, t.id, t.at))
+      statements.push(db.prepare('DELETE FROM reminders WHERE owner = ?1 AND note_id = ?2').bind(owner, t.id))
+    }
     else if (t.kind === 'collection') statements.push(db.prepare('DELETE FROM collections WHERE owner = ?1 AND id = ?2 AND updated <= ?3').bind(owner, t.id, t.at))
   }
 
@@ -772,6 +796,61 @@ async function adminOpen(req: Request, env: Env): Promise<Response> {
   return adminState(env)
 }
 
+// ---------- Web Push ----------
+const vapidOf = (env: Env): VapidKeys | null =>
+  env.VAPID_PUBLIC && env.VAPID_PRIVATE ? { publicKey: env.VAPID_PUBLIC, privateJwk: env.VAPID_PRIVATE, subject: 'https://github.com/EvilTwinHL/mnemos-note' } : null
+
+async function pushSubscribe(req: Request, env: Env, owner: string): Promise<Response> {
+  const body = await readBody<{ endpoint?: string; keys?: { p256dh?: string; auth?: string } }>(req)
+  const endpoint = body?.endpoint
+  const p256dh = body?.keys?.p256dh
+  const auth = body?.keys?.auth
+  if (typeof endpoint !== 'string' || !/^https:\/\//.test(endpoint) || endpoint.length > 600 || typeof p256dh !== 'string' || typeof auth !== 'string') {
+    return json({ error: 'Некоректна підписка' }, 400)
+  }
+  await env.DB.prepare('INSERT OR REPLACE INTO push_subs (owner, endpoint, p256dh, auth, created) VALUES (?1, ?2, ?3, ?4, ?5)').bind(owner, endpoint, p256dh, auth, Date.now()).run()
+  return json({ ok: true })
+}
+
+async function pushUnsubscribe(req: Request, env: Env, owner: string): Promise<Response> {
+  const body = await readBody<{ endpoint?: string }>(req)
+  if (typeof body?.endpoint !== 'string') return json({ error: 'Некоректний запит' }, 400)
+  await env.DB.prepare('DELETE FROM push_subs WHERE owner = ?1 AND endpoint = ?2').bind(owner, body.endpoint).run()
+  return json({ ok: true })
+}
+
+/** Таймер (щохвилини): надсилає push про нагадування, час яких настав. Пропущені понад добу не надсилаються */
+async function sendDueReminders(env: Env): Promise<void> {
+  const vapid = vapidOf(env)
+  if (!vapid) return
+  const now = Date.now()
+  const due = (await env.DB.prepare('SELECT owner, note_id, at, title FROM reminders WHERE at <= ?1 ORDER BY at LIMIT 100').bind(now).all()).results as {
+    owner: string
+    note_id: string
+    at: number
+    title: string
+  }[]
+  for (const r of due) {
+    if (now - r.at < 86_400_000) {
+      const subs = (await env.DB.prepare('SELECT endpoint, p256dh, auth FROM push_subs WHERE owner = ?1').bind(r.owner).all()).results as {
+        endpoint: string
+        p256dh: string
+        auth: string
+      }[]
+      const payload = JSON.stringify({ t: r.title, id: r.note_id })
+      for (const s of subs) {
+        try {
+          const status = await sendPush(s, payload, vapid)
+          if (status === 404 || status === 410) await env.DB.prepare('DELETE FROM push_subs WHERE owner = ?1 AND endpoint = ?2').bind(r.owner, s.endpoint).run()
+        } catch {
+          /* служба недоступна: підписку не чіпаємо */
+        }
+      }
+    }
+    await env.DB.prepare('DELETE FROM reminders WHERE owner = ?1 AND note_id = ?2 AND at = ?3').bind(r.owner, r.note_id, r.at).run()
+  }
+}
+
 async function adminRole(req: Request, env: Env): Promise<Response> {
   const body = await readBody<{ id?: string; admin?: boolean }>(req)
   if (!body?.id) return json({ error: 'Не вказано профіль' }, 400)
@@ -796,6 +875,7 @@ export default {
     if (path === '/version' && req.method === 'GET') {
       return new Response(JSON.stringify({ name: SERVER_NAME, version: SERVER_VERSION }), { headers: { 'content-type': 'application/json; charset=utf-8', ...CORS } })
     }
+    if (path === '/push/key' && req.method === 'GET') return json({ key: env.VAPID_PUBLIC ?? null })
     if (req.method !== 'POST' && req.method !== 'GET') return json({ error: 'Не знайдено' }, 404)
 
     try {
@@ -814,7 +894,7 @@ export default {
 
       const known = [
         '/sync', '/pair/create', '/devices', '/devices/revoke', '/versions', '/versions/get', '/versions/save', '/files/put', '/files/get',
-        '/share/create', '/share/revoke', '/me', '/profile/sync', '/ics/fetch',
+        '/share/create', '/share/revoke', '/me', '/profile/sync', '/ics/fetch', '/push/subscribe', '/push/unsubscribe',
         '/admin/state', '/admin/allow', '/admin/unallow', '/admin/open', '/admin/role',
       ]
       if (!known.includes(path)) return json({ error: 'Не знайдено' }, 404)
@@ -837,6 +917,8 @@ export default {
       if (path === '/me' && req.method === 'GET') return await getMe(env, caller)
       if (path === '/profile/sync' && req.method === 'POST') return await profileSync(req, env, caller)
       if (path === '/ics/fetch' && req.method === 'POST') return await icsFetch(req)
+      if (path === '/push/subscribe' && req.method === 'POST') return await pushSubscribe(req, env, owner)
+      if (path === '/push/unsubscribe' && req.method === 'POST') return await pushUnsubscribe(req, env, owner)
 
       if (path.startsWith('/admin/')) {
         const admin = await requireAdmin(env, caller)
@@ -851,5 +933,10 @@ export default {
       if (e instanceof AuthError) return json({ error: e.message }, e.status)
       return json({ error: e instanceof Error ? e.message : 'Помилка сервера' }, 500)
     }
+  },
+
+  /** Таймер Cloudflare (cron у wrangler.jsonc): розсилка push про нагадування */
+  async scheduled(_event: unknown, env: Env): Promise<void> {
+    await sendDueReminders(env)
   },
 }

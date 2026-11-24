@@ -1092,5 +1092,16 @@
  "Мова": "Language",
  "Застосунок перезавантажиться після зміни мови.": "The app will reload after the language is changed.",
  "[картинка]": "[image]",
- "Перевищено ліміт обсягу на сервері. Нові зміни не зберігаються: видаліть непотрібне або зверніться до адміністратора": "The server storage limit is reached. New changes are not saved: delete something or contact the administrator"
+ "Перевищено ліміт обсягу на сервері. Нові зміни не зберігаються: видаліть непотрібне або зверніться до адміністратора": "The server storage limit is reached. New changes are not saved: delete something or contact the administrator",
+ "На iPhone сповіщення працюють у застосунку, доданому на екран «Початок». Щоб нагадування приходили й із закритим застосунком, увімкніть push нижче.": "On iPhone, notifications work in the app added to the Home Screen. To get reminders even when the app is closed, turn on push below.",
+ "Push-сповіщення (iPhone, коли застосунок закрито)": "Push notifications (iPhone, when the app is closed)",
+ "Push увімкнено: нагадування прийде, навіть коли застосунок закрито.": "Push is on: the reminder will arrive even when the app is closed.",
+ "Push вимкнено на цьому пристрої.": "Push is off on this device.",
+ "Вимкнути push на цьому пристрої": "Turn push off on this device",
+ "Увімкнути push на цьому пристрої": "Turn push on for this device",
+ "Сервер надсилає нагадування нотаток; події щоденника поки нагадують лише коли застосунок відкрито.": "The server sends note reminders; diary event reminders still fire only while the app is open.",
+ "Сервер не підтримує push: його ще не налаштовано": "The server does not support push: it is not set up yet",
+ "Цей браузер не підтримує push": "This browser does not support push",
+ "На iPhone спершу додайте застосунок на екран «Початок» (Поділитися → На початковий екран) і відкрийте його звідти.": "On iPhone, first add the app to the Home Screen (Share → Add to Home Screen) and open it from there.",
+ "Дозвіл на сповіщення не надано": "Notification permission was not granted"
 }

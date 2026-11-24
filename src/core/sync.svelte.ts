@@ -316,6 +316,7 @@ export function startSync(): () => void {
       } catch {
         /* ігноруємо */
       }
+      void refreshPush()
       return localizePhoto()
     })
   }
@@ -781,4 +782,87 @@ export async function revokeDevice(id: string): Promise<void> {
   const cfg = readConfig()
   if (!cfg) throw new Error(tt('Синхронізацію не підключено'))
   await api(cfg.url, '/devices/revoke', { token: cfg.token, body: { id } })
+}
+
+// ---------- Web Push (нагадування з закритим застосунком) ----------
+const PUSH_KEY = 'mynote.push'
+
+const b64uToBytes = (s: string): Uint8Array => {
+  const bin = atob(s.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - (s.length % 4)) % 4))
+  return Uint8Array.from(bin, (c) => c.charCodeAt(0))
+}
+
+/** Push доступний у браузері й PWA; у Windows-застосунку нагадування показує сама оболонка */
+export function pushSupported(): boolean {
+  return typeof window !== 'undefined' && !('__TAURI_INTERNALS__' in window) && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window
+}
+
+/** iPhone дає push лише застосунку, доданому на екран «Початок» */
+export function pushNeedsInstall(): boolean {
+  const ios = /iPhone|iPad|iPod/.test(navigator.userAgent)
+  const standalone = matchMedia('(display-mode: standalone)').matches || (navigator as unknown as { standalone?: boolean }).standalone === true
+  return ios && !standalone
+}
+
+export function pushActive(): boolean {
+  try {
+    return localStorage.getItem(PUSH_KEY) === '1' && typeof Notification !== 'undefined' && Notification.permission === 'granted'
+  } catch {
+    return false
+  }
+}
+
+async function pushSubscription(create: boolean): Promise<PushSubscription | null> {
+  const cfg = readConfig()
+  if (!cfg?.token) return null
+  const reg = await navigator.serviceWorker.ready
+  const existing = await reg.pushManager.getSubscription()
+  if (existing || !create) return existing
+  const { key } = await api<{ key: string | null }>(cfg.url, '/push/key', { method: 'GET' })
+  if (!key) throw new Error(tt('Сервер не підтримує push: його ще не налаштовано'))
+  return reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64uToBytes(key) as BufferSource })
+}
+
+/** Вмикає push на цьому пристрої: дозвіл, підписка, реєстрація на сервері. Повертає причину невдачі або null */
+export async function enablePush(): Promise<string | null> {
+  const cfg = readConfig()
+  if (!pushSupported()) return tt('Цей браузер не підтримує push')
+  if (pushNeedsInstall()) return tt('На iPhone спершу додайте застосунок на екран «Початок» (Поділитися → На початковий екран) і відкрийте його звідти.')
+  if (!cfg?.token) return tt('Спершу увійдіть у профіль')
+  try {
+    if ((await Notification.requestPermission()) !== 'granted') return tt('Дозвіл на сповіщення не надано')
+    const sub = await pushSubscription(true)
+    if (!sub) return tt('Спершу увійдіть у профіль')
+    await api(cfg.url, '/push/subscribe', { token: cfg.token, body: sub.toJSON() })
+    localStorage.setItem(PUSH_KEY, '1')
+    return null
+  } catch (e) {
+    return e instanceof Error ? e.message : String(e)
+  }
+}
+
+export async function disablePush(): Promise<void> {
+  const cfg = readConfig()
+  try {
+    localStorage.removeItem(PUSH_KEY)
+    const sub = await pushSubscription(false)
+    if (sub) {
+      if (cfg?.token) await api(cfg.url, '/push/unsubscribe', { token: cfg.token, body: { endpoint: sub.endpoint } }).catch(() => {})
+      await sub.unsubscribe()
+    }
+  } catch {
+    /* ігноруємо */
+  }
+}
+
+/** При запуску: якщо push увімкнено, оновлює підписку на сервері (браузер міг її змінити) */
+export async function refreshPush(): Promise<void> {
+  const cfg = readConfig()
+  if (!pushSupported() || !pushActive() || !cfg?.token) return
+  try {
+    const sub = await pushSubscription(false)
+    if (sub) await api(cfg.url, '/push/subscribe', { token: cfg.token, body: sub.toJSON() })
+  } catch {
+    /* повторимо при наступному запуску */
+  }
 }

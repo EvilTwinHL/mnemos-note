@@ -15,5 +15,7 @@
   ],
   // 2) your Google OAuth "Web application" client id (not a secret)
   "vars": { "GOOGLE_CLIENT_ID": "PUT-YOUR-CLIENT-ID.apps.googleusercontent.com" },
+  // Щохвилини: розсилка Web Push про нагадування (безкоштовний тариф Cloudflare дозволяє cron)
+  "triggers": { "crons": ["* * * * *"] },
   "observability": { "enabled": false }
 }

@@ -1,4 +1,6 @@
-## 0.41.0 «Athena» · 24.11.2026
+## 0.42.0 «Hermes» · release date to be set
+### Added
+- Push reminders: Settings → Notifications → ## 0.41.0 «Athena» · 24.11.2026
 ### Added
 - English interface and a language choice: Settings → Appearance → “Language” (Українська, English). By default the language comes from the browser. The choice syncs with the profile.
 - All app texts, changelogs and templates are translated into English; dates, weekdays, emoji search and public holidays follow the language.

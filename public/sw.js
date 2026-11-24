@@ -1,7 +1,7 @@
 // Сервіс-воркер веб-версії: після першого відкриття застосунок працює без інтернету.
 // Windows-застосунок (Tauri) у ньому не потребує: файли й так лежать локально, тому там воркер
 // сам себе вимикає й чистить кеш (щоб старий кеш не показував застарілу сторінку).
-const CACHE = 'mynote-v3'
+const CACHE = 'mynote-v4'
 const IN_APP = /(^|\.)tauri\.localhost$/.test(self.location.hostname) || self.location.protocol === 'tauri:'
 
 self.addEventListener('install', () => self.skipWaiting())
@@ -23,6 +23,29 @@ if (IN_APP) {
         .keys()
         .then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
         .then(() => self.clients.claim()),
+    )
+  })
+
+  // Web Push: нагадування приходить, навіть коли застосунок закрито (iPhone PWA, Chrome)
+  self.addEventListener('push', (event) => {
+    let d = {}
+    try {
+      d = event.data ? event.data.json() : {}
+    } catch {
+      /* не JSON */
+    }
+    const uk = (self.navigator.language || '').toLowerCase().startsWith('uk')
+    const title = uk ? 'Нагадування' : 'Reminder'
+    event.waitUntil(self.registration.showNotification(title, { body: d.t || '', tag: 'mynote-remind', data: { id: d.id || '' } }))
+  })
+
+  self.addEventListener('notificationclick', (event) => {
+    event.notification.close()
+    event.waitUntil(
+      self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
+        for (const c of list) if ('focus' in c) return c.focus()
+        return self.clients.openWindow('./')
+      }),
     )
   })
 
