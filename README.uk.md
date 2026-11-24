@@ -21,7 +21,7 @@
 ## Швидкий старт (розробка)
 
 ```bash
-git clone https://github.com/<ваш-акаунт>/mynote.git
+git clone https://github.com/EvilTwinHL/mynote.git
 cd mynote
 npm install
 npm run dev          # http://localhost:5173

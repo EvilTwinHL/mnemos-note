@@ -11,7 +11,7 @@ const out = join(root, 'dist')
 const CFG = {
   name: 'Mnemos Note',
   appUrl: 'https://mnemos-note-app.mvoron.workers.dev', // публічна веб-версія (кнопка «Спробувати»)
-  githubUrl: '', // коли з'явиться репозиторій, вкажіть адресу: з'являться кнопки GitHub
+  githubUrl: 'https://github.com/EvilTwinHL/mnemos-note', // коли з'явиться репозиторій, вкажіть адресу: з'являться кнопки GitHub
   siteUrl: '', // адреса сайту для канонічних посилань, коли буде відома
 }
 

@@ -16,7 +16,7 @@ Everything fits the free plan for personal or small-team use (see [Limits](#limi
 ## 1. Get the code
 
 ```bash
-git clone https://github.com/<your-account>/mynote.git
+git clone https://github.com/EvilTwinHL/mynote.git
 cd mynote
 npm install
 npx wrangler login        # opens the browser to authorize wrangler

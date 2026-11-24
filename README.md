@@ -21,7 +21,7 @@ Write in a fast Markdown editor, keep everything on your own device, and sync th
 ## Quick start (development)
 
 ```bash
-git clone https://github.com/<your-account>/mynote.git
+git clone https://github.com/EvilTwinHL/mynote.git
 cd mynote
 npm install
 npm run dev          # http://localhost:5173

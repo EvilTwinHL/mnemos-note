@@ -16,7 +16,7 @@
 ## 1. Отримати код
 
 ```bash
-git clone https://github.com/<ваш-акаунт>/mynote.git
+git clone https://github.com/EvilTwinHL/mynote.git
 cd mynote
 npm install
 npx wrangler login        # відкриє браузер для дозволу
