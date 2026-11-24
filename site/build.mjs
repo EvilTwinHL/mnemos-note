@@ -162,8 +162,8 @@ ${canon}
   </div>
   <p class="small">${t.hero.note}</p>
   <div class="shot hero-shot">
-    <img class="only-light" src="../assets/desktop-light${sfx}.jpg" alt="${CFG.name}: desktop, light theme" width="800" height="506">
-    <img class="only-dark" src="../assets/desktop-dark${sfx}.jpg" alt="${CFG.name}: desktop, dark theme" width="800" height="506">
+    <img class="only-light" src="../assets/desktop-light${sfx}.jpg" alt="${CFG.name}: desktop, light theme" width="1280" height="810">
+    <img class="only-dark" src="../assets/desktop-dark${sfx}.jpg" alt="${CFG.name}: desktop, dark theme" width="1280" height="810">
   </div>
 </section>
 
