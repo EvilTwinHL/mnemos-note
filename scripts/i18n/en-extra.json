@@ -13,5 +13,8 @@
 "Сервер не підтримує push: його ще не налаштовано": "The server does not support push: it is not set up yet",
 "Цей браузер не підтримує push": "This browser does not support push",
 "На iPhone спершу додайте застосунок на екран «Початок» (Поділитися → На початковий екран) і відкрийте його звідти.": "On iPhone, first add the app to the Home Screen (Share → Add to Home Screen) and open it from there.",
-"Дозвіл на сповіщення не надано": "Notification permission was not granted"
+"Дозвіл на сповіщення не надано": "Notification permission was not granted",
+"Видалити профіль і дані на сервері…": "Delete the profile and server data…",
+"Видалити профіль «{email}» і всі його дані на сервері (нотатки, теки, картинки, версії, посилання)? Це не можна скасувати. Нотатки на цьому пристрої лишаться.": "Delete the profile “{email}” and all its data on the server (notes, folders, images, versions, links)? This cannot be undone. Notes on this device will stay.",
+"Остаточно видалити профіль на сервері?": "Delete the profile on the server for good?"
 }

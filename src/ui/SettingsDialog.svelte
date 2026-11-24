@@ -6,7 +6,7 @@
   import { notifyState, testNotification, type NotifyState } from '../core/reminders'
   import { app, notify, setFont, setNoteFont, setProfile, setRemindUi, setTheme, UI_FONTS } from '../core/store.svelte'
   import { PREF_GROUPS, prefsState, setSyncGroup } from '../core/prefs.svelte'
-  import { account, disablePush, enablePush, pushActive, pushSupported, signOut, sync } from '../core/sync.svelte'
+  import { account, deleteAccount, disablePush, enablePush, pushActive, pushSupported, signOut, sync } from '../core/sync.svelte'
   import { exportJson, exportZip } from '../core/transfer'
   import { checkForUpdate, installUpdate, updater } from '../core/updater.svelte'
   import { buildDate, isTauri, webVersion, windowsVersion } from '../core/version'
@@ -129,6 +129,12 @@
             ? tt('Цей браузер не підтримує системні сповіщення')
             : tt('Дозвіл ще не надано: натисніть «Надіслати пробне сповіщення»'),
   )
+  let delMsg = $state('')
+  async function removeProfile() {
+    if (!confirm(tt('Видалити профіль «{email}» і всі його дані на сервері (нотатки, теки, картинки, версії, посилання)? Це не можна скасувати. Нотатки на цьому пристрої лишаться.', { email: account.email }))) return
+    if (!confirm(tt('Остаточно видалити профіль на сервері?'))) return
+    delMsg = (await deleteAccount()) ?? ''
+  }
   let pushOn = $state(pushActive())
   let pushBusy = $state(false)
   let pushMsg = $state('')
@@ -241,6 +247,8 @@
             <button class="bt" onclick={() => confirm(tt('Вийти з профілю? Нотатки профілю лишаться на цьому пристрої й знову підтягнуться, коли ви увійдете.')) && signOut()}>{tt('Вийти')}</button>
           </div>
           <p class="hint">{tt('Нотатки, щоденник, ім\'я, фото й налаштування належать цьому профілю й синхронізуються між вашими пристроями.')}</p>
+          <div class="row"><button class="bt dng" onclick={removeProfile}>{tt('Видалити профіль і дані на сервері…')}</button></div>
+          {#if delMsg}<p class="hint" role="alert">{delMsg}</p>{/if}
         {:else}
           <div class="row"><button class="bt pr2" onclick={() => ((app.syncOpen = true), close())}>{tt('Увійти через Google')}</button></div>
           <p class="hint">{tt('Без входу нотатки лишаються лише на цьому пристрої. Після входу вони потраплять у ваш профіль на сервері й з\'являться на інших пристроях.')}</p>
@@ -972,6 +980,9 @@
   .ai small {
     color: var(--ink2);
     font-size: 12px;
+  }
+  .bt.dng {
+    color: var(--dg);
   }
   .bt.pr2 {
     background: var(--inv);

@@ -1,4 +1,6 @@
-## 0.42.0 «Hermes» · 24.11.2026
+## 0.43.0 · 24.11.2026
+### Added
+- Settings → Profile → ## 0.42.0 «Hermes» · 24.11.2026
 ### Added
 - Push reminders: Settings → Notifications → ## 0.41.0 «Athena» · 24.11.2026
 ### Added

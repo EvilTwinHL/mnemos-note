@@ -15,7 +15,7 @@ import { AuthError, googleEnabled, verifyGoogleIdToken, type GoogleEnv, type Goo
 import { clampStamp, mergeNote, stamp, type Entity } from './merge'
 
 /** Версія сервера й опис змін: docs/CHANGELOG-server.md. Змінюйте разом із журналом. */
-const SERVER_VERSION = '0.8.1'
+const SERVER_VERSION = '0.9.0'
 const SERVER_NAME = 'Mnemos Note sync'
 
 import { sendPush, type VapidKeys } from './webpush'
@@ -796,6 +796,18 @@ async function adminOpen(req: Request, env: Env): Promise<Response> {
   return adminState(env)
 }
 
+/** Видалення профілю з усіма даними на сервері (вимога до відкритих сервісів). Нотатки на пристроях користувача лишаються */
+async function profileDelete(req: Request, env: Env, owner: string): Promise<Response> {
+  const body = await readBody<{ confirm?: boolean }>(req)
+  if (body?.confirm !== true) return json({ error: 'Потрібне підтвердження' }, 400)
+  if (owner === 'legacy') return json({ error: 'Цей пристрій підключено без профілю' }, 400)
+  const exists = await env.DB.prepare('SELECT 1 AS x FROM users WHERE id = ?1').bind(owner).first()
+  if (!exists) return json({ error: 'Профіль не знайдено' }, 404)
+  const tables = ['notes', 'collections', 'tombstones', 'files', 'note_versions', 'shares', 'devices', 'pair_codes', 'push_subs', 'reminders']
+  await env.DB.batch([...tables.map((t) => env.DB.prepare('DELETE FROM ' + t + ' WHERE owner = ?1').bind(owner)), env.DB.prepare('DELETE FROM users WHERE id = ?1').bind(owner)])
+  return json({ ok: true })
+}
+
 // ---------- Web Push ----------
 const vapidOf = (env: Env): VapidKeys | null =>
   env.VAPID_PUBLIC && env.VAPID_PRIVATE ? { publicKey: env.VAPID_PUBLIC, privateJwk: env.VAPID_PRIVATE, subject: 'https://github.com/EvilTwinHL/mnemos-note' } : null
@@ -894,7 +906,7 @@ export default {
 
       const known = [
         '/sync', '/pair/create', '/devices', '/devices/revoke', '/versions', '/versions/get', '/versions/save', '/files/put', '/files/get',
-        '/share/create', '/share/revoke', '/me', '/profile/sync', '/ics/fetch', '/push/subscribe', '/push/unsubscribe',
+        '/share/create', '/share/revoke', '/me', '/profile/sync', '/ics/fetch', '/push/subscribe', '/push/unsubscribe', '/profile/delete',
         '/admin/state', '/admin/allow', '/admin/unallow', '/admin/open', '/admin/role',
       ]
       if (!known.includes(path)) return json({ error: 'Не знайдено' }, 404)
@@ -918,6 +930,7 @@ export default {
       if (path === '/me' && req.method === 'GET') return await getMe(env, caller)
       if (path === '/profile/sync' && req.method === 'POST') return await profileSync(req, env, caller)
       if (path === '/ics/fetch' && req.method === 'POST') return await icsFetch(req)
+      if (path === '/profile/delete' && req.method === 'POST') return await profileDelete(req, env, owner)
       if (path === '/push/subscribe' && req.method === 'POST') return await pushSubscribe(req, env, owner)
       if (path === '/push/unsubscribe' && req.method === 'POST') return await pushUnsubscribe(req, env, owner)
 

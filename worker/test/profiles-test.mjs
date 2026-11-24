@@ -193,7 +193,16 @@ try {
     const r = await call('/ics/fetch', { url }, carol.data.token)
     check(`імпорт календаря відхиляє: ${name}`, r.status === 400, `status=${r.status}`)
   }
-} finally {
+  // --- видалення профілю
+  await call('/sync', { since: 0, notes: [note('del-1', 'для видалення')], collections: [inbox] }, carol.data.token)
+  const delNo = await call('/profile/delete', {}, carol.data.token)
+  check('видалення без підтвердження відхиляється', delNo.status === 400)
+  const delNoAuth = await call('/profile/delete', { confirm: true })
+  check('видалення без ключа заборонено (401)', delNoAuth.status === 401)
+  const delOk = await call('/profile/delete', { confirm: true }, carol.data.token)
+  check('профіль видаляється', delOk.status === 200)
+  const afterDel = await call('/sync', { since: 0 }, carol.data.token)
+  check('ключі видаленого профілю більше не діють (401)', afterDel.status === 401)} finally {
   jwks.close()
 }
 console.log(`\nУсього: ${passed} успішно, ${failed} з помилками`)

@@ -4,6 +4,10 @@ The server version is in `worker/src/index.ts` (`SERVER_VERSION`) and available 
 The server is versioned separately from the web version and the Windows app. Significant releases have a codename (see [VERSIONING.md](VERSIONING.md)).
 Entries before 0.6.0 were restored retrospectively from the development history, so no dates are given.
 
+## 0.9.0 · 24.11.2026
+### Added
+- Profile deletion: `/profile/delete` erases notes, folders, images, versions, links, devices, push subscriptions and the profile itself on the server.
+
 ## 0.8.1 · 24.11.2026
 ### Fixed
 - A public server without a master key (`SYNC_TOKEN`) answered ## 0.8.0 «Hermes» · 24.11.2026

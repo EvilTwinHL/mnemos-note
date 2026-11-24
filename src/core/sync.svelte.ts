@@ -527,6 +527,19 @@ export function signOut() {
   location.reload()
 }
 
+/** Видаляє профіль і всі його дані на сервері; нотатки на цьому пристрої лишаються. Після цього виходить із профілю */
+export async function deleteAccount(): Promise<string | null> {
+  const cfg = readConfig()
+  if (!cfg?.token) return tt('Спершу увійдіть у профіль')
+  try {
+    await api(cfg.url, '/profile/delete', { token: cfg.token, body: { confirm: true } })
+  } catch (e) {
+    return e instanceof Error ? e.message : String(e)
+  }
+  signOut()
+  return null
+}
+
 /** Оновлює відомості про акаунт (пошта, права адміністратора) з сервера */
 export async function refreshAccount(): Promise<void> {
   const cfg = readConfig()
