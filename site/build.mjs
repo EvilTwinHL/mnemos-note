@@ -1,4 +1,4 @@
-// Збирає статичний двомовний сайт у site/dist (Українська й English) із шаблону й словників нижче.
+﻿// Збирає статичний двомовний сайт у site/dist (Українська й English) із шаблону й словників нижче.
 // Запуск: node site/build.mjs   Перегляд: npx wrangler dev --config site/wrangler.jsonc  (або будь-який статичний сервер)
 import { cpSync, mkdirSync, rmSync, writeFileSync, existsSync } from 'node:fs'
 import { dirname, join } from 'node:path'
@@ -23,7 +23,7 @@ const T = {
     nav: { features: 'Можливості', screens: 'Вигляд', selfhost: 'Власний сервер', platforms: 'Платформи', github: 'GitHub' },
     hero: {
       badge: 'Відкритий код · AGPL-3.0',
-      h1: 'Нотатки, що завжди з вами',
+      h1: 'Нотатки, що завжди <em>з вами</em>',
       p: 'Швидкий редактор, щоденник і теки. Усе зберігається на вашому пристрої та працює без інтернету, а синхронізація йде через ваш власний безкоштовний сервер.',
       open: 'Відкрити веб-версію',
       gh: 'Код на GitHub',
@@ -31,7 +31,7 @@ const T = {
     },
     screens: { h2: 'Спокійний інтерфейс, однаковий усюди', p: 'Світла й темна теми, компактний вигляд на комп\'ютері та зручний мобільний.', cap1: 'Комп\'ютер', cap2: 'Телефон' },
     features: {
-      h2: 'Усе потрібне, нічого зайвого',
+      h2: 'Усе потрібне, <em>нічого зайвого</em>',
       items: [
         ['Працює без інтернету', 'Кожен пристрій має повну локальну копію. Зміни зливаються автоматично, коли з\'являється мережа.'],
         ['Редактор Markdown', 'Заголовки, чекліст, таблиці, картинки, код і посилання між нотатками. Видно одразу, як у документі.'],
@@ -44,7 +44,7 @@ const T = {
       ],
     },
     selfhost: {
-      h2: 'Власний сервер за 15 хвилин, безкоштовно',
+      h2: 'Власний сервер за <em>15 хвилин</em>, безкоштовно',
       p: 'Сервер синхронізації це невеликий Worker із базою на Cloudflare. Для себе, родини чи офісу вистачає безкоштовного тарифу. Покрокова інструкція є в репозиторії.',
       steps: ['Створіть безкоштовний акаунт Cloudflare', 'Клонуйте репозиторій і виконайте кілька команд', 'Увійдіть через Google, і нотатки на всіх пристроях'],
       cta: 'Інструкція',
@@ -70,7 +70,7 @@ const T = {
     nav: { features: 'Features', screens: 'Look', selfhost: 'Self-host', platforms: 'Platforms', github: 'GitHub' },
     hero: {
       badge: 'Open source · AGPL-3.0',
-      h1: 'Notes that are always with you',
+      h1: 'Notes that are always <em>with you</em>',
       p: 'A fast editor, a diary and folders. Everything lives on your device and works offline, while sync runs through your own free server.',
       open: 'Open the web app',
       gh: 'Code on GitHub',
@@ -78,7 +78,7 @@ const T = {
     },
     screens: { h2: 'A calm interface, the same everywhere', p: 'Light and dark themes, a compact desktop layout and a comfortable mobile one.', cap1: 'Desktop', cap2: 'Phone' },
     features: {
-      h2: 'Everything you need, nothing you don\'t',
+      h2: 'Everything you need, <em>nothing you don\'t</em>',
       items: [
         ['Works offline', 'Every device keeps a full local copy. Changes merge automatically when the network returns.'],
         ['Markdown editor', 'Headings, checklists, tables, images, code and links between notes. Formatted as you type, like a document.'],
@@ -91,7 +91,7 @@ const T = {
       ],
     },
     selfhost: {
-      h2: 'Your own server in 15 minutes, for free',
+      h2: 'Your own server in <em>15 minutes</em>, for free',
       p: 'The sync server is a small Worker with a database on Cloudflare. The free plan is enough for you, your family or an office. A step-by-step guide lives in the repository.',
       steps: ['Create a free Cloudflare account', 'Clone the repository and run a few commands', 'Sign in with Google and your notes appear on every device'],
       cta: 'Read the guide',
@@ -179,16 +179,18 @@ ${canon}
 
 <section id="features">
   <h2>${t.features.h2}</h2>
-  <div class="grid">
+  <div class="grid feat">
     ${t.features.items.map(([h, p]) => `<article class="card"><h3>${esc(h)}</h3><p>${esc(p)}</p></article>`).join('\n    ')}
   </div>
 </section>
 
-<section id="selfhost" class="band">
+<section id="selfhost">
+  <div class="darkbox">
   <h2>${t.selfhost.h2}</h2>
   <p class="sub">${t.selfhost.p}</p>
   <ol class="steps">${t.selfhost.steps.map((s) => `<li>${esc(s)}</li>`).join('')}</ol>
   ${guide ? `<div class="cta center"><a class="btn primary" href="${guide}">${t.selfhost.cta}</a></div>` : ''}
+  </div>
 </section>
 
 <section id="platforms">
@@ -227,7 +229,7 @@ html{scroll-behavior:smooth}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,-apple-system,'Segoe UI',sans-serif;-webkit-font-smoothing:antialiased}
 a{color:inherit}
 img{max-width:100%;height:auto;display:block}
-.nav{position:sticky;top:0;z-index:10;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:12px max(20px,calc(50% - 560px));background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(12px);border-bottom:1px solid var(--bd)}
+.nav{position:sticky;top:12px;z-index:10;display:flex;align-items:center;justify-content:space-between;gap:16px;margin:12px max(12px,calc(50% - 570px)) 0;padding:9px 12px 9px 16px;background:color-mix(in srgb,var(--bg) 62%,transparent);-webkit-backdrop-filter:blur(18px) saturate(1.5);backdrop-filter:blur(18px) saturate(1.5);border:1px solid var(--bd);border-radius:18px;box-shadow:var(--sh)}
 .brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:18px;text-decoration:none}
 .nav nav{display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:flex-end}
 .nav nav a{padding:6px 12px;border-radius:10px;text-decoration:none;color:var(--ink2);font-size:14px}
@@ -236,22 +238,26 @@ img{max-width:100%;height:auto;display:block}
 main{overflow:hidden}
 section{padding:72px max(20px,calc(50% - 560px))}
 .band{background:var(--fl);border-block:1px solid var(--bd)}
-h1{font-size:clamp(34px,6vw,60px);line-height:1.08;letter-spacing:-.02em;margin:14px 0 16px;max-width:22ch}
+h1{font-size:clamp(38px,7.2vw,78px);line-height:1.03;letter-spacing:-.035em;font-weight:800;margin:20px auto 18px;max-width:20ch;text-wrap:balance}
+h1 em,h2 em{font-family:Georgia,'Times New Roman',serif;font-style:italic;font-weight:400;letter-spacing:-.01em}
 h2{font-size:clamp(26px,4vw,38px);letter-spacing:-.015em;line-height:1.15;margin:0 0 10px}
 h3{margin:0 0 6px;font-size:17px}
 .hero{padding-top:56px;text-align:center}
 .hero h1{margin-inline:auto}
+.badge::before{content:'';display:inline-block;width:8px;height:8px;margin-right:8px;border-radius:50%;background:var(--ok)}
 .badge{display:inline-block;padding:4px 12px;border:1px solid var(--bd);border-radius:999px;background:var(--fl);font-size:13px;color:var(--ink2)}
 .lead{font-size:clamp(17px,2.2vw,20px);color:var(--ink2);max-width:60ch;margin:0 auto 26px}
 .sub{color:var(--ink2);max-width:62ch;margin:0 0 28px}
 .cta{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
 .center{text-align:center;justify-content:center}
 .btn{display:inline-flex;align-items:center;height:46px;padding:0 22px;border-radius:14px;border:1px solid var(--bd);background:var(--fl);text-decoration:none;font-weight:600}
-.btn:hover{border-color:var(--ink2)}
+.btn{transition:transform .15s,border-color .15s}
+.btn:hover{border-color:var(--ink2);transform:translateY(-1px)}
+.cta .btn.primary::after{content:'→';margin-left:8px}
 .btn.primary{background:var(--inv);color:var(--oninv);border-color:var(--inv)}
 .small{font-size:13px;color:var(--ink2);margin:14px 0 0}
-.shot{margin:44px auto 0;max-width:800px;border-radius:18px;overflow:hidden;border:1px solid var(--bd);box-shadow:var(--sh);background:var(--fl)}
-.shot img{width:100%}
+.shot{margin:44px auto 0;max-width:960px;padding:8px;border-radius:20px;border:1px solid var(--bd);box-shadow:var(--sh);background:var(--fl2)}
+.shot img{width:100%;border-radius:13px}
 .only-dark{display:none}
 @media (prefers-color-scheme:dark){.only-light{display:none}.only-dark{display:block}}
 .band h2,.band .sub{text-align:center;margin-inline:auto}
@@ -260,7 +266,15 @@ h3{margin:0 0 6px;font-size:17px}
 .phone{width:260px;border-radius:38px;padding:9px;background:#17181c;box-shadow:var(--sh)}
 .phone img{border-radius:30px;width:100%}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:16px;margin-top:28px}
-.card{background:var(--fl);border:1px solid var(--bd);border-radius:18px;padding:20px}
+.card{background:var(--fl);border:1px solid var(--bd);border-radius:18px;padding:20px;transition:transform .2s}
+.card:hover{transform:translateY(-3px)}
+.feat{grid-auto-flow:dense}
+.feat .card:first-child{background:var(--inv);color:var(--oninv);border-color:var(--inv)}
+.feat .card:first-child p{color:inherit;opacity:.75}
+.darkbox{background:var(--inv);color:var(--oninv);border-radius:28px;padding:clamp(28px,5vw,56px);text-align:center;box-shadow:var(--sh)}
+.darkbox .sub{color:inherit;opacity:.75;margin-inline:auto}
+.darkbox .steps li{background:rgba(127,127,127,.2);border-color:transparent;text-align:left}
+.darkbox .btn.primary{background:var(--oninv);color:var(--inv);border-color:var(--oninv)}
 .card p{margin:0;color:var(--ink2);font-size:15px}
 .band .card{background:var(--bg)}
 .steps{max-width:640px;margin:0 auto 28px;padding:0;list-style:none;counter-reset:s;display:grid;gap:12px}
