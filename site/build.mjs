@@ -263,18 +263,20 @@ h3{margin:0 0 6px;font-size:17px}
 .band h2,.band .sub{text-align:center;margin-inline:auto}
 .phones{display:flex;gap:28px;justify-content:center;flex-wrap:wrap;margin-top:32px}
 .phones figure{margin:0}
-.phone{width:260px;border-radius:38px;padding:9px;background:#17181c;box-shadow:var(--sh)}
-.phone img{border-radius:30px;width:100%}
+.phone{width:260px;border-radius:20px;padding:8px;background:var(--fl2);border:1px solid var(--bd);box-shadow:var(--sh)}
+.phone img{border-radius:13px;width:100%}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:16px;margin-top:28px}
 .card{background:var(--fl);border:1px solid var(--bd);border-radius:18px;padding:20px;transition:transform .2s}
 .card:hover{transform:translateY(-3px)}
 .feat{grid-auto-flow:dense}
-.feat .card:first-child{background:var(--inv);color:var(--oninv);border-color:var(--inv)}
+.feat .card:first-child{background:#17181c;color:#efede6;border-color:#17181c}
+@media (prefers-color-scheme:dark){.feat .card:first-child{background:var(--fl2);color:var(--ink);border-color:var(--bd)}}
 .feat .card:first-child p{color:inherit;opacity:.75}
-.darkbox{background:var(--inv);color:var(--oninv);border-radius:28px;padding:clamp(28px,5vw,56px);text-align:center;box-shadow:var(--sh)}
+.darkbox{background:#17181c;color:#efede6;border:1px solid #17181c;border-radius:28px;padding:clamp(28px,5vw,56px);text-align:center;box-shadow:var(--sh)}
 .darkbox .sub{color:inherit;opacity:.75;margin-inline:auto}
 .darkbox .steps li{background:rgba(127,127,127,.2);border-color:transparent;text-align:left}
-.darkbox .btn.primary{background:var(--oninv);color:var(--inv);border-color:var(--oninv)}
+.darkbox .btn.primary{background:#efede6;color:#17181c;border-color:#efede6}
+@media (prefers-color-scheme:dark){.darkbox{background:var(--fl);border-color:var(--bd);color:var(--ink)}}
 .card p{margin:0;color:var(--ink2);font-size:15px}
 .band .card{background:var(--bg)}
 .steps{max-width:640px;margin:0 auto 28px;padding:0;list-style:none;counter-reset:s;display:grid;gap:12px}
