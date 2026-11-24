@@ -6,14 +6,14 @@ import type { Marker, ModuleDef } from '../../core/modules.svelte'
 import { registerPref } from '../../core/prefs.svelte'
 import { reminderChecks } from '../../core/reminders'
 import { app, notify } from '../../core/store.svelte'
-import { sync } from '../../core/sync.svelte'
+import { sync, syncEventPushes } from '../../core/sync.svelte'
 import type { Note } from '../../core/types'
 import AttachDialog from './AttachDialog.svelte'
 import { diaryEntries, ensureYearPages, isoDay } from './daily'
 import DiarySettings from './DiarySettings.svelte'
 import DiaryTool from './DiaryTool.svelte'
 import EventDialog from './EventDialog.svelte'
-import { checkEventReminders, dayMeta, draftFromText, eventsForNote, parseIso, repairDiary, type DiaryEvent } from './events'
+import { checkEventReminders, eventPushItems, dayMeta, draftFromText, eventsForNote, parseIso, repairDiary, type DiaryEvent } from './events'
 import { applySubs, external, startExternal, type CalSub } from './external.svelte'
 import { colorOfEvent, groups, seedGroups } from './groups'
 import { loadHeaderOpts, ratesChip, saveHeaderOpts, timeChip } from './header'
@@ -134,6 +134,17 @@ const mod: ModuleDef = {
     app.hideDiary = true
     // Нагадування про події перевіряються разом з нагадуваннями нотаток
     reminderChecks.add(checkEventReminders)
+    // Для push з закритим застосунком: сервер отримує найближчі спрацювання, коли щоденник змінюється
+    let pushTimer: ReturnType<typeof setTimeout> | undefined
+    const queuePush = () => {
+      clearTimeout(pushTimer)
+      pushTimer = setTimeout(() => app.ready && void syncEventPushes(eventPushItems()), 4000)
+    }
+    ctx.on('note:updated', queuePush)
+    ctx.on('note:created', queuePush)
+    ctx.on('app:ready', queuePush)
+    document.addEventListener('visibilitychange', queuePush)
+    if (app.ready) queuePush()
     // Дані в заголовку нових днів синхронізуються з профілем
     const unregisterPref = registerPref({ key: 'settings.diaryHeader', group: 'diary', get: loadHeaderOpts, set: (v: ReturnType<typeof loadHeaderOpts>) => saveHeaderOpts(v) })
     // Календарі для читання (Apple та інші): список іде з профілем, події оновлюються самі
@@ -141,6 +152,8 @@ const mod: ModuleDef = {
     const stopExternal = startExternal()
     return () => {
       document.removeEventListener('visibilitychange', onVisible)
+      document.removeEventListener('visibilitychange', queuePush)
+      clearTimeout(pushTimer)
       unregisterCals()
       stopExternal()
       unregisterPref()

@@ -368,6 +368,24 @@ const occTime = (o: Occ): number | null => {
   return new Date(d.getFullYear(), d.getMonth(), d.getDate(), h, m).getTime() - o.ev.remind * 60_000
 }
 
+/** Майбутні нагадування на найближчі дні для серверу (push з закритим застосунком). Минулі не передаємо: їх сервер уже розіслав */
+export function eventPushItems(days = 14): { k: string; at: number; t: string }[] {
+  const now = Date.now()
+  const today = new Date()
+  const items: { k: string; at: number; t: string }[] = []
+  for (const list of eventsInRange(today, addDays(today, days)).values()) {
+    for (const o of list) {
+      const key = `${o.ev.id}|${o.iso}`
+      if (o.ev.done || o.ev.fired?.includes(o.iso) || (o.ext && externalFired(key))) continue
+      const at = occTime(o)
+      if (at === null || at <= now) continue
+      const when = o.ev.start ? ` · ${o.ev.start}` : ''
+      items.push({ k: key, at, t: `${o.ev.emoji ? o.ev.emoji + ' ' : ''}${o.ev.title}${when}${o.ev.place ? ` · ${o.ev.place}` : ''}` })
+    }
+  }
+  return items.sort((a, b) => a.at - b.at).slice(0, 300)
+}
+
 /** Показує нагадування про події, час яких настав (перевіряється разом з нагадуваннями нотаток) */
 export function checkEventReminders() {
   if (!app.ready) return

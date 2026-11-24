@@ -6,6 +6,7 @@
   import { notifyState, testNotification, type NotifyState } from '../core/reminders'
   import { app, notify, setFont, setNoteFont, setProfile, setRemindUi, setTheme, UI_FONTS } from '../core/store.svelte'
   import { PREF_GROUPS, prefsState, setSyncGroup } from '../core/prefs.svelte'
+  import { e2e } from '../core/e2e.svelte'
   import { account, deleteAccount, disablePush, enablePush, pushActive, pushSupported, signOut, sync } from '../core/sync.svelte'
   import { exportJson, exportZip } from '../core/transfer'
   import { checkForUpdate, installUpdate, updater } from '../core/updater.svelte'
@@ -254,6 +255,13 @@
           <p class="hint">{tt('Без входу нотатки лишаються лише на цьому пристрої. Після входу вони потраплять у ваш профіль на сервері й з\'являться на інших пристроях.')}</p>
         {/if}
       </div>
+      {#if account.id}
+        <div class="grp">
+          <span class="lb">{tt('Шифрування')}</span>
+          <p class="st"><i class="dot" class:ok={e2e.status === 'on'}></i>{e2e.status === 'on' ? tt('Наскрізне шифрування ввімкнено: сервер не бачить ваших нотаток.') : e2e.status === 'locked' ? tt('Профіль зашифровано, але на цьому пристрої немає ключа.') : tt('Вимкнено: нотатки на сервері лежать у відкритому вигляді.')}</p>
+          <div class="row"><button class="bt" onclick={() => (app.e2eOpen = true)}>{e2e.status === 'on' ? tt('Ключ відновлення…') : e2e.status === 'locked' ? tt('Ввести фразу…') : tt('Увімкнути шифрування…')}</button></div>
+        </div>
+      {/if}
       <div class="grp">
         <span class="lb">{tt('Ім\'я')}</span>
         <input class="in" value={app.profile.name} placeholder={tt('Як вас звати')} aria-label={tt('Ім\'я')} oninput={(e) => setProfile({ name: e.currentTarget.value })} />

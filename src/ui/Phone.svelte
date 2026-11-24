@@ -21,6 +21,20 @@
   const inInbox = $derived(app.view.kind === 'collection' && app.view.id === INBOX_ID)
   const showDock = $derived(app.pane !== 'editor')
 
+  // Довге натискання на «+» відкриває «Швидку нотатку» замість повної
+  let held = false
+  let holdTimer: ReturnType<typeof setTimeout> | undefined
+  function startHold() {
+    held = false
+    holdTimer = setTimeout(() => {
+      held = true
+      app.captureOpen = true
+    }, 500)
+  }
+  function endHold() {
+    clearTimeout(holdTimer)
+  }
+
   function goNotes() {
     if (app.pane === 'list' && !inInbox) return
     setView({ kind: 'all' })
@@ -53,7 +67,17 @@
         {:else}
           <button class="dki" class:on={app.pane === 'list' && !inInbox} onclick={goNotes}><Icon name="note" size={22} />{tt('Нотатки')}</button>
         {/if}
-        <button class="add" aria-label={tt('Створити нотатку')} onclick={() => openNote(createNote().id)}><Icon name="plus" size={26} /></button>
+        <button
+          class="add"
+          aria-label={tt('Створити нотатку')}
+          title={tt('Довге натискання: швидка нотатка')}
+          onpointerdown={startHold}
+          onpointerup={endHold}
+          onpointerleave={endHold}
+          onpointercancel={endHold}
+          oncontextmenu={(e) => e.preventDefault()}
+          onclick={() => (held ? (held = false) : openNote(createNote().id))}
+        ><Icon name="plus" size={26} /></button>
         <button class="dki" class:on={app.pane === 'views'} onclick={() => (app.pane = 'views')}><Icon name="module" size={22} />{tt('Модулі')}</button>
         <button class="dki" onclick={() => (app.settingsOpen = 'list')}><Icon name="sliders" size={22} />{tt('Налаштування')}</button>
       </nav>

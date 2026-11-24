@@ -1,8 +1,22 @@
+## 0.44.0 «Delos» · 24.11.2026
+### Added
+- End-to-end encryption: Settings → Profile → Encryption. Notes, folders and images are encrypted on your device; the server stores only ciphertext. Passphrase plus a recovery key, other devices unlock with either. Needs server 0.10.0, see docs/ENCRYPTION.md.
+- Quick note: Alt+Shift+N, the “Quick note” command, a long press on “+” on the phone, a home-screen shortcut and the Android “Share” menu. One field, the first line becomes the title, the note lands in “No folder”.
+- Push for diary events: reminders of events (with repeats) arrive even when the app is closed. Needs server 0.10.0 and push turned on.
+### Changed
+- Server errors are shown in the selected language.
+- Each push notification has its own tag, so two at once no longer replace each other.
+
 ## 0.43.0 · 24.11.2026
 ### Added
-- Settings → Profile → ## 0.42.0 «Hermes» · 24.11.2026
+- Settings → Profile → “Delete profile and data on the server…”: erases the profile on the server (needs server 0.9.0); notes on the device stay.
+
+## 0.42.0 «Hermes» · 24.11.2026
 ### Added
-- Push reminders: Settings → Notifications → ## 0.41.0 «Athena» · 24.11.2026
+- Push reminders: Settings → Notifications → “Turn on push on this device”. A note reminder arrives even when the app is closed (iPhone: the app must be on the Home Screen). Needs server 0.8.0 and VAPID keys set up.
+- Storage limit on the public server: a message when the limit is reached.
+
+## 0.41.0 «Athena» · 24.11.2026
 ### Added
 - English interface and a language choice: Settings → Appearance → “Language” (Українська, English). By default the language comes from the browser. The choice syncs with the profile.
 - All app texts, changelogs and templates are translated into English; dates, weekdays, emoji search and public holidays follow the language.

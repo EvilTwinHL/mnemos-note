@@ -193,6 +193,100 @@ try {
     const r = await call('/ics/fetch', { url }, carol.data.token)
     check(`імпорт календаря відхиляє: ${name}`, r.status === 400, `status=${r.status}`)
   }
+  // --- нагадування про події щоденника (push)
+  const t0 = Date.now()
+  const evNoAuth = await call('/push/events', { items: [] })
+  check('події для push без ключа заборонено (401)', evNoAuth.status === 401)
+  const evBad = await call('/push/events', { items: 'x' }, carol.data.token)
+  check('події для push: некоректний запит відхиляється (400)', evBad.status === 400)
+  const evOk = await call(
+    '/push/events',
+    {
+      items: [
+        { k: 'a|2026-12-01', at: t0 + 3_600_000, t: 'Лікар · 10:00' },
+        { k: 'b|2026-12-02', at: t0 + 7_200_000, t: 'Обід' },
+        { k: 'old', at: t0 - 86_400_000, t: 'Минуле' },
+        { k: 'far', at: t0 + 90 * 86_400_000, t: 'Надто далеке' },
+        { k: 1, at: t0 + 1000, t: 'Без ключа' },
+      ],
+    },
+    carol.data.token,
+  )
+  check('події для push: приймаються лише коректні й найближчі', evOk.status === 200 && evOk.data.count === 2, JSON.stringify(evOk.data))
+  const evReplace = await call('/push/events', { items: [{ k: 'c|2026-12-03', at: t0 + 3_600_000, t: 'Нове' }] }, carol.data.token)
+  check('події для push: список замінюється', evReplace.status === 200 && evReplace.data.count === 1)
+  const evClear = await call('/push/events', { items: [] }, carol.data.token)
+  check('події для push: порожній список очищає', evClear.status === 200 && evClear.data.count === 0)
+  // --- наскрізне шифрування
+  await call('/admin/allow', { email: 'dave@example.com' }, OWNER)
+  const dave = (await call('/auth/google', { idToken: mint('g-dave', 'dave@example.com') })).data.token
+  const kb = { v: 1, salt: 'c2FsdA==', iter: 600000, wrapped: 'aXY=:Y3Q=', check: 'aXY=:Y3Q=' }
+  const t1 = Date.now() - 5000
+  await call('/sync', { since: 0, notes: [note('plain-1', 'відкритий текст', t1)], collections: [inbox] }, dave)
+  await call('/files/put', { id: 'plainfile1', mime: 'image/png', data: 'aGVsbG8=' }, dave)
+  check('до шифрування сервер не має в\'язки', (await get('/e2e/keybag', dave)).data?.keybag === null)
+  check('шифрування без ключа заборонено (401)', (await call('/e2e/enable', { keybag: kb })).status === 401)
+  check('некоректна в\'язка відхиляється (400)', (await call('/e2e/enable', { keybag: { v: 1 } }, dave)).status === 400)
+  const enOk = await call('/e2e/enable', { keybag: kb }, dave)
+  check('шифрування вмикається', enOk.status === 200)
+  check('в\'язку можна отримати', (await get('/e2e/keybag', dave)).data?.keybag?.salt === kb.salt)
+  check('повторне вмикання відхиляється (409)', (await call('/e2e/enable', { keybag: kb }, dave)).status === 409)
+  await call('/admin/allow', { email: 'erin@example.com' }, OWNER)
+  const erin = (await call('/auth/google', { idToken: mint('g-erin', 'erin@example.com') })).data.token
+  const bobKb = await get('/e2e/keybag', erin)
+  check('в\'язка іншого профілю невидима', bobKb.data?.keybag === null)
+
+  const plainTry = await call('/sync', { since: 0, notes: [note('plain-2', 'витік', Date.now())] }, dave)
+  check('відкритий текст у зашифрованому профілі відхиляється (409)', plainTry.status === 409 && plainTry.data?.e2e === true)
+  const plainColTry = await call('/sync', { since: 0, collections: [inbox] }, dave)
+  check('відкрита тека в зашифрованому профілі відхиляється (409)', plainColTry.status === 409)
+
+  const t2 = Date.now() - 4000
+  const e1 = await call('/sync', { since: 0, notes: [{ id: 'enc-1', eid: 'dev-a-1', enc: 'mne1:AAA', updated: t2 }], collections: [{ id: 'col-1', updated: t2, enc: 'mne1:BBB' }] }, dave)
+  check('шифрований запис приймається', e1.status === 200 && e1.data.e2e === true)
+  check('відповідь містить шифртекст нотатки', e1.data.entries?.some((e) => e.id === 'enc-1' && e.eid === 'dev-a-1' && e.enc === 'mne1:AAA'))
+  check('зашифрована тека повертається', e1.data.collections?.some((c) => c.id === 'col-1' && c.enc === 'mne1:BBB'))
+  await call('/sync', { since: 0, notes: [{ id: 'enc-1', eid: 'dev-b-1', enc: 'mne1:CCC', updated: t2 + 1 }] }, dave)
+  const both = await call('/sync', { since: 0 }, dave)
+  check('два пристрої: сервер тримає обидва стани', both.data.entries.filter((e) => e.id === 'enc-1').length === 2)
+  const merged = await call('/sync', { since: 0, notes: [{ id: 'enc-1', eid: 'dev-a-2', enc: 'mne1:DDD', updated: t2 + 2, supersedes: ['dev-a-1', 'dev-b-1'] }] }, dave)
+  const after = await call('/sync', { since: 0 }, dave)
+  check('злитий стан витісняє старі записи', after.data.entries.filter((e) => e.id === 'enc-1').map((e) => e.eid).join() === 'dev-a-2' && merged.status === 200)
+  const incr = await call('/sync', { since: after.data.now }, dave)
+  check('без змін нових записів немає', incr.data.entries.length === 0)
+  for (let i = 0; i < 14; i++) await call('/sync', { since: 0, notes: [{ id: 'enc-cap', eid: `cap-${i}-xx`, enc: 'mne1:x', updated: t2 + i }] }, dave)
+  check('на нотатку не більше 10 записів', (await call('/sync', { since: 0 }, dave)).data.entries.filter((e) => e.id === 'enc-cap').length === 10)
+  check('записи без eid ігноруються', (await call('/sync', { since: 0, notes: [{ id: 'enc-bad', eid: '!', enc: 'mne1:x', updated: t2 }] }, dave)).data.entries.every((e) => e.id !== 'enc-bad'))
+  const remindOnly = await call('/sync', { since: 0, notes: [{ id: 'enc-rem', eid: 'rem-1-xx', enc: 'mne1:x', updated: t2, remind: Date.now() + 3_600_000 }] }, dave)
+  check('нагадування передається відкритим часом', remindOnly.status === 200)
+
+  check('відкрита картинка в зашифрованому профілі відхиляється (409)', (await call('/files/put', { id: 'plainfile2', mime: 'image/png', data: 'aGVsbG8=' }, dave)).status === 409)
+  const encFile = await call('/files/put', { id: 'encfile001', mime: 'application/x-mnemos-enc', data: 'aXY=:Y3Q=' }, dave)
+  check('зашифрована картинка приймається', encFile.status === 200)
+  const bobTok = erin
+  check('зашифрований файл не приймається у відкритому профілі', (await call('/files/put', { id: 'encfile002', mime: 'application/x-mnemos-enc', data: 'aXY=' }, bobTok)).status === 415)
+  check('версії на сервері вимкнені (403)', (await call('/versions/save', { noteId: 'enc-1', title: 'x', text: 'y' }, dave)).status === 403)
+
+  // Шифрована тека з тим самим часом змін замінює відкриту (інакше очищення видалило б її зовсім)
+  await call('/sync', { since: 0, collections: [{ id: 'inbox', updated: inbox.updated, enc: 'mne1:ZZZ' }] }, dave)
+  const purge = await call('/e2e/purge', {}, dave)
+  check('очищення видаляє відкриті копії', purge.status === 200 && purge.data.notes >= 1, JSON.stringify(purge.data))
+  const fPlain = await call('/files/get', { id: 'plainfile1' }, dave)
+  check('відкрита картинка видалена', fPlain.status === 404)
+  const fEnc = await call('/files/get', { id: 'encfile001' }, dave)
+  check('зашифрована картинка лишилась', fEnc.status === 200 && fEnc.data.mime === 'application/x-mnemos-enc')
+  check('очищення без шифрування відхиляється (400)', (await call('/e2e/purge', {}, bobTok)).status === 400)
+  const afterPurge = await call('/sync', { since: 0 }, dave)
+  check('після очищення відкритих нотаток немає, а шифровані є', afterPurge.data.notes.length === 0 && afterPurge.data.entries.some((e) => e.id === 'enc-1'))
+  check('після очищення тека лишилась у шифрованому вигляді', afterPurge.data.collections.some((c) => c.id === 'inbox' && c.enc === 'mne1:ZZZ') && afterPurge.data.collections.every((c) => typeof c.enc === 'string'))
+
+  await call('/sync', { since: 0, tombstones: [{ id: 'enc-1', kind: 'note', at: Date.now() }] }, dave)
+  const e2eAfterDel = await call('/sync', { since: 0 }, dave)
+  check('видалення прибирає записи журналу', e2eAfterDel.data.entries.every((e) => e.id !== 'enc-1') && e2eAfterDel.data.tombstones.some((t) => t.id === 'enc-1'))
+  const resurrect = await call('/sync', { since: 0, notes: [{ id: 'enc-1', eid: 'old-xx-1', enc: 'mne1:x', updated: t2 }] }, dave)
+  check('застарілий запис не воскрешає видалену нотатку', resurrect.data.entries.every((e) => e.id !== 'enc-1'))
+  const cfg = await get('/auth/config')
+  check('конфігурація входу повідомляє про шифрування за замовчуванням', typeof cfg.data?.e2eDefault === 'boolean')
   // --- видалення профілю
   await call('/sync', { since: 0, notes: [note('del-1', 'для видалення')], collections: [inbox] }, carol.data.token)
   const delNo = await call('/profile/delete', {}, carol.data.token)

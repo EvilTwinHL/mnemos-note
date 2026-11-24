@@ -2,6 +2,26 @@
 // Працює офлайн: без інтернету зміни просто чекають, а при появі зв'язку підуть самі.
 import { nowStamp, setSkew } from './clock'
 import { fromB64, toB64 } from './crdt-core'
+import { decryptFile, encryptFile, ENC_MIME, fromRecoveryKey as parseRecovery, generateMasterKey, makeKeyBag, masterMatches, toRecoveryKey, unwrapMaster, type KeyBag } from './e2e-crypto'
+import {
+  commitSent,
+  cryptoKey,
+  dismissPrompt,
+  dropSent,
+  e2e,
+  forgetKey,
+  loadKey,
+  openCollections,
+  openEntries,
+  promptDismissed,
+  purgePending,
+  sealCollection,
+  sealNote,
+  setPurgePending,
+  storeKey,
+  storedMaster,
+  type EntryIn,
+} from './e2e.svelte'
 import { on } from './events'
 import * as db from './storage'
 import type { StoredFile } from './storage'
@@ -183,7 +203,7 @@ async function api<T>(
     }
     if (!res.ok) {
       const msg = (data as { error?: string } | null)?.error
-      throw Object.assign(new Error(msg ?? tt('Сервер відповів помилкою {status}', { status: res.status })), { status: res.status })
+      throw Object.assign(new Error(msg ? tt(msg) : tt('Сервер відповів помилкою {status}', { status: res.status })), { status: res.status })
     }
     return data as T
   } finally {
@@ -195,6 +215,10 @@ async function api<T>(
 
 let running = false
 let queued = false
+/** Статус шифрування вже звірено із сервером у цьому сеансі */
+let e2eChecked = false
+/** Вікно «Введіть фразу» вже показували в цьому сеансі */
+let lockedPrompted = false
 let timer: ReturnType<typeof setTimeout> | undefined
 
 export interface SyncOptions {
@@ -219,21 +243,54 @@ export async function syncNow(opts: SyncOptions = {}): Promise<void> {
   sync.status = 'syncing'
   sync.error = ''
   try {
+    // Шифрування: статус звіряємо з сервером раз за сеанс. Без ключа синхронізація стоїть, нотатки лишаються на пристрої
+    const mode = await ensureE2E(cfg)
+    if (mode === 'locked') {
+      sync.status = 'error'
+      sync.error = tt('Профіль зашифровано. Введіть фразу шифрування або ключ відновлення, щоб продовжити синхронізацію')
+      if (!lockedPrompted) {
+        lockedPrompted = true
+        app.e2eOpen = true
+      }
+      return
+    }
     const startedAt = nowStamp()
     const t0 = Date.now()
     const from = Math.max(0, cfg.pushed - 1000) // невеликий запас: повторне надсилання безпечне
     const tombstones = await db.getAll<{ id: string; kind: 'note' | 'collection' | 'file'; at: number }>('tombstones')
-    const out = {
+    const plain = {
       notes: clone(app.notes.filter((n: Note) => !isLocalOnly(n) && n.updated > from)),
       collections: clone(app.collections.filter((c) => stampOf(c) > from)),
       tombstones: tombstones.filter((t) => t.at > from),
     }
+    const encrypted = mode === 'on'
+    // З шифруванням на сервер іде лише шифртекст: назви, текст і теги він не бачить
+    const out = {
+      notes: encrypted ? await Promise.all(plain.notes.map(sealNote)) : plain.notes,
+      collections: encrypted ? await Promise.all(plain.collections.map(sealCollection)) : plain.collections,
+      tombstones: plain.tombstones,
+    }
     const firstRun = cfg.pulled === 0
-    const data = await api<RemoteChanges & { now: number; skipped?: number; quota?: boolean; counts?: { notes: number; collections: number } }>(cfg.url, '/sync', {
+    const reply = await api<RemoteChanges & { now: number; skipped?: number; quota?: boolean; counts?: { notes: number; collections: number }; entries?: EntryIn[] }>(cfg.url, '/sync', {
       token: cfg.token,
       body: { since: cfg.pulled, counts: firstRun || !!opts.verify, ...out },
       keepalive: opts.urgent,
     })
+    commitSent()
+    let data: typeof reply = reply
+    if (encrypted) {
+      const opened = await openEntries(reply.entries ?? [])
+      const cols = await openCollections(reply.collections as unknown as { id: string; enc?: string }[])
+      data = { ...reply, notes: opened.notes, collections: cols.collections }
+      if (opened.bad + cols.bad > 0) {
+        notify(tt('Не вдалося розшифрувати записів: {n}. Перевірте, що введено правильну фразу', { n: opened.bad + cols.bad }))
+        // Усе не розшифрувалось: ключ на цьому пристрої, найімовірніше, чужий
+        if (opened.notes.length + cols.collections.length === 0 && opened.bad + cols.bad >= 3) {
+          forgetKey()
+          e2e.status = 'locked'
+        }
+      }
+    }
     // Час сервера: позначки «змінено» ставимо за ним, щоб неточний годинник не вирішував, чия правка новіша
     const skew = data.now - (t0 + Date.now()) / 2
     const changed = await mergeRemote(data, new Map(tombstones.map((t) => [t.id, t.at])), cfg.pushed)
@@ -265,11 +322,17 @@ export async function syncNow(opts: SyncOptions = {}): Promise<void> {
     sync.sent = out.notes.length + out.collections.length + out.tombstones.length
     sync.received = changed
     sync.pending = countPending()
-    pushFiles(cfg).catch(() => {})
+    pushFiles(cfg).then(() => maybePurge(cfg)).catch(() => {})
     void syncPrefsRemote(cfg)
     if (data.quota) notify(tt('Перевищено ліміт обсягу на сервері. Нові зміни не зберігаються: видаліть непотрібне або зверніться до адміністратора'))
     else if (data.skipped) notify(tt('Не синхронізовано великих нотаток: {skipped}', { skipped: data.skipped }))
   } catch (e) {
+    dropSent()
+    if ((e as { status?: number }).status === 409 && e2e.status !== 'on') {
+      // Профіль тим часом зашифрували на іншому пристрої: перевіримо статус і запросимо фразу
+      e2eChecked = false
+      schedule(500)
+    }
     if ((e as { status?: number }).status === 401 && readConfig()?.token === cfg.token) {
       // Ключ недійсний (відключений або введений неправильно): забуваємо його, нотатки на пристрої лишаються
       writeConfig(null)
@@ -439,11 +502,119 @@ export async function fullResync(): Promise<void> {
   await syncNow({ verify: true })
 }
 
+// ---------- Наскрізне шифрування ----------
+
+const fetchKeyBag = async (cfg: Config): Promise<KeyBag | null> => (await api<{ keybag: KeyBag | null }>(cfg.url, '/e2e/keybag', { token: cfg.token, method: 'GET' })).keybag
+
+/** Звіряє статус шифрування профілю з сервером (раз за сеанс). Без мережі лишається те, що відомо на пристрої */
+async function ensureE2E(cfg: Config): Promise<typeof e2e.status> {
+  if (e2eChecked) return e2e.status
+  try {
+    const bag = await fetchKeyBag(cfg)
+    if (!bag) {
+      forgetKey()
+      e2e.status = 'off'
+    } else {
+      const ok = (await loadKey()) && (await masterMatches(bag, storedMaster()!))
+      if (!ok) forgetKey()
+      e2e.status = ok ? 'on' : 'locked'
+    }
+    e2eChecked = true
+    // Публічний сервер радить шифрування: один раз пропонуємо його профілям, які ще без нього
+    if (e2e.status === 'off' && account.id && !promptDismissed()) {
+      const c = await authConfig(cfg.url).catch(() => null)
+      if (c?.e2eDefault) {
+        e2e.suggest = true
+        app.e2eOpen = true
+      }
+    }
+  } catch {
+    if (e2e.status === 'on') await loadKey()
+  }
+  return e2e.status
+}
+
+/** Усе локальне надсилаємо заново вже зашифрованим, а чужі зашифровані записи забираємо й зливаємо */
+async function resetForFullPush(cfg: Config) {
+  const files = await db.getAll<StoredFile>('files')
+  if (files.length) await db.putMany('files', files.map((f) => ({ ...f, synced: false })))
+  filesDirty = true
+  writeConfig({ ...cfg, pulled: 0, pushed: 0 })
+  void syncNow({ verify: true })
+}
+
+/** Картинки, що є лише на сервері, забираємо на пристрій: далі вони підуть на сервер уже зашифрованими */
+async function downloadMissingFiles() {
+  const ids = new Set<string>()
+  for (const n of app.notes) for (const m of n.text.matchAll(/\(mn:([A-Za-z0-9_-]+)\)/g)) ids.add(m[1])
+  for (const id of ids) {
+    if (await db.getOne<StoredFile>('files', id)) continue
+    const r = await fetchRemoteFile(id)
+    if (r) await db.putMany('files', [{ id, name: '', type: r.mime, size: r.blob.size, noteId: null, created: Date.now(), blob: r.blob, synced: true } satisfies StoredFile])
+  }
+}
+
+/** Після повного надсилання шифрованого: сервер видаляє відкриті копії нотаток, тек, версій і картинок */
+async function maybePurge(cfg: Config) {
+  if (!purgePending() || e2e.status !== 'on' || countPending() > 0) return
+  if ((await db.getAll<StoredFile>('files')).some((f) => !f.synced)) return
+  try {
+    await api(cfg.url, '/e2e/purge', { token: cfg.token, body: {} })
+    setPurgePending(false)
+  } catch {
+    /* повторимо після наступної синхронізації */
+  }
+}
+
+/** Вмикає шифрування профілю. Повертає ключ відновлення, який користувач має зберегти (його не можна показати повторно без ключа на пристрої) */
+export async function e2eSetup(passphrase: string): Promise<string> {
+  const cfg = readConfig()
+  if (!cfg?.token || !account.id) throw new Error(tt('Шифрування доступне для профілю: спершу увійдіть'))
+  if (passphrase.length < 8) throw new Error(tt('Фраза має бути не коротшою за 8 символів'))
+  await syncNow() // свіжі дані перед перемиканням
+  await downloadMissingFiles()
+  const master = generateMasterKey()
+  await api(cfg.url, '/e2e/enable', { token: cfg.token, body: { keybag: await makeKeyBag(master, passphrase) } })
+  await storeKey(master)
+  e2e.status = 'on'
+  e2e.suggest = false
+  e2eChecked = true
+  setPurgePending(true)
+  await resetForFullPush(readConfig() ?? cfg)
+  return toRecoveryKey(master)
+}
+
+/** Вводить ключ на цьому пристрої: за фразою або за ключем відновлення */
+export async function e2eUnlock(secret: string): Promise<void> {
+  const cfg = readConfig()
+  if (!cfg?.token) throw new Error(tt('Спершу увійдіть у профіль'))
+  const bag = await fetchKeyBag(cfg)
+  if (!bag) throw new Error(tt('Шифрування для цього профілю не ввімкнено'))
+  const text = secret.trim()
+  let master = parseRecovery(text)
+  if (master && !(await masterMatches(bag, master))) master = null
+  if (!master) master = await unwrapMaster(bag, text)
+  if (!master) throw new Error(tt('Неправильна фраза або ключ відновлення'))
+  await storeKey(master)
+  e2e.status = 'on'
+  e2eChecked = true
+  sync.error = ''
+  await resetForFullPush(cfg)
+}
+
+/** «Не зараз» у пропозиції шифрування: більше не питаємо автоматично (увімкнути можна в Налаштуваннях) */
+export function e2eDismiss() {
+  dismissPrompt()
+  e2e.suggest = false
+  app.e2eOpen = false
+}
+
 // ---------- Вхід через Google ----------
 
 export interface AuthConfig {
   enabled: boolean
   googleClientId: string | null
+  e2eDefault?: boolean
 }
 
 export const isTauri = () => typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window
@@ -677,10 +848,13 @@ export function markFilesDirty() {
 async function pushFiles(cfg: Config) {
   if (!filesDirty) return
   const files = (await db.getAll<StoredFile>('files')).filter((f) => !f.synced)
+  const k = e2e.status === 'on' ? cryptoKey() : null
   for (const f of files) {
     try {
-      const data = toB64(new Uint8Array(await f.blob.arrayBuffer()))
-      await api(cfg.url, '/files/put', { token: cfg.token, body: { id: f.id, mime: f.type, data } })
+      const bytes = new Uint8Array(await f.blob.arrayBuffer())
+      // З шифруванням файл (разом із типом) шифрується на пристрої; сервер бачить лише шифртекст
+      const body = k ? { id: f.id, mime: ENC_MIME, data: await encryptFile(k, f.id, f.type, bytes) } : { id: f.id, mime: f.type, data: toB64(bytes) }
+      await api(cfg.url, '/files/put', { token: cfg.token, body })
     } catch (e) {
       const status = (e as { status?: number }).status
       // Сервер назавжди відмовив (завеликий чи не картинка): більше не пробуємо
@@ -697,6 +871,12 @@ export async function fetchRemoteFile(id: string): Promise<{ blob: Blob; mime: s
   if (!cfg?.url || !cfg.token) return null
   try {
     const res = await api<{ mime: string; data: string }>(cfg.url, '/files/get', { token: cfg.token, body: { id } })
+    if (res.mime === ENC_MIME) {
+      const k = cryptoKey()
+      if (!k) return null
+      const f = await decryptFile(k, id, res.data)
+      return { blob: new Blob([f.bytes as BlobPart], { type: f.mime }), mime: f.mime }
+    }
     return { blob: new Blob([fromB64(res.data) as BlobPart], { type: res.mime }), mime: res.mime }
   } catch {
     return null
@@ -865,6 +1045,24 @@ export async function disablePush(): Promise<void> {
     }
   } catch {
     /* ігноруємо */
+  }
+}
+
+let lastEventPush = ''
+
+/** Передає серверу найближчі нагадування про події щоденника (час спрацювання в мс і текст), щоб push прийшов і з закритим застосунком */
+export async function syncEventPushes(items: { k: string; at: number; t: string }[]): Promise<void> {
+  const cfg = readConfig()
+  if (!pushSupported() || !pushActive() || !cfg?.token) return
+  // З шифруванням текст події сервер не бачить: у push іде загальний напис
+  if (e2e.status === 'on') items = items.map((i) => ({ ...i, t: tt('Нагадування про подію щоденника') }))
+  const sig = JSON.stringify(items)
+  if (sig === lastEventPush) return
+  try {
+    await api(cfg.url, '/push/events', { token: cfg.token, body: { items } })
+    lastEventPush = sig
+  } catch {
+    /* повторимо, коли щоденник зміниться або застосунок відкриють знову */
   }
 }
 

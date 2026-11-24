@@ -15,7 +15,7 @@ import { AuthError, googleEnabled, verifyGoogleIdToken, type GoogleEnv, type Goo
 import { clampStamp, mergeNote, stamp, type Entity } from './merge'
 
 /** Версія сервера й опис змін: docs/CHANGELOG-server.md. Змінюйте разом із журналом. */
-const SERVER_VERSION = '0.9.0'
+const SERVER_VERSION = '0.10.0'
 const SERVER_NAME = 'Mnemos Note sync'
 
 import { sendPush, type VapidKeys } from './webpush'
@@ -30,12 +30,26 @@ interface Env extends GoogleEnv {
   /** Web Push: відкритий ключ VAPID і секретний ключ у форматі JWK (див. docs/PUSH.md) */
   VAPID_PUBLIC?: string
   VAPID_PRIVATE?: string
+  /** «1»: застосунок сам пропонує новим профілям наскрізне шифрування (для публічного сервера) */
+  E2E_DEFAULT?: string
 }
 
 interface Tombstone {
   id: string
   kind: 'note' | 'collection' | 'file'
   at: number
+}
+
+/** Запис журналу зашифрованої нотатки: сервер бачить лише id, час і шифртекст */
+interface LogEntry {
+  id: string
+  eid: string
+  enc: string
+  updated: number
+  /** Записи цієї нотатки, які пристрій уже злив у свій новий стан: їх можна видалити */
+  supersedes?: string[]
+  /** Час нагадування (відкритий), щоб сервер міг надіслати push; текст нагадування сервер не знає */
+  remind?: number
 }
 
 interface SyncRequest {
@@ -300,7 +314,8 @@ const upsert = (table: 'notes' | 'collections') =>
    SELECT ?1, ?2, ?3, ?4, ?5
    WHERE NOT EXISTS (SELECT 1 FROM tombstones WHERE owner = ?1 AND id = ?2 AND at >= ?4)
    ON CONFLICT(owner, id) DO UPDATE SET data = excluded.data, updated = excluded.updated, server_ts = excluded.server_ts
-   WHERE excluded.updated > ${table}.updated`
+   WHERE excluded.updated > ${table}.updated
+      OR (json_extract(${table}.data, '$.enc') IS NULL AND json_extract(excluded.data, '$.enc') IS NOT NULL)`
 
 /** Профіль досяг ліміту (QUOTA_MB: нотатки + файли, QUOTA_NOTES: кількість нотаток). Перевіряється лише при записі, щоб читання не коштувало зайвих рядків бази */
 async function overQuota(env: Env, owner: string): Promise<boolean> {
@@ -308,7 +323,7 @@ async function overQuota(env: Env, owner: string): Promise<boolean> {
   const maxNotes = Number(env.QUOTA_NOTES || 0)
   if (!mb && !maxNotes) return false
   const r = await env.DB.prepare(
-    'SELECT (SELECT COUNT(*) FROM notes WHERE owner = ?1) AS n, (SELECT COALESCE(SUM(LENGTH(data)), 0) FROM notes WHERE owner = ?1) AS b, (SELECT COALESCE(SUM(size), 0) FROM files WHERE owner = ?1) AS f',
+    'SELECT (SELECT COUNT(*) FROM notes WHERE owner = ?1) + (SELECT COUNT(DISTINCT id) FROM note_log WHERE owner = ?1) AS n, (SELECT COALESCE(SUM(LENGTH(data)), 0) FROM notes WHERE owner = ?1) + (SELECT COALESCE(SUM(LENGTH(blob)), 0) FROM note_log WHERE owner = ?1) AS b, (SELECT COALESCE(SUM(size), 0) FROM files WHERE owner = ?1) AS f',
   )
     .bind(owner)
     .first()
@@ -329,6 +344,12 @@ async function handleSync(req: Request, env: Env, owner: string): Promise<Respon
   const statements = []
   let skipped = 0
 
+  // Профіль із наскрізним шифруванням приймає лише шифртекст: застарілий застосунок не може надіслати відкритий текст
+  const encrypted = await hasKeybag(env, owner)
+  if (encrypted && [...(body.notes ?? []), ...(body.collections ?? [])].some((e) => typeof (e as { enc?: unknown })?.enc !== 'string')) {
+    return json({ error: 'Профіль зашифровано: оновіть застосунок і введіть фразу шифрування', e2e: true }, 409)
+  }
+
   // Ліміт профілю: нові й змінені нотатки не приймаються, видалення й читання працюють
   const incoming = (body.notes?.length ?? 0) + (body.collections?.length ?? 0)
   const full = incoming > 0 && (await overQuota(env, owner))
@@ -337,7 +358,7 @@ async function handleSync(req: Request, env: Env, owner: string): Promise<Respon
     body = { ...body, notes: [], collections: [] }
   }
 
-  skipped += await storeNotes(db, owner, body.notes ?? [], now)
+  skipped += encrypted ? await storeNoteLog(db, owner, (body.notes ?? []) as unknown as LogEntry[], now) : await storeNotes(db, owner, body.notes ?? [], now)
 
   for (const raw of body.collections ?? []) {
     if (!raw || typeof raw.id !== 'string' || !raw.id) continue
@@ -363,6 +384,7 @@ async function handleSync(req: Request, env: Env, owner: string): Promise<Respon
     )
     if (t.kind === 'note') {
       statements.push(db.prepare('DELETE FROM notes WHERE owner = ?1 AND id = ?2 AND updated <= ?3').bind(owner, t.id, t.at))
+      statements.push(db.prepare('DELETE FROM note_log WHERE owner = ?1 AND id = ?2 AND updated <= ?3').bind(owner, t.id, t.at))
       statements.push(db.prepare('DELETE FROM reminders WHERE owner = ?1 AND note_id = ?2').bind(owner, t.id))
     }
     else if (t.kind === 'collection') statements.push(db.prepare('DELETE FROM collections WHERE owner = ?1 AND id = ?2 AND updated <= ?3').bind(owner, t.id, t.at))
@@ -373,16 +395,19 @@ async function handleSync(req: Request, env: Env, owner: string): Promise<Respon
   }
 
   // Усе, що змінилось на сервері з моменту останньої синхронізації клієнта
-  const [notes, collections, tombstones] = await Promise.all([
+  const [notes, collections, tombstones, entries] = await Promise.all([
     db.prepare('SELECT data FROM notes WHERE owner = ?1 AND server_ts > ?2').bind(owner, since).all(),
     db.prepare('SELECT data FROM collections WHERE owner = ?1 AND server_ts > ?2').bind(owner, since).all(),
     db.prepare('SELECT id, kind, at FROM tombstones WHERE owner = ?1 AND server_ts > ?2').bind(owner, since).all(),
+    encrypted ? db.prepare('SELECT id, eid, blob AS enc, updated FROM note_log WHERE owner = ?1 AND server_ts > ?2 ORDER BY server_ts').bind(owner, since).all() : Promise.resolve({ results: [] }),
   ])
 
   let counts: { notes: number; collections: number } | undefined
   if (body.counts) {
     const [n, c] = await Promise.all([
-      db.prepare('SELECT COUNT(*) AS n FROM notes WHERE owner = ?1').bind(owner).first(),
+      encrypted
+        ? db.prepare('SELECT COUNT(DISTINCT id) AS n FROM note_log WHERE owner = ?1').bind(owner).first()
+        : db.prepare('SELECT COUNT(*) AS n FROM notes WHERE owner = ?1').bind(owner).first(),
       db.prepare('SELECT COUNT(*) AS n FROM collections WHERE owner = ?1').bind(owner).first(),
     ])
     counts = { notes: Number(n?.n ?? 0), collections: Number(c?.n ?? 0) }
@@ -393,11 +418,103 @@ async function handleSync(req: Request, env: Env, owner: string): Promise<Respon
     skipped,
     quota: full || undefined,
     counts,
+    e2e: encrypted || undefined,
     notes: notes.results.map((r: { data: string }) => JSON.parse(r.data)),
+    entries: entries.results,
     collections: collections.results.map((r: { data: string }) => JSON.parse(r.data)),
     tombstones: tombstones.results,
   })
 }
+
+// ---------- Наскрізне шифрування ----------
+
+async function hasKeybag(env: Env, owner: string): Promise<boolean> {
+  return !!(await env.DB.prepare('SELECT 1 AS x FROM keybag WHERE owner = ?1').bind(owner).first())
+}
+
+/** Журнал зашифрованих нотаток: дописуємо стан пристрою, прибираємо ті, які пристрій уже злив, і не тримаємо понад 10 на нотатку */
+async function storeNoteLog(db: Env['DB'], owner: string, entries: LogEntry[], now: number): Promise<number> {
+  let skipped = 0
+  const stmts = []
+  for (const e of entries) {
+    if (!e || typeof e.id !== 'string' || !e.id || e.id.length > 80 || typeof e.eid !== 'string' || !/^[A-Za-z0-9_-]{4,80}$/.test(e.eid) || typeof e.enc !== 'string' || typeof e.updated !== 'number') continue
+    if (e.enc.length > MAX_ROW) {
+      skipped++
+      continue
+    }
+    const updated = Math.min(Math.round(e.updated), now + 60_000)
+    stmts.push(
+      db
+        .prepare(
+          `INSERT INTO note_log (owner, id, eid, blob, updated, server_ts)
+           SELECT ?1, ?2, ?3, ?4, ?5, ?6
+           WHERE NOT EXISTS (SELECT 1 FROM tombstones WHERE owner = ?1 AND id = ?2 AND at >= ?5)
+           ON CONFLICT(owner, id, eid) DO UPDATE SET blob = excluded.blob, updated = excluded.updated, server_ts = excluded.server_ts`,
+        )
+        .bind(owner, e.id, e.eid, e.enc, updated, now),
+    )
+    for (const old of (Array.isArray(e.supersedes) ? e.supersedes : []).slice(0, 50)) {
+      if (typeof old === 'string' && old !== e.eid) stmts.push(db.prepare('DELETE FROM note_log WHERE owner = ?1 AND id = ?2 AND eid = ?3').bind(owner, e.id, old))
+    }
+    stmts.push(
+      db
+        .prepare('DELETE FROM note_log WHERE owner = ?1 AND id = ?2 AND eid NOT IN (SELECT eid FROM note_log WHERE owner = ?1 AND id = ?2 ORDER BY server_ts DESC, updated DESC LIMIT 10)')
+        .bind(owner, e.id),
+    )
+    if (typeof e.remind === 'number') {
+      stmts.push(
+        db
+          .prepare("INSERT INTO reminders (owner, note_id, at, title) VALUES (?1, ?2, ?3, '') ON CONFLICT(owner, note_id) DO UPDATE SET at = excluded.at, title = ''")
+          .bind(owner, e.id, Math.round(e.remind)),
+      )
+    } else {
+      stmts.push(db.prepare('DELETE FROM reminders WHERE owner = ?1 AND note_id = ?2').bind(owner, e.id))
+    }
+  }
+  for (let i = 0; i < stmts.length; i += CHUNK) await db.batch(stmts.slice(i, i + CHUNK))
+  return skipped
+}
+
+const KEYBAG_MAX = 2000
+
+async function e2eKeybag(env: Env, owner: string): Promise<Response> {
+  const row = (await env.DB.prepare('SELECT data FROM keybag WHERE owner = ?1').bind(owner).first()) as { data: string } | null
+  return json({ keybag: row ? JSON.parse(row.data) : null })
+}
+
+/** Вмикає шифрування: зберігає в'язку ключів. Далі сервер приймає лише шифртекст. Вимкнути не можна */
+async function e2eEnable(req: Request, env: Env, owner: string): Promise<Response> {
+  if (owner === 'legacy') return json({ error: 'Цей пристрій підключено без профілю' }, 400)
+  const body = await readBody<{ keybag?: Record<string, unknown> }>(req)
+  const kb = body?.keybag
+  if (!kb || kb.v !== 1 || typeof kb.salt !== 'string' || typeof kb.wrapped !== 'string' || typeof kb.check !== 'string' || typeof kb.iter !== 'number' || kb.iter < 1000) {
+    return json({ error: 'Некоректний запит' }, 400)
+  }
+  const data = JSON.stringify({ v: 1, salt: kb.salt, iter: kb.iter, wrapped: kb.wrapped, check: kb.check })
+  if (data.length > KEYBAG_MAX) return json({ error: 'Некоректний запит' }, 400)
+  const res = await env.DB.prepare('INSERT OR IGNORE INTO keybag (owner, data, created) VALUES (?1, ?2, ?3)').bind(owner, data, Date.now()).run()
+  if (!res.meta?.changes) return json({ error: 'Шифрування вже ввімкнено' }, 409)
+  return json({ ok: true })
+}
+
+/**
+ * Після того як застосунок надіслав усі нотатки в зашифрованому вигляді: видаляє відкриті копії
+ * (нотатки, теки, версії, відкриті картинки). Посилання для читання лишаються: це свідомо опублікований вміст.
+ */
+async function e2ePurge(env: Env, owner: string): Promise<Response> {
+  if (!(await hasKeybag(env, owner))) return json({ error: 'Шифрування не ввімкнено' }, 400)
+  const run = (sql: string) => env.DB.prepare(sql).bind(owner)
+  const res = await env.DB.batch([
+    run("DELETE FROM notes WHERE owner = ?1"),
+    run("DELETE FROM collections WHERE owner = ?1 AND json_extract(data, '$.enc') IS NULL"),
+    run('DELETE FROM note_versions WHERE owner = ?1'),
+    run(`DELETE FROM files WHERE owner = ?1 AND mime != '${ENC_MIME}'`),
+    run("DELETE FROM reminders WHERE owner = ?1 AND note_id NOT LIKE 'ev:%' AND title != ''"),
+  ])
+  return json({ ok: true, notes: res[0]?.meta?.changes ?? 0 })
+}
+
+const ENC_MIME = 'application/x-mnemos-enc'
 
 // Картинки: клієнт стискає їх до ~1 МБ і надсилає як base64 у JSON
 const MAX_FILE_B64 = 1_500_000
@@ -406,10 +523,13 @@ const FILE_ID = /^[A-Za-z0-9_-]{6,64}$/
 async function putFile(req: Request, env: Env, owner: string): Promise<Response> {
   const { id, mime, data } = (await req.json().catch(() => ({}))) as { id?: string; mime?: string; data?: string }
   if (typeof id !== 'string' || !FILE_ID.test(id) || typeof data !== 'string' || typeof mime !== 'string') return json({ error: 'Некоректний файл' }, 400)
-  if (!/^image\/(webp|jpeg|png|gif)$/.test(mime)) return json({ error: 'Підтримуються лише зображення' }, 415)
+  // Профіль із шифруванням тримає лише зашифровані файли (тип файлу теж всередині шифртексту), і вони замінюють відкриті
+  const encrypted = await hasKeybag(env, owner)
+  if (encrypted !== (mime === ENC_MIME)) return json({ error: encrypted ? 'Профіль зашифровано: оновіть застосунок і введіть фразу шифрування' : 'Підтримуються лише зображення' }, encrypted ? 409 : 415)
+  if (!encrypted && !/^image\/(webp|jpeg|png|gif)$/.test(mime)) return json({ error: 'Підтримуються лише зображення' }, 415)
   if (data.length > MAX_FILE_B64) return json({ error: 'Файл завеликий' }, 413)
   if (await overQuota(env, owner)) return json({ error: 'Перевищено ліміт обсягу профілю' }, 413)
-  await env.DB.prepare('INSERT OR IGNORE INTO files (owner, id, mime, size, data, created) VALUES (?1, ?2, ?3, ?4, ?5, ?6)')
+  await env.DB.prepare(`${encrypted ? 'INSERT OR REPLACE' : 'INSERT OR IGNORE'} INTO files (owner, id, mime, size, data, created) VALUES (?1, ?2, ?3, ?4, ?5, ?6)`)
     .bind(owner, id, mime, Math.floor((data.length * 3) / 4), data, Date.now())
     .run()
   return json({ ok: true })
@@ -478,6 +598,7 @@ async function listVersions(req: Request, env: Env, owner: string): Promise<Resp
 async function saveVersion(req: Request, env: Env, owner: string): Promise<Response> {
   const { noteId, title, text } = (await req.json().catch(() => ({}))) as { noteId?: string; title?: string; text?: string }
   if (typeof noteId !== 'string' || !noteId || typeof text !== 'string' || text.length > MAX_ROW) return json({ error: 'Некоректний запит' }, 400)
+  if (await hasKeybag(env, owner)) return json({ error: 'Історія версій на сервері вимкнена для зашифрованого профілю' }, 403)
   await env.DB.prepare('INSERT INTO note_versions (owner, note_id, saved, title, len, preview, text) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)')
     .bind(owner, noteId, Date.now(), String(title ?? ''), text.length, text.slice(0, 160), text)
     .run()
@@ -585,7 +706,7 @@ async function issueDevice(env: Env, name: string, owner: string): Promise<{ tok
 /** Що клієнту показувати на екрані входу (відкритий ідентифікатор Google, секретів немає) */
 function authConfig(env: Env): Response {
   const enabled = googleEnabled(env)
-  return json({ enabled, googleClientId: enabled ? env.GOOGLE_CLIENT_ID : null })
+  return json({ enabled, googleClientId: enabled ? env.GOOGLE_CLIENT_ID : null, e2eDefault: env.E2E_DEFAULT === '1' })
 }
 
 /** Перевіряє токен Google, пускає лише дозволені адреси й повертає профіль */
@@ -803,7 +924,7 @@ async function profileDelete(req: Request, env: Env, owner: string): Promise<Res
   if (owner === 'legacy') return json({ error: 'Цей пристрій підключено без профілю' }, 400)
   const exists = await env.DB.prepare('SELECT 1 AS x FROM users WHERE id = ?1').bind(owner).first()
   if (!exists) return json({ error: 'Профіль не знайдено' }, 404)
-  const tables = ['notes', 'collections', 'tombstones', 'files', 'note_versions', 'shares', 'devices', 'pair_codes', 'push_subs', 'reminders']
+  const tables = ['notes', 'collections', 'tombstones', 'files', 'note_versions', 'shares', 'devices', 'pair_codes', 'push_subs', 'reminders', 'note_log', 'keybag']
   await env.DB.batch([...tables.map((t) => env.DB.prepare('DELETE FROM ' + t + ' WHERE owner = ?1').bind(owner)), env.DB.prepare('DELETE FROM users WHERE id = ?1').bind(owner)])
   return json({ ok: true })
 }
@@ -829,6 +950,29 @@ async function pushUnsubscribe(req: Request, env: Env, owner: string): Promise<R
   if (typeof body?.endpoint !== 'string') return json({ error: 'Некоректний запит' }, 400)
   await env.DB.prepare('DELETE FROM push_subs WHERE owner = ?1 AND endpoint = ?2').bind(owner, body.endpoint).run()
   return json({ ok: true })
+}
+
+/**
+ * Нагадування про події щоденника. Повтори рахує застосунок, тож він надсилає готовий список найближчих спрацювань,
+ * а сервер замінює ним попередній (рядки з префіксом «ev:» у таблиці reminders) і розсилає push у свій час.
+ */
+async function pushEvents(req: Request, env: Env, owner: string): Promise<Response> {
+  const body = await readBody<{ items?: { k?: unknown; at?: unknown; t?: unknown }[] }>(req)
+  if (!Array.isArray(body?.items)) return json({ error: 'Некоректний запит' }, 400)
+  const now = Date.now()
+  const rows: { id: string; at: number; title: string }[] = []
+  for (const it of body.items.slice(0, 300)) {
+    if (typeof it?.k !== 'string' || typeof it.at !== 'number' || typeof it.t !== 'string') continue
+    if (!it.k || it.at < now - 3_600_000 || it.at > now + 32 * 86_400_000) continue
+    rows.push({ id: 'ev:' + it.k.slice(0, 120), at: Math.round(it.at), title: it.t.slice(0, 160) })
+  }
+  await env.DB.batch([
+    env.DB.prepare("DELETE FROM reminders WHERE owner = ?1 AND note_id LIKE 'ev:%'").bind(owner),
+    ...rows.map((r) =>
+      env.DB.prepare('INSERT INTO reminders (owner, note_id, at, title) VALUES (?1, ?2, ?3, ?4) ON CONFLICT(owner, note_id) DO UPDATE SET at = excluded.at, title = excluded.title').bind(owner, r.id, r.at, r.title),
+    ),
+  ])
+  return json({ ok: true, count: rows.length })
 }
 
 /** Таймер (щохвилини): надсилає push про нагадування, час яких настав. Пропущені понад добу не надсилаються */
@@ -906,7 +1050,7 @@ export default {
 
       const known = [
         '/sync', '/pair/create', '/devices', '/devices/revoke', '/versions', '/versions/get', '/versions/save', '/files/put', '/files/get',
-        '/share/create', '/share/revoke', '/me', '/profile/sync', '/ics/fetch', '/push/subscribe', '/push/unsubscribe', '/profile/delete',
+        '/share/create', '/share/revoke', '/me', '/profile/sync', '/ics/fetch', '/push/subscribe', '/push/unsubscribe', '/push/events', '/e2e/keybag', '/e2e/enable', '/e2e/purge', '/profile/delete',
         '/admin/state', '/admin/allow', '/admin/unallow', '/admin/open', '/admin/role',
       ]
       if (!known.includes(path)) return json({ error: 'Не знайдено' }, 404)
@@ -933,6 +1077,10 @@ export default {
       if (path === '/profile/delete' && req.method === 'POST') return await profileDelete(req, env, owner)
       if (path === '/push/subscribe' && req.method === 'POST') return await pushSubscribe(req, env, owner)
       if (path === '/push/unsubscribe' && req.method === 'POST') return await pushUnsubscribe(req, env, owner)
+      if (path === '/push/events' && req.method === 'POST') return await pushEvents(req, env, owner)
+      if (path === '/e2e/keybag' && req.method === 'GET') return await e2eKeybag(env, owner)
+      if (path === '/e2e/enable' && req.method === 'POST') return await e2eEnable(req, env, owner)
+      if (path === '/e2e/purge' && req.method === 'POST') return await e2ePurge(env, owner)
 
       if (path.startsWith('/admin/')) {
         const admin = await requireAdmin(env, caller)

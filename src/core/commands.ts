@@ -19,6 +19,7 @@ import { tt } from './i18n'
 export function coreCommands(): Command[] {
   return [
     { id: 'new-note', title: tt('Нова нотатка'), icon: 'plus', kbd: 'Alt+N', run: () => openNote(createNote().id) },
+    { id: 'quick-capture', title: tt('Швидка нотатка'), icon: 'plus', kbd: 'Alt+Shift+N', run: () => { app.captureOpen = true } },
     { id: 'tool-graph', title: tt('Граф зв\'язків між нотатками'), icon: 'graph', run: () => { app.tool = 'graph' } },
     { id: 'link-note', title: tt('Вставити посилання на нотатку [[…]]'), icon: 'linknote', kbd: 'Ctrl+Shift+L', run: () => { app.linkPicker = true } },
     { id: 'tags', title: tt('Теги: керування'), icon: 'tagicon', run: () => { app.tagsOpen = true } },

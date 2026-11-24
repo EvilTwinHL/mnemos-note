@@ -26,6 +26,8 @@
   import SyncBadge from './ui/SyncBadge.svelte'
   import SyncDialog from './ui/SyncDialog.svelte'
   import LockDialog from './ui/LockDialog.svelte'
+  import QuickCapture from './ui/QuickCapture.svelte'
+  import E2EDialog from './ui/E2EDialog.svelte'
   import ReminderDialog from './ui/ReminderDialog.svelte'
   import ToolsDialog from './ui/ToolsDialog.svelte'
   import SettingsDialog from './ui/SettingsDialog.svelte'
@@ -48,8 +50,19 @@
   // Усередині Windows-застосунку (Tauri) показуємо власну смугу вікна
   const isTauri = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window
 
+  // Запуск із посилання: ?capture=1 (ярлик на значку застосунку, Shortcuts на iPhone)
+  // або ?title=…&text=…&url=… (меню «Поділитися» в Android): відкриваємо «Швидку нотатку»
+  function launchCapture() {
+    const q = new URLSearchParams(location.search)
+    const parts = [q.get('title'), q.get('text'), q.get('url')].filter((s): s is string => !!s?.trim())
+    if (!q.has('capture') && !parts.length) return
+    app.captureText = [...new Set(parts)].join('\n')
+    app.captureOpen = true
+    history.replaceState(null, '', location.pathname + location.hash)
+  }
+
   onMount(() => {
-    init()
+    void Promise.resolve(init()).then(launchCapture)
     const stopReminders = startReminders()
     // Швидка нотатка: Ctrl+Alt+N у Windows (глобальне сполучення) піднімає вікно й створює нову нотатку
     let unlistenQuick: (() => void) | undefined
@@ -89,7 +102,10 @@
       const mod = e.ctrlKey || e.metaKey
       // Клавіші за фізичним положенням (KeyN…): гарячі клавіші працюють і з кириличною розкладкою
       const k = /^Key[A-Z]$/.test(e.code) ? e.code.slice(3).toLowerCase() : e.key.toLowerCase()
-      if (e.altKey && k === 'n') {
+      if (e.altKey && e.shiftKey && k === 'n') {
+        e.preventDefault()
+        app.captureOpen = !app.captureOpen
+      } else if (e.altKey && k === 'n') {
         e.preventDefault()
         openNote(createNote().id)
       } else if (e.altKey && k === 'd') {
@@ -160,6 +176,8 @@
     {#if app.shareFor}<ShareDialog />{/if}
     {#if app.remindFor}<ReminderDialog />{/if}
     {#if app.lockFor}<LockDialog />{/if}
+    {#if app.captureOpen}<QuickCapture />{/if}
+    {#if app.e2eOpen}<E2EDialog />{/if}
     {#if app.tool && app.phone}<ToolsDialog />{/if}
     {#if app.settingsOpen}<SettingsDialog />{/if}
     {#if app.tagsOpen}<TagManager />{/if}

@@ -4,13 +4,24 @@ The server version is in `worker/src/index.ts` (`SERVER_VERSION`) and available 
 The server is versioned separately from the web version and the Windows app. Significant releases have a codename (see [VERSIONING.md](VERSIONING.md)).
 Entries before 0.6.0 were restored retrospectively from the development history, so no dates are given.
 
+## 0.10.0 «Delos» · 24.11.2026
+### Added
+- End-to-end encryption (optional, see docs/ENCRYPTION.md): the server stores only ciphertext of notes, folders and images. New addresses `/e2e/keybag`, `/e2e/enable`, `/e2e/purge`; tables `keybag` and `note_log` (migration `worker/migrations/003-e2e.sql`). Concurrent edits are merged on devices, not on the server.
+- Variable `E2E_DEFAULT=1` (public server): the app itself suggests encryption to new profiles.
+- Diary event reminders: `/push/events`, the server sends push from a list the app uploads.
+### Changed
+- Server messages are translated in the app.
+- For an encrypted profile server-side versions are off and reminders arrive with a generic text.
+
 ## 0.9.0 · 24.11.2026
 ### Added
 - Profile deletion: `/profile/delete` erases notes, folders, images, versions, links, devices, push subscriptions and the profile itself on the server.
 
 ## 0.8.1 · 24.11.2026
 ### Fixed
-- A public server without a master key (`SYNC_TOKEN`) answered ## 0.8.0 «Hermes» · 24.11.2026
+- A public server without a master key (`SYNC_TOKEN`) answered “The server is not set up yet” to every request after Google sign-in. The key is now optional when Google sign-in is configured.
+
+## 0.8.0 «Hermes» · 24.11.2026
 ### Added
 - Web Push: the server sends note reminders on a timer (cron every minute) to devices that turned push on, even when the app is closed. New addresses `/push/key`, `/push/subscribe`, `/push/unsubscribe`; tables `push_subs` and `reminders` (migration `worker/migrations/002-push.sql`); secrets `VAPID_PUBLIC` and `VAPID_PRIVATE`. See docs/PUSH.md.
 

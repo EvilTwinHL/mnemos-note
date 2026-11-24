@@ -36,7 +36,7 @@ if (IN_APP) {
     }
     const uk = (self.navigator.language || '').toLowerCase().startsWith('uk')
     const title = uk ? 'Нагадування' : 'Reminder'
-    event.waitUntil(self.registration.showNotification(title, { body: d.t || '', tag: 'mynote-remind', data: { id: d.id || '' } }))
+    event.waitUntil(self.registration.showNotification(title, { body: d.t || (uk ? 'У вас є нагадування' : 'You have a reminder'), tag: 'mynote-remind-' + (d.id || Date.now()), data: { id: d.id || '' } }))
   })
 
   self.addEventListener('notificationclick', (event) => {
