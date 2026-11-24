@@ -1,0 +1,42 @@
+# Sync server changelog
+
+The server version is in `worker/src/index.ts` (`SERVER_VERSION`) and available at `/version`.
+The server is versioned separately from the web version and the Windows app. Significant releases have a codename (see [VERSIONING.md](VERSIONING.md)).
+Entries before 0.6.0 were restored retrospectively from the development history, so no dates are given.
+
+## 0.7.0 «Agora» · 24.11.2026
+### Added
+- Per-profile limits for a public server: the variables `QUOTA_MB` (size of notes and files) and `QUOTA_NOTES` (number of notes). Not set: no limits (your own server). After the limit new and changed notes are not accepted, reading and deleting work; the app shows a message.
+- A separate public deployment (`mnemos-note-sync` and `mnemos-note-app`) with open Google sign-in.
+
+## 0.6.0 «Mnemosyne» · 24.11.2026
+### Added
+- The `/version` address returns the server name and version; the root page is stamped with the version.
+- The server version is visible in the app: “About” and the “Server changelog” tab.
+### Changed
+- New project name: Mnemos Note (in responses and headers; Cloudflare service addresses and names did not change).
+
+## 0.5.0
+### Added
+- Reading external iCalendar calendars for the diary (Apple, Google, public holidays): the server fetches the file by link and hands it to the app (`/ics/fetch`).
+
+## 0.4.0
+### Added
+- Profiles: every user has isolated notes, folders, files, links and version history (composite owner key).
+- Administration: a list of allowed addresses, roles, open registration.
+- Syncing profile settings (theme, font, modules, name, photo) with conflict resolution by the newer change of each item.
+- Data that existed before profiles moves to the first administrator.
+
+## 0.3.0
+### Added
+- Google sign-in: token verification with Google's public keys, an allowed-address list `ALLOWED_EMAILS`.
+- Device keys that can be disconnected.
+
+## 0.2.0
+### Added
+- Attachments (images and files), note version history (up to 50 snapshots, no older than 90 days), public read-only “share” links for a note.
+- Connecting a new device with a one-time code, protection of the code from brute force.
+
+## 0.1.0
+### Added
+- The first sync of notes and folders between devices through a Cloudflare Worker and a D1 database; merging changes by time.

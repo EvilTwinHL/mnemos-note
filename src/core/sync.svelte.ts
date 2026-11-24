@@ -1,0 +1,784 @@
+// Двигун синхронізації: надсилає локальні зміни на сервер і забирає чужі.
+// Працює офлайн: без інтернету зміни просто чекають, а при появі зв'язку підуть самі.
+import { nowStamp, setSkew } from './clock'
+import { fromB64, toB64 } from './crdt-core'
+import { on } from './events'
+import * as db from './storage'
+import type { StoredFile } from './storage'
+import { app, flushPending, mergeRemote, notify, setProfile, updateNote, type RemoteChanges } from './store.svelte'
+import { applyRemotePrefs, markPrefsPushed, onPrefsDirty, pendingPrefs, seedPrefs, startPrefs, type Pref } from './prefs.svelte'
+import { activate, activeProfileId, profileInfo, prefsKeyFor, syncKeyFor, updateInfo, type ProfileInfo } from './profiles'
+import { isLocalOnly, type Collection, type Note } from './types'
+
+import { tt } from './i18n'
+/** Ключ підключення до сервера: окремий для кожного профілю (для гостя старий загальний) */
+const KEY = syncKeyFor(activeProfileId())
+
+/** Акаунт Google, під яким відкрито профіль (id = null: гостьовий режим без входу) */
+export const account = $state({
+  id: activeProfileId(),
+  email: profileInfo(activeProfileId())?.email ?? '',
+  gname: profileInfo(activeProfileId())?.gname ?? '',
+  gphoto: profileInfo(activeProfileId())?.gphoto ?? '',
+  admin: profileInfo(activeProfileId())?.admin ?? false,
+})
+
+/** Типова адреса вашого сервера; її можна змінити в «Додатково» */
+export const DEFAULT_URL: string = import.meta.env.VITE_SYNC_URL || 'https://mynote-sync.mvoron.workers.dev'
+
+/** Як часто питати сервер про чужі зміни, поки вікно відкрите / у фоні */
+const POLL_VISIBLE = 8_000
+const POLL_HIDDEN = 60_000
+const REQUEST_TIMEOUT = 20_000
+
+interface Config {
+  url: string
+  /** Ключ пристрою (або головний ключ, якщо його вказали вручну) */
+  token: string
+  /** Час сервера, з якого брати чужі зміни */
+  pulled: number
+  /** Час (цього пристрою), з якого надсилати власні зміни */
+  pushed: number
+  /** Різниця годинника сервера й цього пристрою, мс */
+  skew?: number
+}
+
+export type SyncStatus = 'off' | 'idle' | 'syncing' | 'error'
+
+export const sync = $state({
+  configured: false,
+  status: 'off' as SyncStatus,
+  last: 0,
+  error: '',
+  url: '',
+  /** Скільки змін надіслано й отримано під час останньої синхронізації */
+  sent: 0,
+  received: 0,
+  /** Скільки нотаток ще не надіслано на сервер */
+  pending: 0,
+  /** Результат звіряння з сервером: скільки там нотаток і тек проти локальних */
+  check: null as null | { serverNotes: number; serverCollections: number; localNotes: number; localCollections: number },
+})
+
+function readConfig(): Config | null {
+  try {
+    const raw = localStorage.getItem(KEY)
+    return raw ? (JSON.parse(raw) as Config) : null
+  } catch {
+    return null
+  }
+}
+
+function writeConfig(cfg: Config | null) {
+  try {
+    if (cfg) localStorage.setItem(KEY, JSON.stringify(cfg))
+    else localStorage.removeItem(KEY)
+  } catch {
+    /* сховище може бути недоступним */
+  }
+}
+
+/** Нотатки, змінені після останнього успішного надсилання */
+function countPending(): number {
+  const cfg = readConfig()
+  if (!cfg) return 0
+  return app.notes.filter((n: Note) => !isLocalOnly(n) && n.updated > cfg.pushed - 1000).length
+}
+
+/** Стан синхронізації однієї нотатки для «Відомостей» */
+export function noteSyncState(n: Note): { kind: 'local' | 'unset' | 'pending' | 'error' | 'ok'; label: string } {
+  void sync.last // залежність: стан оновлюється після кожної синхронізації
+  void sync.pending
+  if (isLocalOnly(n)) return { kind: 'local', label: tt('Лише на цьому пристрої') }
+  const cfg = readConfig()
+  if (!cfg?.url || !cfg.token) return { kind: 'unset', label: tt('Сервер не підключено') }
+  if (sync.status === 'error') return { kind: 'error', label: tt('Помилка синхронізації') }
+  if (n.updated > cfg.pushed - 1000) return { kind: 'pending', label: sync.status === 'syncing' ? tt('Надсилається…') : tt('Очікує надсилання') }
+  return { kind: 'ok', label: tt('Синхронізовано з сервером') }
+}
+
+/** Вмикає чи вимикає синхронізацію однієї нотатки. Вимкнена лишається тільки на цьому пристрої. */
+export function setNoteSynced(noteId: string, synced: boolean) {
+  const n = app.notes.find((x: Note) => x.id === noteId)
+  if (!n) return
+  const { localOnly: _old, ...rest } = n.meta
+  updateNote(noteId, { meta: synced ? rest : { ...rest, localOnly: true } })
+  if (synced) schedule(500)
+}
+
+function refreshState() {
+  const cfg = readConfig()
+  setSkew(cfg?.skew ?? 0)
+  sync.configured = !!cfg?.url && !!cfg.token
+  sync.url = cfg?.url ?? DEFAULT_URL
+  if (!sync.configured) sync.status = 'off'
+  else if (sync.status === 'off') sync.status = 'idle'
+}
+
+export function hasSavedToken(): boolean {
+  return !!readConfig()?.token
+}
+
+/** Зберігає адресу й ключ; пустий ключ означає «лишити попередній» */
+export function configureSync(url: string, token: string) {
+  const prev = readConfig()
+  const cleanUrl = url.trim().replace(/\/+$/, '')
+  const cleanToken = token.trim() || prev?.token || ''
+  const sameServer = prev?.url === cleanUrl && prev?.token === cleanToken
+  writeConfig({
+    url: cleanUrl,
+    token: cleanToken,
+    pulled: sameServer ? prev!.pulled : 0,
+    pushed: sameServer ? prev!.pushed : 0,
+  })
+  refreshState()
+}
+
+export function disableSync() {
+  writeConfig(null)
+  sync.status = 'off'
+  sync.error = ''
+  refreshState()
+}
+
+const clone = <T>(v: T): T => JSON.parse(JSON.stringify(v))
+const stampOf = (c: Collection) => c.updated ?? c.created
+
+function friendly(e: unknown): string {
+  if (e instanceof DOMException && e.name === 'AbortError') return tt('Сервер не відповів вчасно')
+  const msg = e instanceof Error ? e.message : String(e)
+  if (/failed to fetch|networkerror|load failed/i.test(msg)) return tt('Немає зв\'язку із сервером')
+  return msg
+}
+
+/** Запит до сервера з обмеженням часу: зависле з'єднання не блокує наступні синхронізації */
+async function api<T>(
+  url: string,
+  path: string,
+  opts: { token?: string; body?: unknown; method?: 'GET' | 'POST'; keepalive?: boolean } = {},
+): Promise<T> {
+  const ctrl = new AbortController()
+  const timer = setTimeout(() => ctrl.abort(), REQUEST_TIMEOUT)
+  try {
+    const payload = opts.method === 'GET' ? undefined : JSON.stringify(opts.body ?? {})
+    const res = await fetch(`${url.replace(/\/+$/, '')}${path}`, {
+      method: opts.method ?? 'POST',
+      headers: {
+        'content-type': 'application/json',
+        ...(opts.token ? { authorization: `Bearer ${opts.token}` } : {}),
+      },
+      body: payload,
+      // Під час закриття вікна запит має дожити сам; браузер дозволяє це лише для малих запитів
+      keepalive: !!opts.keepalive && (payload?.length ?? 0) < 60_000,
+      signal: ctrl.signal,
+    })
+    if (res.status === 401) {
+      throw Object.assign(new Error(tt('Пристрій не підключено або його відключили. Увійдіть знову')), { status: 401 })
+    }
+    let data: unknown = null
+    try {
+      data = await res.json()
+    } catch {
+      /* відповідь без JSON */
+    }
+    if (!res.ok) {
+      const msg = (data as { error?: string } | null)?.error
+      throw Object.assign(new Error(msg ?? tt('Сервер відповів помилкою {status}', { status: res.status })), { status: res.status })
+    }
+    return data as T
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+// ---------- Синхронізація ----------
+
+let running = false
+let queued = false
+let timer: ReturnType<typeof setTimeout> | undefined
+
+export interface SyncOptions {
+  /** Звірити кількість із сервером (для першого підключення та ручної перевірки) */
+  verify?: boolean
+  /** Вікно закривається чи ховається: надіслати негайно й так, щоб запит дожив */
+  urgent?: boolean
+}
+
+export async function syncNow(opts: SyncOptions = {}): Promise<void> {
+  const cfg = readConfig()
+  if (!cfg?.url || !cfg.token) {
+    refreshState()
+    return
+  }
+  if (running) {
+    queued = true
+    return
+  }
+  flushPending() // спершу все набране на диск, разом зі станом CRDT
+  running = true
+  sync.status = 'syncing'
+  sync.error = ''
+  try {
+    const startedAt = nowStamp()
+    const t0 = Date.now()
+    const from = Math.max(0, cfg.pushed - 1000) // невеликий запас: повторне надсилання безпечне
+    const tombstones = await db.getAll<{ id: string; kind: 'note' | 'collection' | 'file'; at: number }>('tombstones')
+    const out = {
+      notes: clone(app.notes.filter((n: Note) => !isLocalOnly(n) && n.updated > from)),
+      collections: clone(app.collections.filter((c) => stampOf(c) > from)),
+      tombstones: tombstones.filter((t) => t.at > from),
+    }
+    const firstRun = cfg.pulled === 0
+    const data = await api<RemoteChanges & { now: number; skipped?: number; quota?: boolean; counts?: { notes: number; collections: number } }>(cfg.url, '/sync', {
+      token: cfg.token,
+      body: { since: cfg.pulled, counts: firstRun || !!opts.verify, ...out },
+      keepalive: opts.urgent,
+    })
+    // Час сервера: позначки «змінено» ставимо за ним, щоб неточний годинник не вирішував, чия правка новіша
+    const skew = data.now - (t0 + Date.now()) / 2
+    const changed = await mergeRemote(data, new Map(tombstones.map((t) => [t.id, t.at])), cfg.pushed)
+    if (data.counts) {
+      sync.check = {
+        serverNotes: data.counts.notes,
+        serverCollections: data.counts.collections,
+        localNotes: app.notes.filter((n: Note) => !isLocalOnly(n)).length,
+        localCollections: app.collections.length,
+      }
+    }
+    if (firstRun) {
+      // Перше підключення: одразу показуємо, що саме прийшло, щоб було видно, що все працює
+      notify(tt('Підключено. Отримано нотаток: {length}, тек: {length2}', { length: data.notes.length, length2: data.collections.length }))
+    }
+    // Перечитуємо налаштування: поки йшов запит, їх могли змінити (вимкнули чи підключили інший сервер)
+    const now = readConfig()
+    if (now && now.url === cfg.url && now.token === cfg.token) {
+      const prevSkew = now.skew ?? 0
+      const newSkew = Math.abs(skew) < 2000 ? 0 : Math.round(skew)
+      setSkew(newSkew)
+      // Годинник змінився помітно: позначки часу зсунулись, тож надішлемо все ще раз (це безпечно)
+      const moved = Math.abs(newSkew - prevSkew) > 2000
+      writeConfig({ ...now, pulled: Math.max(0, data.now - 5000), pushed: moved ? 0 : startedAt, skew: newSkew })
+      if (moved) queued = true
+    }
+    sync.status = 'idle'
+    sync.last = Date.now()
+    sync.sent = out.notes.length + out.collections.length + out.tombstones.length
+    sync.received = changed
+    sync.pending = countPending()
+    pushFiles(cfg).catch(() => {})
+    void syncPrefsRemote(cfg)
+    if (data.quota) notify(tt('Перевищено ліміт обсягу на сервері. Нові зміни не зберігаються: видаліть непотрібне або зверніться до адміністратора'))
+    else if (data.skipped) notify(tt('Не синхронізовано великих нотаток: {skipped}', { skipped: data.skipped }))
+  } catch (e) {
+    if ((e as { status?: number }).status === 401 && readConfig()?.token === cfg.token) {
+      // Ключ недійсний (відключений або введений неправильно): забуваємо його, нотатки на пристрої лишаються
+      writeConfig(null)
+      refreshState()
+      sync.error = tt('Ключ цього пристрою більше не діє. Увійдіть знову, нотатки на пристрої збережені.')
+    } else {
+      sync.status = 'error'
+      sync.error = friendly(e)
+    }
+  } finally {
+    running = false
+    sync.pending = countPending()
+    if (queued) {
+      queued = false
+      schedule(1000)
+    }
+  }
+}
+
+/** Відкладена синхронізація: кілька змін поспіль дають один запит */
+export function schedule(delay = 1500) {
+  if (!sync.configured) return
+  sync.pending = countPending()
+  clearTimeout(timer)
+  timer = setTimeout(syncNow, delay)
+}
+
+/** Запускає автоматичну синхронізацію; повертає функцію зупинки */
+export function startSync(): () => void {
+  refreshState()
+  // Налаштування профілю (тема, шрифт, модулі, ім'я, фото) стежать за змінами, коли застосунок готовий
+  let stopPrefs: (() => void) | null = null
+  const beginPrefs = () => {
+    if (stopPrefs) return
+    stopPrefs = startPrefs(account.id)
+    // Фото профілю автоматично береться з акаунта Google (один раз на профіль; далі можна змінити чи прибрати)
+    void refreshAccount().then(() => {
+      try {
+        const key = 'mynote.gphoto.' + account.id
+        if (account.id && account.gphoto && !app.profile.photo && !localStorage.getItem(key)) {
+          setProfile({ photo: account.gphoto })
+          localStorage.setItem(key, '1')
+        }
+      } catch {
+        /* ігноруємо */
+      }
+      return localizePhoto()
+    })
+  }
+  let prefsTimer: ReturnType<typeof setTimeout> | undefined
+  onPrefsDirty(() => {
+    clearTimeout(prefsTimer)
+    prefsTimer = setTimeout(() => {
+      const c = readConfig()
+      if (c) void syncPrefsRemote(c, true)
+    }, 1500)
+  })
+  if (app.ready) beginPrefs()
+  const offs = [
+    on('app:ready', beginPrefs),
+    on('note:created', () => schedule()),
+    on('note:updated', () => schedule()),
+    on('note:trashed', () => schedule(500)),
+    on('note:restored', () => schedule(500)),
+    on('note:deleted', () => schedule(500)),
+    on('collection:changed', () => schedule(800)),
+    on('app:ready', () => {
+      autoPairFromLink().finally(syncNow)
+    }),
+  ]
+  const onVisible = () => {
+    if (document.visibilityState === 'visible') syncNow()
+    else syncNow({ urgent: true }) // вікно сховали чи закривають: усе набране одразу на сервер
+  }
+  const onHide = () => syncNow({ urgent: true })
+  const onOnline = () => syncNow()
+  document.addEventListener('visibilitychange', onVisible)
+  window.addEventListener('focus', onVisible)
+  window.addEventListener('online', onOnline)
+  window.addEventListener('pagehide', onHide)
+
+  // Постійне опитування: у відкритому вікні кожні 8 с, у фоні раз на хвилину
+  let stopped = false
+  let poll: ReturnType<typeof setTimeout>
+  const loop = () => {
+    if (stopped) return
+    poll = setTimeout(
+      async () => {
+        await syncNow()
+        loop()
+      },
+      document.visibilityState === 'visible' ? POLL_VISIBLE : POLL_HIDDEN,
+    )
+  }
+  loop()
+  if (app.ready) {
+    autoPairFromLink().finally(syncNow)
+  }
+
+  return () => {
+    stopped = true
+    stopPrefs?.()
+    clearTimeout(prefsTimer)
+    for (const off of offs) off()
+    document.removeEventListener('visibilitychange', onVisible)
+    window.removeEventListener('focus', onVisible)
+    window.removeEventListener('online', onOnline)
+    window.removeEventListener('pagehide', onHide)
+    clearTimeout(poll)
+    clearTimeout(timer)
+  }
+}
+
+// ---------- Підключення нових пристроїв без введення ключа ----------
+
+/** Назва пристрою для списку підключених */
+export function deviceName(): string {
+  if (typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window) return tt('Windows-застосунок')
+  const ua = navigator.userAgent
+  const browser = /Edg\//.test(ua) ? 'Edge' : /OPR\//.test(ua) ? 'Opera' : /Firefox\//.test(ua) ? 'Firefox' : /Chrome\//.test(ua) ? 'Chrome' : /Safari\//.test(ua) ? 'Safari' : tt('Браузер')
+  const os = /iPhone|iPad/.test(ua) ? 'iPhone' : /Android/.test(ua) ? 'Android' : /Windows/.test(ua) ? 'Windows' : /Mac/.test(ua) ? 'Mac' : /Linux/.test(ua) ? 'Linux' : ''
+  return os ? `${browser} · ${os}` : browser
+}
+
+/** Створює код для нового пристрою та посилання, яке підключає його одним відкриттям */
+export async function createPairing(): Promise<{ code: string; expires: number; link: string }> {
+  const cfg = readConfig()
+  if (!cfg) throw new Error(tt('Спершу підключіть цей пристрій'))
+  const res = await api<{ code: string; expires: number }>(cfg.url, '/pair/create', { token: cfg.token })
+  const base = typeof location !== 'undefined' && location.protocol.startsWith('http') && !/tauri\.localhost$/.test(location.hostname)
+    ? location.origin + location.pathname
+    : 'https://mynote.mvoron.workers.dev/'
+  const server = cfg.url === DEFAULT_URL ? '' : `&s=${encodeURIComponent(cfg.url)}`
+  return { ...res, link: `${base}#pair=${res.code}${server}` }
+}
+
+/** Обмінює код на ключ пристрою й вмикає синхронізацію */
+export async function claimPairing(code: string, url = DEFAULT_URL): Promise<void> {
+  const res = await api<{ token: string }>(url, '/pair/claim', { body: { code, name: deviceName() } })
+  configureSync(url, res.token)
+  await syncNow()
+}
+
+/** Якщо сторінку відкрито за посиланням підключення (#pair=КОД), підключаємо пристрій автоматично */
+export async function autoPairFromLink(): Promise<void> {
+  if (typeof location === 'undefined' || !location.hash.includes('pair=')) return
+  const params = new URLSearchParams(location.hash.slice(1))
+  const code = params.get('pair')
+  const server = params.get('s') ?? DEFAULT_URL
+  // Код з адресного рядка прибираємо одразу: в історії браузера він не потрібен
+  history.replaceState(null, '', location.pathname + location.search)
+  if (!code || readConfig()?.token) return
+  try {
+    await claimPairing(code, server)
+    notify(tt('Пристрій підключено до синхронізації'))
+  } catch (e) {
+    notify(tt('Не вдалося підключити: {friendly}', { friendly: friendly(e) }))
+  }
+}
+
+/** Завантажити все з сервера заново й надіслати все локальне (лікує будь-які розбіжності) */
+export async function fullResync(): Promise<void> {
+  const cfg = readConfig()
+  if (!cfg) return
+  writeConfig({ ...cfg, pulled: 0, pushed: 0 })
+  await syncNow({ verify: true })
+}
+
+// ---------- Вхід через Google ----------
+
+export interface AuthConfig {
+  enabled: boolean
+  googleClientId: string | null
+}
+
+export const isTauri = () => typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window
+
+/** Адреса веб-версії: на ній відбувається вхід через Google (у Windows-застосунку Google не відкривається) */
+export const WEB_URL = 'https://mynote.mvoron.workers.dev/'
+
+export async function authConfig(url = DEFAULT_URL): Promise<AuthConfig> {
+  return api<AuthConfig>(url, '/auth/config', { method: 'GET' })
+}
+
+interface LoginResult {
+  token: string
+  user: { id: string; email: string; gname: string; gphoto: string; admin: boolean }
+  prefs: Record<string, Pref>
+}
+
+/**
+ * Вхід у профіль: зберігає ключ профілю й відкриває його базу. Якщо це інший профіль, ніж активний,
+ * застосунок перезавантажується, щоб відкрити локальну базу цього профілю (нотатки лишаються на пристрої).
+ */
+async function adoptLogin(url: string, res: LoginResult): Promise<void> {
+  const info: ProfileInfo = { id: res.user.id, email: res.user.email, gname: res.user.gname, gphoto: res.user.gphoto, admin: res.user.admin }
+  const key = syncKeyFor(info.id)
+  const wasGuest = activeProfileId() === null
+  if (activeProfileId() === info.id) {
+    // Той самий профіль: просто новий ключ пристрою
+    updateInfo(info.id, info)
+    Object.assign(account, info)
+    configureSync(url, res.token)
+    await syncNow({ verify: true })
+    return
+  }
+  activate(info.id, info)
+  // Ім'я й фото профілю: з Google, поки ви не змінили їх самі (сервер їх уже має, якщо профіль не новий)
+  try {
+    const pk = prefsKeyFor(info.id)
+    const merged: Record<string, Pref> = { ...(JSON.parse(localStorage.getItem(pk) ?? '{}') as Record<string, Pref>), ...res.prefs }
+    const now = Date.now()
+    if (!merged['profile.name'] && info.gname) merged['profile.name'] = { v: info.gname, t: now }
+    if (!merged['profile.photo'] && info.gphoto) merged['profile.photo'] = { v: info.gphoto, t: now }
+    localStorage.setItem(pk, JSON.stringify(merged))
+    localStorage.setItem(`${pk}.pushed`, '0')
+    localStorage.setItem(key, JSON.stringify({ url, token: res.token, pulled: 0, pushed: 0 }))
+    // Старий загальний ключ належав базі, яку тепер забрав профіль
+    if (wasGuest) localStorage.removeItem('mynote.sync')
+  } catch {
+    /* сховище може бути недоступним */
+  }
+  location.reload()
+}
+
+/** Фото з Google (посилання) зберігаємо в застосунку стисненим, щоб воно було й без мережі та синхронізувалось */
+async function localizePhoto(): Promise<void> {
+  const src = app.profile.photo
+  if (!src.startsWith('https://')) return
+  try {
+    const img = new Image()
+    img.crossOrigin = 'anonymous'
+    img.referrerPolicy = 'no-referrer'
+    await new Promise<void>((res, rej) => {
+      img.onload = () => res()
+      img.onerror = () => rej(new Error(tt('фото не завантажилось')))
+      img.src = src
+    })
+    const side = Math.min(img.naturalWidth, img.naturalHeight)
+    const cv = document.createElement('canvas')
+    cv.width = cv.height = 128
+    cv.getContext('2d')?.drawImage(img, (img.naturalWidth - side) / 2, (img.naturalHeight - side) / 2, side, side, 0, 0, 128, 128)
+    const data = cv.toDataURL('image/jpeg', 0.85)
+    if (app.profile.photo === src) setProfile({ photo: data })
+  } catch {
+    /* лишається посилання: працює, поки є мережа */
+  }
+}
+
+/** Вихід із профілю: ключ забуваємо, локальна база профілю лишається на пристрої, відкривається гостьова */
+export function signOut() {
+  writeConfig(null)
+  activate(null)
+  location.reload()
+}
+
+/** Оновлює відомості про акаунт (пошта, права адміністратора) з сервера */
+export async function refreshAccount(): Promise<void> {
+  const cfg = readConfig()
+  if (!cfg || !account.id) return
+  try {
+    const me = await api<{ user: LoginResult['user'] | null; admin: boolean }>(cfg.url, '/me', { token: cfg.token, method: 'GET' })
+    if (me.user) {
+      const info: ProfileInfo = { id: me.user.id, email: me.user.email, gname: me.user.gname, gphoto: me.user.gphoto, admin: me.user.admin }
+      updateInfo(info.id, info)
+      Object.assign(account, info)
+    }
+  } catch {
+    /* офлайн: лишається збережене */
+  }
+}
+
+let prefsSyncing = false
+let prefsLast = 0
+
+/** Надсилає змінені налаштування профілю й застосовує чужі (раз на 20 с або одразу, якщо є зміни) */
+async function syncPrefsRemote(cfg: Config, force = false): Promise<void> {
+  if (!account.id || prefsSyncing) return
+  const pending = pendingPrefs()
+  if (!force && !Object.keys(pending).length && Date.now() - prefsLast < 20_000) return
+  prefsSyncing = true
+  try {
+    const startedAt = Date.now()
+    const res = await api<{ prefs: Record<string, Pref>; now: number }>(cfg.url, '/profile/sync', { token: cfg.token, body: { prefs: pending } })
+    applyRemotePrefs(res.prefs)
+    markPrefsPushed(startedAt)
+    prefsLast = Date.now()
+  } catch {
+    /* повторимо наступного разу */
+  } finally {
+    prefsSyncing = false
+  }
+}
+
+/** Веб: обмінює токен Google на профіль і ключ цього пристрою; відкриває базу профілю */
+export async function signInWithGoogle(idToken: string, url = DEFAULT_URL): Promise<string> {
+  const res = await api<LoginResult & { email: string }>(url, '/auth/google', { body: { idToken, name: deviceName() } })
+  await adoptLogin(url, res)
+  return res.email
+}
+
+// ---------- Адміністратор ----------
+
+export interface AdminState {
+  open: boolean
+  admins: string[]
+  allowed: { email: string; added: number; added_by: string }[]
+  users: { id: string; email: string; name: string; admin: boolean; bootstrap: boolean; created: number; lastLogin: number; notes: number }[]
+}
+
+async function adminCall<T>(path: string, body?: unknown): Promise<T> {
+  const cfg = readConfig()
+  if (!cfg) throw new Error(tt('Спершу увійдіть у профіль'))
+  return api<T>(cfg.url, path, { token: cfg.token, ...(body === undefined ? { method: 'GET' as const } : { body }) })
+}
+/** Запит до сервера профілю від імені цього пристрою (для модулів: наприклад, імпорт календаря) */
+export async function serverCall<T>(path: string, body?: unknown): Promise<T> {
+  const cfg = readConfig()
+  if (!cfg) throw new Error(tt('Для імпорту календаря увійдіть у профіль (Налаштування → Профіль)'))
+  return api<T>(cfg.url, path, { token: cfg.token, body })
+}
+
+export const adminState = () => adminCall<AdminState>('/admin/state')
+export const adminAllow = (email: string) => adminCall<AdminState>('/admin/allow', { email })
+export const adminUnallow = (email: string) => adminCall<AdminState>('/admin/unallow', { email })
+export const adminOpen = (open: boolean) => adminCall<AdminState>('/admin/open', { open })
+export const adminRole = (id: string, admin: boolean) => adminCall<AdminState>('/admin/role', { id, admin })
+
+/** Windows: починає вхід через браузер. Повертає коди та посилання, яке треба відкрити в браузері */
+export async function startBrowserLogin(url = DEFAULT_URL): Promise<{ deviceCode: string; userCode: string; expires: number; link: string }> {
+  const res = await api<{ deviceCode: string; userCode: string; expires: number }>(url, '/auth/device/start', { body: { name: deviceName() } })
+  const server = url === DEFAULT_URL ? '' : `&s=${encodeURIComponent(url)}`
+  return { ...res, link: `${WEB_URL}#link=${res.userCode}${server}` }
+}
+
+/** Чекає, поки вхід підтвердять у браузері; потім вмикає синхронізацію. Повертає false, якщо скасовано або вийшов час */
+export async function waitBrowserLogin(deviceCode: string, expires: number, url = DEFAULT_URL, signal?: AbortSignal): Promise<boolean> {
+  while (Date.now() < expires && !signal?.aborted) {
+    await new Promise((r) => setTimeout(r, 2000))
+    if (signal?.aborted) return false
+    try {
+      const res = await api<{ status: 'pending' | 'approved'; token?: string }>(url, '/auth/device/poll', { body: { deviceCode } })
+      if (res.status === 'approved' && res.token) {
+        // Профіль, під яким підтвердили вхід у браузері
+        const me = await api<{ user: LoginResult['user'] | null; prefs: Record<string, Pref> }>(url, '/me', { token: res.token, method: 'GET' })
+        if (me.user) await adoptLogin(url, { token: res.token, user: me.user, prefs: me.prefs })
+        else {
+          configureSync(url, res.token)
+          await syncNow({ verify: true })
+        }
+        return true
+      }
+    } catch (e) {
+      // 410: запит прострочений або вже використаний. Мережеві збої просто повторюємо
+      if ((e as { status?: number }).status === 410) return false
+      if (!/зв'язку|вчасно/i.test(friendly(e))) throw e
+    }
+  }
+  return false
+}
+
+/** Веб: підтверджує вхід Windows-застосунку (за коротким кодом із посилання) від імені користувача Google */
+export async function approveBrowserLogin(userCode: string, idToken: string, url = DEFAULT_URL): Promise<void> {
+  await api(url, '/auth/device/approve', { body: { userCode, idToken } })
+}
+
+/** Код із посилання входу (#link=КОД), якщо сторінку відкрито з Windows-застосунку */
+export function readLinkRequest(): { code: string; url: string } | null {
+  if (typeof location === 'undefined' || !location.hash.includes('link=')) return null
+  const params = new URLSearchParams(location.hash.slice(1))
+  const code = params.get('link')
+  if (!code) return null
+  return { code, url: params.get('s') ?? DEFAULT_URL }
+}
+
+export function clearLinkRequest() {
+  history.replaceState(null, '', location.pathname + location.search)
+}
+
+// ---------- Картинки ----------
+
+let filesDirty = true
+
+/** З'явився новий файл: його треба надіслати на сервер */
+export function markFilesDirty() {
+  filesDirty = true
+  schedule()
+}
+
+/** Надсилає на сервер картинки, яких там ще немає. Помилка мережі не страшна: спробуємо наступного разу */
+async function pushFiles(cfg: Config) {
+  if (!filesDirty) return
+  const files = (await db.getAll<StoredFile>('files')).filter((f) => !f.synced)
+  for (const f of files) {
+    try {
+      const data = toB64(new Uint8Array(await f.blob.arrayBuffer()))
+      await api(cfg.url, '/files/put', { token: cfg.token, body: { id: f.id, mime: f.type, data } })
+    } catch (e) {
+      const status = (e as { status?: number }).status
+      // Сервер назавжди відмовив (завеликий чи не картинка): більше не пробуємо
+      if (status !== 413 && status !== 415 && status !== 400) return
+    }
+    await db.putMany('files', [{ ...f, synced: true }])
+  }
+  filesDirty = false
+}
+
+/** Завантажує картинку із сервера (якщо її ще немає на цьому пристрої) */
+export async function fetchRemoteFile(id: string): Promise<{ blob: Blob; mime: string } | null> {
+  const cfg = readConfig()
+  if (!cfg?.url || !cfg.token) return null
+  try {
+    const res = await api<{ mime: string; data: string }>(cfg.url, '/files/get', { token: cfg.token, body: { id } })
+    return { blob: new Blob([fromB64(res.data) as BlobPart], { type: res.mime }), mime: res.mime }
+  } catch {
+    return null
+  }
+}
+
+// ---------- Посилання для читання ----------
+
+export interface ShareInfo {
+  token: string
+  expires: number | null
+  /** Коли зроблено знімок */
+  at: number
+}
+
+/** Створює (чи оновлює) посилання для читання зі знімком нотатки; ttlDays: null без обмеження */
+export async function createShare(noteId: string, title: string, text: string, ttlDays: number | null): Promise<ShareInfo> {
+  const cfg = requireCfg()
+  const res = await api<{ token: string; expires: number | null }>(cfg.url, '/share/create', { token: cfg.token, body: { noteId, title, text, ttlDays } })
+  return { token: res.token, expires: res.expires, at: Date.now() }
+}
+
+export async function revokeShare(noteId: string): Promise<void> {
+  const cfg = requireCfg()
+  await api(cfg.url, '/share/revoke', { token: cfg.token, body: { noteId } })
+}
+
+/** Повне посилання на знімок: відкривається в браузері без входу */
+export function shareLink(token: string): string {
+  const cfg = readConfig()
+  const base =
+    typeof location !== 'undefined' && location.protocol.startsWith('http') && !/tauri\.localhost$/.test(location.hostname) ? location.origin + location.pathname : WEB_URL
+  const server = cfg && cfg.url !== DEFAULT_URL ? `&s=${encodeURIComponent(cfg.url)}` : ''
+  return `${base}#share=${token}${server}`
+}
+
+/** Читання за посиланням: без ключа, лише за кодом */
+export async function fetchShare(token: string, url = DEFAULT_URL) {
+  return api<{ title: string; text: string; created: number; expires: number | null; images: Record<string, { mime: string; data: string }> }>(url, '/share/get', { body: { token } })
+}
+
+/** Код із адреси (#share=КОД), якщо сторінку відкрито як посилання на нотатку */
+export function readShareRequest(): { token: string; url: string } | null {
+  if (typeof location === 'undefined' || !location.hash.includes('share=')) return null
+  const params = new URLSearchParams(location.hash.slice(1))
+  const token = params.get('share')
+  return token ? { token, url: params.get('s') ?? DEFAULT_URL } : null
+}
+
+// ---------- Історія версій ----------
+
+export interface VersionInfo {
+  id: number
+  saved: number
+  title: string
+  len: number
+  preview: string
+}
+
+function requireCfg(): Config {
+  const cfg = readConfig()
+  if (!cfg) throw new Error(tt('Історія версій доступна після підключення синхронізації'))
+  return cfg
+}
+
+export async function listVersions(noteId: string): Promise<VersionInfo[]> {
+  const cfg = requireCfg()
+  return (await api<{ versions: VersionInfo[] }>(cfg.url, '/versions', { token: cfg.token, body: { id: noteId } })).versions
+}
+
+export async function getVersion(noteId: string, id: number): Promise<{ saved: number; title: string; text: string }> {
+  const cfg = requireCfg()
+  return api(cfg.url, '/versions/get', { token: cfg.token, body: { id, noteId } })
+}
+
+/** Зберігає поточний вміст як версію (щоб відновлення можна було скасувати) */
+export async function saveVersion(noteId: string, title: string, text: string): Promise<void> {
+  const cfg = requireCfg()
+  await api(cfg.url, '/versions/save', { token: cfg.token, body: { noteId, title, text } })
+}
+
+export interface DeviceInfo {
+  id: string
+  name: string
+  created: number
+  last_seen: number
+}
+
+export async function listDevices(): Promise<{ devices: DeviceInfo[]; current: string | null }> {
+  const cfg = readConfig()
+  if (!cfg) throw new Error(tt('Синхронізацію не підключено'))
+  return api(cfg.url, '/devices', { token: cfg.token, method: 'GET' })
+}
+
+export async function revokeDevice(id: string): Promise<void> {
+  const cfg = readConfig()
+  if (!cfg) throw new Error(tt('Синхронізацію не підключено'))
+  await api(cfg.url, '/devices/revoke', { token: cfg.token, body: { id } })
+}

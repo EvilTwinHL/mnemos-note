@@ -1,0 +1,6 @@
+{
+"Мова": "Language",
+"Застосунок перезавантажиться після зміни мови.": "The app will reload after the language is changed.",
+"[картинка]": "[image]",
+"Перевищено ліміт обсягу на сервері. Нові зміни не зберігаються: видаліть непотрібне або зверніться до адміністратора": "The server storage limit is reached. New changes are not saved: delete something or contact the administrator"
+}

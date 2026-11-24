@@ -1,0 +1,8 @@
+{
+  // Сайт проєкту: статичні файли зі site/dist (збирає node site/build.mjs)
+  "$schema": "../node_modules/wrangler/config-schema.json",
+  "name": "mnemos-note",
+  "compatibility_date": "2026-10-01",
+  "assets": { "directory": "./dist", "not_found_handling": "404-page" },
+  "observability": { "enabled": false }
+}

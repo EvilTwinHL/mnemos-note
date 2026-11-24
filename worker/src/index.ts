@@ -1,0 +1,855 @@
+// Сервер синхронізації Mnemos Note (Cloudflare Worker + D1).
+//
+// Профілі. Кожен акаунт Google має свій профіль: нотатки, колекції, картинки, версії, посилання для читання,
+// ім'я, фото й налаштування належать профілю (поле owner). Вхід двома способами:
+//  1) через Google: токен Google → профіль → ключ пристрою;
+//  2) головний ключ (секрет SYNC_TOKEN) і ключі пристроїв, видані до появи профілів: вони працюють з профілем
+//     адміністратора, який першим увійшов через Google (до цього з даними «legacy»).
+// Хто може увійти через Google: адміністратори з ALLOWED_EMAILS, адреси зі списку, який веде адміністратор у
+// налаштуваннях, або будь-хто, якщо адміністратор увімкнув вільний вхід.
+// Протокол: клієнт надсилає свої зміни й час останньої синхронізації, у відповідь отримує
+// усе, що змінилось на сервері відтоді. Конфлікти вирішує «остання зміна перемагає» за полем updated.
+// Для Windows-застосунку вхід через браузер (як на телевізорах: застосунок показує код, а підтверджуєте ви в браузері).
+
+import { AuthError, googleEnabled, verifyGoogleIdToken, type GoogleEnv, type GoogleUser } from './google'
+import { clampStamp, mergeNote, stamp, type Entity } from './merge'
+
+/** Версія сервера й опис змін: docs/CHANGELOG-server.md. Змінюйте разом із журналом. */
+const SERVER_VERSION = '0.7.0'
+const SERVER_NAME = 'Mnemos Note sync'
+
+interface Env extends GoogleEnv {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  DB: any
+  SYNC_TOKEN?: string
+  /** Публічний сервер: ліміти на профіль. Не задано = без обмежень (власний сервер) */
+  QUOTA_MB?: string
+  QUOTA_NOTES?: string
+}
+
+interface Tombstone {
+  id: string
+  kind: 'note' | 'collection' | 'file'
+  at: number
+}
+
+interface SyncRequest {
+  /** Додати до відповіді кількість нотаток і колекцій на сервері (для звіряння; дорожче, тому не щоразу) */
+  counts?: boolean
+  since?: number
+  notes?: Entity[]
+  collections?: Entity[]
+  tombstones?: Tombstone[]
+}
+
+interface Caller {
+  /** Профіль, якому належать дані: id акаунта Google (або 'legacy' до першого входу адміністратора) */
+  owner: string
+  kind: 'master' | 'device'
+  deviceId?: string
+}
+
+const MAX_ROW = 1_800_000 // D1 тримає рядок до ~2 МБ
+const CHUNK = 40
+const PAIR_TTL = 10 * 60 * 1000
+const PAIR_ALPHABET = 'ABCDEFGHJKMNPQRSTVWXYZ23456789' // без схожих символів (0/O, 1/I/L)
+const CLAIM_LIMIT = 10 // невдалих спроб за вікно
+const CLAIM_WINDOW = 10 * 60 * 1000
+
+const CORS: Record<string, string> = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': 'authorization, content-type',
+  'Access-Control-Allow-Methods': 'POST, GET, OPTIONS',
+  'Access-Control-Max-Age': '86400',
+}
+
+function json(data: unknown, status = 200): Response {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: { 'content-type': 'application/json; charset=utf-8', ...CORS },
+  })
+}
+
+const enc = new TextEncoder()
+
+async function sha256Hex(text: string): Promise<string> {
+  const buf = await crypto.subtle.digest('SHA-256', enc.encode(text))
+  return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('')
+}
+
+function randomToken(bytes = 32): string {
+  const a = crypto.getRandomValues(new Uint8Array(bytes))
+  return btoa(String.fromCharCode(...a)).replace(/=+$/, '').replace(/\+/g, '-').replace(/\//g, '_')
+}
+
+function randomCode(length = 10): string {
+  const a = crypto.getRandomValues(new Uint8Array(length))
+  return [...a].map((b) => PAIR_ALPHABET[b % PAIR_ALPHABET.length]).join('')
+}
+
+/** Порівняння без витоку часу відповіді: порівнюємо хеші однакової довжини */
+async function sameSecret(given: string, expected: string): Promise<boolean> {
+  if (!given || !expected) return false
+  const [a, b] = await Promise.all([
+    crypto.subtle.digest('SHA-256', enc.encode(given)),
+    crypto.subtle.digest('SHA-256', enc.encode(expected)),
+  ])
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  return (crypto.subtle as any).timingSafeEqual(a, b)
+}
+
+// ---------- Профілі, доступ, адміністратор ----------
+
+const adminEmails = (env: Env): string[] => (env.ALLOWED_EMAILS ?? '').split(',').map((e) => e.trim().toLowerCase()).filter(Boolean)
+const isBootstrapAdmin = (env: Env, email: string) => adminEmails(env).includes(email.toLowerCase())
+
+/** Профіль, до якого перейшли старі дані; до першого входу адміністратора це 'legacy' */
+async function legacyOwner(env: Env): Promise<string> {
+  const row = await env.DB.prepare("SELECT value FROM config WHERE key = 'legacy_owner'").first()
+  return row ? String(row.value) : 'legacy'
+}
+
+async function configValue(env: Env, key: string): Promise<string | null> {
+  const row = await env.DB.prepare('SELECT value FROM config WHERE key = ?1').bind(key).first()
+  return row ? String(row.value) : null
+}
+
+/** Чи можна цій пошті входити: адміністратор, адреса зі списку або вільний вхід */
+async function emailAllowed(env: Env, email: string): Promise<boolean> {
+  if (isBootstrapAdmin(env, email)) return true
+  if ((await configValue(env, 'open_registration')) === '1') return true
+  return !!(await env.DB.prepare('SELECT 1 AS x FROM allowed WHERE email = ?1').bind(email.toLowerCase()).first())
+}
+
+interface UserRow {
+  id: string
+  email: string
+  gname: string
+  gphoto: string
+  is_admin: number
+  prefs: string
+}
+
+/** Створює або оновлює профіль за даними Google. Поки профіль нічого не змінював, ім'я й фото беруться з Google */
+async function upsertUser(env: Env, g: GoogleUser): Promise<UserRow> {
+  const now = Date.now()
+  const admin = isBootstrapAdmin(env, g.email) ? 1 : 0
+  await env.DB
+    .prepare(
+      `INSERT INTO users (id, email, gname, gphoto, prefs, is_admin, created, last_login)
+       VALUES (?1, ?2, ?3, ?4, '{}', ?5, ?6, ?6)
+       ON CONFLICT(id) DO UPDATE SET email = excluded.email, gname = excluded.gname, gphoto = excluded.gphoto,
+         last_login = excluded.last_login, is_admin = MAX(users.is_admin, excluded.is_admin)`,
+    )
+    .bind(g.sub, g.email, g.name, g.picture, admin, now)
+    .run()
+  return (await env.DB.prepare('SELECT id, email, gname, gphoto, is_admin, prefs FROM users WHERE id = ?1').bind(g.sub).first()) as UserRow
+}
+
+/** Старі дані до профілів переходять до першого адміністратора, який увійшов через Google */
+async function claimLegacy(env: Env, user: UserRow) {
+  if (!isBootstrapAdmin(env, user.email)) return
+  if (await configValue(env, 'legacy_owner')) return
+  const stmts = ['notes', 'collections', 'tombstones', 'files', 'devices', 'pair_codes', 'note_versions', 'shares'].map((t) =>
+    env.DB.prepare(`UPDATE OR IGNORE ${t} SET owner = ?1 WHERE owner = 'legacy'`).bind(user.id),
+  )
+  stmts.push(env.DB.prepare("INSERT OR REPLACE INTO config (key, value) VALUES ('legacy_owner', ?1)").bind(user.id))
+  await env.DB.batch(stmts)
+}
+
+const isAdminUser = (env: Env, u: Pick<UserRow, 'email' | 'is_admin'>) => u.is_admin === 1 || isBootstrapAdmin(env, u.email)
+
+const publicUser = (env: Env, u: UserRow) => ({ id: u.id, email: u.email, gname: u.gname, gphoto: u.gphoto, admin: isAdminUser(env, u) })
+
+/** Хто викликає: головний ключ, ключ пристрою або ніхто */
+async function authenticate(req: Request, env: Env): Promise<Caller | null> {
+  const header = req.headers.get('authorization') ?? ''
+  // trim: при збереженні секрету в кінець міг потрапити символ переносу рядка
+  const given = (header.startsWith('Bearer ') ? header.slice(7) : '').trim()
+  if (!given) return null
+  if (env.SYNC_TOKEN && (await sameSecret(given, env.SYNC_TOKEN.trim()))) return { kind: 'master', owner: await legacyOwner(env) }
+  const hash = await sha256Hex(given)
+  const row = await env.DB.prepare('SELECT id, owner, last_seen FROM devices WHERE token_hash = ?1').bind(hash).first()
+  if (!row) return null
+  // «Остання активність» оновлюємо не частіше за раз на хвилину
+  const now = Date.now()
+  if (now - Number(row.last_seen) > 60_000) {
+    await env.DB.prepare('UPDATE devices SET last_seen = ?2 WHERE id = ?1').bind(row.id, now).run()
+  }
+  return { kind: 'device', deviceId: row.id as string, owner: String(row.owner || 'legacy') }
+}
+
+async function requireAdmin(env: Env, caller: Caller): Promise<UserRow | null> {
+  const u = (await env.DB.prepare('SELECT id, email, gname, gphoto, is_admin, prefs FROM users WHERE id = ?1').bind(caller.owner).first()) as UserRow | null
+  if (u && isAdminUser(env, u)) return u
+  // Головний ключ (секрет сервера) завжди має права адміністратора
+  if (caller.kind === 'master') return u ?? ({ id: caller.owner, email: '', gname: '', gphoto: '', is_admin: 1, prefs: '{}' } as UserRow)
+  throw new AuthError('Це дія адміністратора', 403)
+}
+
+// Історія версій тексту: знімок попереднього стану робимо не частіше за раз на 5 хвилин
+// (одразу, якщо текст різко скоротився), зберігаємо до 50 останніх і не старші за 90 днів
+/** Початок шифртексту нотатки, захищеної паролем (див. src/core/lock-crypto.ts) */
+const LOCK_PREFIX = 'mnlock1:'
+const VERSION_GAP = 5 * 60_000
+const VERSION_KEEP = 50
+const VERSION_DAYS = 90
+
+/** Записує нотатки з merge: тексти зливаються, а перед зміною тексту лишається знімок попереднього. Повертає кількість пропущених завеликих */
+async function storeNotes(db: Env['DB'], owner: string, items: Entity[], now: number): Promise<number> {
+  let skipped = 0
+  let todo = items.filter((i) => i && typeof i.id === 'string' && i.id).map((i) => clampStamp(i, now))
+  for (let round = 0; round < 3 && todo.length; round++) {
+    const stored = new Map<string, { data: Entity; ts: number }>()
+    for (let i = 0; i < todo.length; i += 80) {
+      const ids = todo.slice(i, i + 80).map((t) => t.id)
+      const rows = await db
+        .prepare(`SELECT id, data, server_ts FROM notes WHERE owner = ?1 AND id IN (${ids.map((_, k) => `?${k + 2}`).join(',')})`)
+        .bind(owner, ...ids)
+        .all()
+      for (const r of rows.results as { id: string; data: string; server_ts: number }[]) {
+        stored.set(r.id, { data: JSON.parse(r.data), ts: Number(r.server_ts) })
+      }
+    }
+    const stmts = []
+    /** Номер оператора UPDATE у списку → нотатка, яку треба повторити, якщо хтось устиг змінити рядок */
+    const guarded = new Map<number, Entity>()
+    for (const item of todo) {
+      const s = stored.get(item.id)
+      const data = s ? mergeNote(s.data, item) : item
+      if (!data) continue
+      const json = JSON.stringify(data)
+      if (json.length > MAX_ROW) {
+        skipped++
+        continue
+      }
+      if (!s) {
+        stmts.push(db.prepare(upsert('notes')).bind(owner, item.id, json, stamp(data), now))
+        continue
+      }
+      const before = String(s.data.text ?? '')
+      const after = String(data.text ?? '')
+      if (after.startsWith(LOCK_PREFIX)) {
+        // Нотатку захистили паролем: старі відкриті знімки й посилання для читання більше не мають лишатися
+        stmts.push(
+          db.prepare('DELETE FROM note_versions WHERE owner = ?1 AND note_id = ?2').bind(owner, item.id),
+          db.prepare('DELETE FROM shares WHERE owner = ?1 AND note_id = ?2').bind(owner, item.id),
+        )
+      } else if (before !== after && (before || s.data.title) && !before.startsWith(LOCK_PREFIX)) {
+        const shrunk = before.length > 200 && after.length < before.length * 0.7 ? 1 : 0
+        stmts.push(
+          db
+            .prepare(
+              `INSERT INTO note_versions (owner, note_id, saved, title, len, preview, text)
+               SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7
+               WHERE ?8 = 1 OR NOT EXISTS (SELECT 1 FROM note_versions WHERE owner = ?1 AND note_id = ?2 AND saved > ?9)`,
+            )
+            .bind(owner, item.id, now, String(s.data.title ?? ''), before.length, before.slice(0, 160), before, shrunk, now - VERSION_GAP),
+          db
+            .prepare(
+              `DELETE FROM note_versions WHERE owner = ?1 AND note_id = ?2 AND (saved < ?3
+                 OR id NOT IN (SELECT id FROM note_versions WHERE owner = ?1 AND note_id = ?2 ORDER BY saved DESC LIMIT ?4))`,
+            )
+            .bind(owner, item.id, now - VERSION_DAYS * 86_400_000, VERSION_KEEP),
+        )
+      }
+      guarded.set(stmts.length, item)
+      stmts.push(
+        db
+          .prepare(
+            `UPDATE notes SET data = ?3, updated = ?4, server_ts = ?5
+             WHERE owner = ?1 AND id = ?2 AND server_ts = ?6
+               AND NOT EXISTS (SELECT 1 FROM tombstones WHERE owner = ?1 AND id = ?2 AND at >= ?4)`,
+          )
+          .bind(owner, item.id, json, stamp(data), now, s.ts),
+      )
+    }
+    const results: { meta?: { changes?: number } }[] = []
+    for (let i = 0; i < stmts.length; i += CHUNK) results.push(...(await db.batch(stmts.slice(i, i + CHUNK))))
+    // Рядок змінили між читанням і записом (інший пристрій синхронізувався одночасно): зливаємо ще раз
+    todo = []
+    for (const [index, item] of guarded) if (!results[index]?.meta?.changes) todo.push(item)
+  }
+  return skipped
+}
+
+// Вставка або оновлення, якщо прийшла новіша версія і об'єкт не видалено пізніше
+const upsert = (table: 'notes' | 'collections') =>
+  `INSERT INTO ${table} (owner, id, data, updated, server_ts)
+   SELECT ?1, ?2, ?3, ?4, ?5
+   WHERE NOT EXISTS (SELECT 1 FROM tombstones WHERE owner = ?1 AND id = ?2 AND at >= ?4)
+   ON CONFLICT(owner, id) DO UPDATE SET data = excluded.data, updated = excluded.updated, server_ts = excluded.server_ts
+   WHERE excluded.updated > ${table}.updated`
+
+/** Профіль досяг ліміту (QUOTA_MB: нотатки + файли, QUOTA_NOTES: кількість нотаток). Перевіряється лише при записі, щоб читання не коштувало зайвих рядків бази */
+async function overQuota(env: Env, owner: string): Promise<boolean> {
+  const mb = Number(env.QUOTA_MB || 0)
+  const maxNotes = Number(env.QUOTA_NOTES || 0)
+  if (!mb && !maxNotes) return false
+  const r = await env.DB.prepare(
+    'SELECT (SELECT COUNT(*) FROM notes WHERE owner = ?1) AS n, (SELECT COALESCE(SUM(LENGTH(data)), 0) FROM notes WHERE owner = ?1) AS b, (SELECT COALESCE(SUM(size), 0) FROM files WHERE owner = ?1) AS f',
+  )
+    .bind(owner)
+    .first()
+  return (!!maxNotes && Number(r?.n ?? 0) >= maxNotes) || (!!mb && Number(r?.b ?? 0) + Number(r?.f ?? 0) >= mb * 1_000_000)
+}
+
+async function handleSync(req: Request, env: Env, owner: string): Promise<Response> {
+  let body: SyncRequest
+  try {
+    body = (await req.json()) as SyncRequest
+  } catch {
+    return json({ error: 'Некоректний JSON' }, 400)
+  }
+
+  const now = Date.now()
+  const since = Number(body.since) || 0
+  const db = env.DB
+  const statements = []
+  let skipped = 0
+
+  // Ліміт профілю: нові й змінені нотатки не приймаються, видалення й читання працюють
+  const incoming = (body.notes?.length ?? 0) + (body.collections?.length ?? 0)
+  const full = incoming > 0 && (await overQuota(env, owner))
+  if (full) {
+    skipped += incoming
+    body = { ...body, notes: [], collections: [] }
+  }
+
+  skipped += await storeNotes(db, owner, body.notes ?? [], now)
+
+  for (const raw of body.collections ?? []) {
+    if (!raw || typeof raw.id !== 'string' || !raw.id) continue
+    const item = clampStamp(raw, now)
+    const data = JSON.stringify(item)
+    if (data.length > MAX_ROW) {
+      skipped++
+      continue
+    }
+    statements.push(db.prepare(upsert('collections')).bind(owner, item.id, data, stamp(item), now))
+  }
+
+  for (const t of body.tombstones ?? []) {
+    if (!t || typeof t.id !== 'string' || typeof t.at !== 'number') continue
+    statements.push(
+      db
+        .prepare(
+          `INSERT INTO tombstones (owner, id, kind, at, server_ts) VALUES (?1, ?2, ?3, ?4, ?5)
+           ON CONFLICT(owner, id) DO UPDATE SET kind = excluded.kind, at = excluded.at, server_ts = excluded.server_ts
+           WHERE excluded.at > tombstones.at`,
+        )
+        .bind(owner, t.id, t.kind, t.at, now),
+    )
+    if (t.kind === 'note') statements.push(db.prepare('DELETE FROM notes WHERE owner = ?1 AND id = ?2 AND updated <= ?3').bind(owner, t.id, t.at))
+    else if (t.kind === 'collection') statements.push(db.prepare('DELETE FROM collections WHERE owner = ?1 AND id = ?2 AND updated <= ?3').bind(owner, t.id, t.at))
+  }
+
+  for (let i = 0; i < statements.length; i += CHUNK) {
+    await db.batch(statements.slice(i, i + CHUNK))
+  }
+
+  // Усе, що змінилось на сервері з моменту останньої синхронізації клієнта
+  const [notes, collections, tombstones] = await Promise.all([
+    db.prepare('SELECT data FROM notes WHERE owner = ?1 AND server_ts > ?2').bind(owner, since).all(),
+    db.prepare('SELECT data FROM collections WHERE owner = ?1 AND server_ts > ?2').bind(owner, since).all(),
+    db.prepare('SELECT id, kind, at FROM tombstones WHERE owner = ?1 AND server_ts > ?2').bind(owner, since).all(),
+  ])
+
+  let counts: { notes: number; collections: number } | undefined
+  if (body.counts) {
+    const [n, c] = await Promise.all([
+      db.prepare('SELECT COUNT(*) AS n FROM notes WHERE owner = ?1').bind(owner).first(),
+      db.prepare('SELECT COUNT(*) AS n FROM collections WHERE owner = ?1').bind(owner).first(),
+    ])
+    counts = { notes: Number(n?.n ?? 0), collections: Number(c?.n ?? 0) }
+  }
+
+  return json({
+    now,
+    skipped,
+    quota: full || undefined,
+    counts,
+    notes: notes.results.map((r: { data: string }) => JSON.parse(r.data)),
+    collections: collections.results.map((r: { data: string }) => JSON.parse(r.data)),
+    tombstones: tombstones.results,
+  })
+}
+
+// Картинки: клієнт стискає їх до ~1 МБ і надсилає як base64 у JSON
+const MAX_FILE_B64 = 1_500_000
+const FILE_ID = /^[A-Za-z0-9_-]{6,64}$/
+
+async function putFile(req: Request, env: Env, owner: string): Promise<Response> {
+  const { id, mime, data } = (await req.json().catch(() => ({}))) as { id?: string; mime?: string; data?: string }
+  if (typeof id !== 'string' || !FILE_ID.test(id) || typeof data !== 'string' || typeof mime !== 'string') return json({ error: 'Некоректний файл' }, 400)
+  if (!/^image\/(webp|jpeg|png|gif)$/.test(mime)) return json({ error: 'Підтримуються лише зображення' }, 415)
+  if (data.length > MAX_FILE_B64) return json({ error: 'Файл завеликий' }, 413)
+  if (await overQuota(env, owner)) return json({ error: 'Перевищено ліміт обсягу профілю' }, 413)
+  await env.DB.prepare('INSERT OR IGNORE INTO files (owner, id, mime, size, data, created) VALUES (?1, ?2, ?3, ?4, ?5, ?6)')
+    .bind(owner, id, mime, Math.floor((data.length * 3) / 4), data, Date.now())
+    .run()
+  return json({ ok: true })
+}
+
+async function getFile(req: Request, env: Env, owner: string): Promise<Response> {
+  const { id } = (await req.json().catch(() => ({}))) as { id?: string }
+  if (typeof id !== 'string' || !FILE_ID.test(id)) return json({ error: 'Некоректний файл' }, 400)
+  const row = await env.DB.prepare('SELECT mime, data FROM files WHERE owner = ?1 AND id = ?2').bind(owner, id).first()
+  if (!row) return json({ error: 'Файл не знайдено' }, 404)
+  return json(row)
+}
+
+// Посилання для читання: знімок нотатки за довгим випадковим кодом (його не підібрати), з терміном дії
+async function shareCreate(req: Request, env: Env, owner: string): Promise<Response> {
+  const { noteId, title, text, ttlDays } = (await req.json().catch(() => ({}))) as { noteId?: string; title?: string; text?: string; ttlDays?: number | null }
+  if (typeof noteId !== 'string' || !noteId || typeof text !== 'string' || text.length > MAX_ROW) return json({ error: 'Некоректний запит' }, 400)
+  const now = Date.now()
+  const expires = typeof ttlDays === 'number' && ttlDays > 0 ? now + Math.min(ttlDays, 365) * 86_400_000 : null
+  const token = randomToken(18)
+  await env.DB.batch([
+    env.DB.prepare('DELETE FROM shares WHERE owner = ?1 AND note_id = ?2').bind(owner, noteId),
+    env.DB.prepare('INSERT INTO shares (token, owner, note_id, title, text, created, expires) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)').bind(token, owner, noteId, String(title ?? ''), text, now, expires),
+  ])
+  return json({ token, expires })
+}
+
+async function shareRevoke(req: Request, env: Env, owner: string): Promise<Response> {
+  const { noteId } = (await req.json().catch(() => ({}))) as { noteId?: string }
+  if (typeof noteId !== 'string' || !noteId) return json({ error: 'Некоректний запит' }, 400)
+  await env.DB.prepare('DELETE FROM shares WHERE owner = ?1 AND note_id = ?2').bind(owner, noteId).run()
+  return json({ ok: true })
+}
+
+/** Відкрите читання за кодом: без ключа, лише одна нотатка й її картинки */
+async function shareGet(req: Request, env: Env): Promise<Response> {
+  const { token } = (await req.json().catch(() => ({}))) as { token?: string }
+  if (typeof token !== 'string' || token.length < 16 || token.length > 64) return json({ error: 'Посилання недійсне' }, 404)
+  const row = await env.DB.prepare('SELECT owner, title, text, created, expires FROM shares WHERE token = ?1').bind(token).first()
+  if (!row) return json({ error: 'Посилання недійсне або вимкнене' }, 404)
+  if (row.expires && Number(row.expires) < Date.now()) {
+    await env.DB.prepare('DELETE FROM shares WHERE token = ?1').bind(token).run()
+    return json({ error: 'Термін дії посилання минув' }, 410)
+  }
+  const images: Record<string, { mime: string; data: string }> = {}
+  const ids = [...new Set([...String(row.text).matchAll(/\(mn:([A-Za-z0-9_-]{6,64})\)/g)].map((m) => m[1]))].slice(0, 20)
+  for (const id of ids) {
+    const f = await env.DB.prepare('SELECT mime, data FROM files WHERE owner = ?1 AND id = ?2').bind(row.owner, id).first()
+    if (f) images[id] = { mime: String(f.mime), data: String(f.data) }
+  }
+  return json({ title: row.title, text: row.text, created: row.created, expires: row.expires, images })
+}
+
+async function listVersions(req: Request, env: Env, owner: string): Promise<Response> {
+  const { id } = (await req.json().catch(() => ({}))) as { id?: string }
+  if (typeof id !== 'string' || !id) return json({ error: 'Не вказано нотатку' }, 400)
+  const rows = await env.DB.prepare(
+    'SELECT id, saved, title, len, preview FROM note_versions WHERE owner = ?1 AND note_id = ?2 ORDER BY saved DESC LIMIT ?3',
+  )
+    .bind(owner, id, VERSION_KEEP)
+    .all()
+  return json({ versions: rows.results })
+}
+
+/** Явний знімок поточного вмісту (перед відновленням старої версії), без обмеження за часом */
+async function saveVersion(req: Request, env: Env, owner: string): Promise<Response> {
+  const { noteId, title, text } = (await req.json().catch(() => ({}))) as { noteId?: string; title?: string; text?: string }
+  if (typeof noteId !== 'string' || !noteId || typeof text !== 'string' || text.length > MAX_ROW) return json({ error: 'Некоректний запит' }, 400)
+  await env.DB.prepare('INSERT INTO note_versions (owner, note_id, saved, title, len, preview, text) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)')
+    .bind(owner, noteId, Date.now(), String(title ?? ''), text.length, text.slice(0, 160), text)
+    .run()
+  return json({ ok: true })
+}
+
+async function getVersion(req: Request, env: Env, owner: string): Promise<Response> {
+  const { id, noteId } = (await req.json().catch(() => ({}))) as { id?: number; noteId?: string }
+  if (typeof id !== 'number' || typeof noteId !== 'string') return json({ error: 'Не вказано версію' }, 400)
+  const row = await env.DB.prepare('SELECT saved, title, text FROM note_versions WHERE id = ?1 AND owner = ?2 AND note_id = ?3').bind(id, owner, noteId).first()
+  if (!row) return json({ error: 'Версію не знайдено' }, 404)
+  return json(row)
+}
+
+// ---------- Підключення пристроїв без введення ключа ----------
+
+/** Створює одноразовий код підключення нового пристрою (діє 10 хвилин) до профілю того, хто його просить */
+async function pairCreate(env: Env, owner: string): Promise<Response> {
+  const now = Date.now()
+  await env.DB.prepare('DELETE FROM pair_codes WHERE expires < ?1').bind(now).run()
+  const code = randomCode()
+  const expires = now + PAIR_TTL
+  await env.DB.prepare('INSERT INTO pair_codes (code, expires, owner) VALUES (?1, ?2, ?3)').bind(code, expires, owner).run()
+  return json({ code, expires })
+}
+
+/** Обмінює код на ключ пристрою. Невдалі спроби обмежено, щоб код не можна було підібрати */
+async function pairClaim(req: Request, env: Env): Promise<Response> {
+  let body: { code?: string; name?: string }
+  try {
+    body = (await req.json()) as { code?: string; name?: string }
+  } catch {
+    return json({ error: 'Некоректний запит' }, 400)
+  }
+  const now = Date.now()
+  const limit = await env.DB.prepare("SELECT n, reset FROM rate_limits WHERE key = 'claim'").first()
+  if (limit && Number(limit.reset) > now && Number(limit.n) >= CLAIM_LIMIT) {
+    return json({ error: 'Забагато невдалих спроб. Зачекайте кілька хвилин' }, 429)
+  }
+
+  const code = String(body.code ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '')
+  const row = code ? await env.DB.prepare('SELECT code, owner FROM pair_codes WHERE code = ?1 AND expires > ?2').bind(code, now).first() : null
+  if (!row) {
+    const fresh = !limit || Number(limit.reset) <= now
+    await env.DB
+      .prepare(
+        `INSERT INTO rate_limits (key, n, reset) VALUES ('claim', 1, ?1)
+         ON CONFLICT(key) DO UPDATE SET n = ${fresh ? '1' : 'n + 1'}, reset = ${fresh ? '?1' : 'reset'}`,
+      )
+      .bind(now + CLAIM_WINDOW)
+      .run()
+    return json({ error: 'Код недійсний або застарів' }, 400)
+  }
+
+  // Код одноразовий
+  await env.DB.prepare('DELETE FROM pair_codes WHERE code = ?1').bind(code).run()
+  const device = await issueDevice(env, String(body.name ?? 'Пристрій').slice(0, 60) || 'Пристрій', String(row.owner))
+  return json({ token: device.token, deviceId: device.id })
+}
+
+async function listDevices(env: Env, caller: Caller): Promise<Response> {
+  const res = await env.DB.prepare('SELECT id, name, created, last_seen FROM devices WHERE owner = ?1 ORDER BY created').bind(caller.owner).all()
+  return json({ devices: res.results, current: caller.deviceId ?? null })
+}
+
+async function revokeDevice(req: Request, env: Env, owner: string): Promise<Response> {
+  let body: { id?: string }
+  try {
+    body = (await req.json()) as { id?: string }
+  } catch {
+    return json({ error: 'Некоректний запит' }, 400)
+  }
+  if (!body.id) return json({ error: 'Не вказано пристрій' }, 400)
+  await env.DB.prepare('DELETE FROM devices WHERE id = ?1 AND owner = ?2').bind(body.id, owner).run()
+  return json({ ok: true })
+}
+
+// ---------- Вхід через Google ----------
+
+const DEVICE_TTL = 10 * 60 * 1000
+const DEVICE_MAX_PENDING = 20
+
+const cleanName = (v: unknown, fallback: string) => String(v ?? '').trim().slice(0, 60) || fallback
+
+async function readBody<T>(req: Request): Promise<T | null> {
+  try {
+    return (await req.json()) as T
+  } catch {
+    return null
+  }
+}
+
+/** Створює пристрій профілю й його ключ. У базі лишається лише хеш ключа */
+async function issueDevice(env: Env, name: string, owner: string): Promise<{ token: string; id: string }> {
+  const token = randomToken()
+  const id = crypto.randomUUID()
+  const now = Date.now()
+  await env.DB
+    .prepare('INSERT INTO devices (id, token_hash, name, created, last_seen, owner) VALUES (?1, ?2, ?3, ?4, ?4, ?5)')
+    .bind(id, await sha256Hex(token), name, now, owner)
+    .run()
+  return { token, id }
+}
+
+/** Що клієнту показувати на екрані входу (відкритий ідентифікатор Google, секретів немає) */
+function authConfig(env: Env): Response {
+  const enabled = googleEnabled(env)
+  return json({ enabled, googleClientId: enabled ? env.GOOGLE_CLIENT_ID : null })
+}
+
+/** Перевіряє токен Google, пускає лише дозволені адреси й повертає профіль */
+async function signInUser(env: Env, idToken: unknown): Promise<UserRow> {
+  const g = await verifyGoogleIdToken(String(idToken ?? ''), env)
+  if (!(await emailAllowed(env, g.email))) throw new AuthError('Цей акаунт Google не має доступу до цього сервера. Попросіть адміністратора додати вашу адресу', 403)
+  const user = await upsertUser(env, g)
+  await claimLegacy(env, user)
+  return user
+}
+
+/** Вхід у браузері: токен Google → профіль і ключ пристрою */
+async function googleSignIn(req: Request, env: Env): Promise<Response> {
+  const body = await readBody<{ idToken?: string; name?: string }>(req)
+  if (!body) return json({ error: 'Некоректний запит' }, 400)
+  const user = await signInUser(env, body.idToken)
+  const device = await issueDevice(env, cleanName(body.name, 'Браузер'), user.id)
+  return json({ token: device.token, deviceId: device.id, email: user.email, user: publicUser(env, user), prefs: JSON.parse(user.prefs || '{}') })
+}
+
+/** Windows-застосунок просить вхід: отримує довгий код для себе й короткий код для браузера */
+async function deviceStart(req: Request, env: Env): Promise<Response> {
+  if (!googleEnabled(env)) return json({ error: 'Вхід через Google ще не налаштований на сервері' }, 503)
+  const body = (await readBody<{ name?: string }>(req)) ?? {}
+  const now = Date.now()
+  await env.DB.prepare('DELETE FROM device_requests WHERE expires < ?1').bind(now).run()
+  const pending = await env.DB.prepare('SELECT COUNT(*) AS n FROM device_requests').first()
+  if (Number(pending?.n ?? 0) >= DEVICE_MAX_PENDING) return json({ error: 'Забагато незавершених входів. Зачекайте кілька хвилин' }, 429)
+
+  const deviceCode = randomToken()
+  const name = cleanName(body.name, 'Пристрій')
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const userCode = randomCode(8)
+    try {
+      await env.DB
+        .prepare("INSERT INTO device_requests (code_hash, user_code, name, expires, status) VALUES (?1, ?2, ?3, ?4, 'pending')")
+        .bind(await sha256Hex(deviceCode), userCode, name, now + DEVICE_TTL)
+        .run()
+      return json({ deviceCode, userCode, expires: now + DEVICE_TTL, interval: 2000 })
+    } catch {
+      /* збіг короткого коду: пробуємо інший */
+    }
+  }
+  return json({ error: 'Не вдалося створити код входу. Спробуйте ще раз' }, 500)
+}
+
+/** Ви підтверджуєте вхід Windows-застосунку в браузері, увійшовши через Google: пристрій потрапляє у ваш профіль */
+async function deviceApprove(req: Request, env: Env): Promise<Response> {
+  const body = await readBody<{ userCode?: string; idToken?: string }>(req)
+  if (!body) return json({ error: 'Некоректний запит' }, 400)
+  const user = await signInUser(env, body.idToken)
+  const userCode = String(body.userCode ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '')
+  const row = await env.DB
+    .prepare("SELECT code_hash, name FROM device_requests WHERE user_code = ?1 AND status = 'pending' AND expires > ?2")
+    .bind(userCode, Date.now())
+    .first()
+  if (!row) return json({ error: 'Код входу недійсний або застарів. Створіть новий у застосунку' }, 400)
+  const device = await issueDevice(env, String(row.name), user.id)
+  await env.DB
+    .prepare("UPDATE device_requests SET status = 'approved', token = ?2 WHERE code_hash = ?1")
+    .bind(row.code_hash, device.token)
+    .run()
+  return json({ ok: true, name: row.name, email: user.email })
+}
+
+/** Застосунок опитує, чи підтвердили вхід. Ключ віддається один раз і одразу стирається з сервера */
+async function devicePoll(req: Request, env: Env): Promise<Response> {
+  const body = await readBody<{ deviceCode?: string }>(req)
+  if (!body?.deviceCode) return json({ error: 'Некоректний запит' }, 400)
+  const hash = await sha256Hex(String(body.deviceCode))
+  const row = await env.DB.prepare('SELECT status, token, expires FROM device_requests WHERE code_hash = ?1').bind(hash).first()
+  if (!row || Number(row.expires) < Date.now()) {
+    if (row) await env.DB.prepare('DELETE FROM device_requests WHERE code_hash = ?1').bind(hash).run()
+    return json({ error: 'Запит на вхід застарів. Почніть знову' }, 410)
+  }
+  if (row.status !== 'approved') return json({ status: 'pending' })
+  await env.DB.prepare('DELETE FROM device_requests WHERE code_hash = ?1').bind(hash).run()
+  return json({ status: 'approved', token: row.token })
+}
+
+// ---------- Профіль: ім'я, фото й налаштування ----------
+
+/** Одне значення профілю: v (будь-який JSON) і t (час зміни, мс) */
+type Pref = { v: unknown; t: number }
+const MAX_PREF = 150_000
+const MAX_PREFS_TOTAL = 400_000
+
+/** Профіль профілю й адмін-ознака; профіль без запису (legacy) повертає null */
+async function getMe(env: Env, caller: Caller): Promise<Response> {
+  const u = (await env.DB.prepare('SELECT id, email, gname, gphoto, is_admin, prefs FROM users WHERE id = ?1').bind(caller.owner).first()) as UserRow | null
+  if (!u) {
+    // Старий ключ без профілю (до першого входу адміністратора через Google)
+    return json({ user: null, prefs: {}, admin: caller.kind === 'master' })
+  }
+  return json({ user: publicUser(env, u), prefs: JSON.parse(u.prefs || '{}'), admin: isAdminUser(env, u) })
+}
+
+/** Зливає зміни профілю по пунктах: новіша зміна пункту перемагає. Повертає повний набір пунктів */
+async function profileSync(req: Request, env: Env, caller: Caller): Promise<Response> {
+  const body = await readBody<{ prefs?: Record<string, Pref> }>(req)
+  if (!body) return json({ error: 'Некоректний запит' }, 400)
+  const u = (await env.DB.prepare('SELECT prefs FROM users WHERE id = ?1').bind(caller.owner).first()) as { prefs: string } | null
+  if (!u) return json({ error: 'Профіль створюється під час входу через Google' }, 400)
+  const now = Date.now()
+  const stored = JSON.parse(u.prefs || '{}') as Record<string, Pref>
+  let changed = false
+  for (const [k, p] of Object.entries(body.prefs ?? {})) {
+    if (!/^[A-Za-z0-9_.:-]{1,80}$/.test(k) || !p || typeof p.t !== 'number') continue
+    const t = Math.min(p.t, now + 60_000)
+    if (JSON.stringify(p.v ?? null).length > MAX_PREF) continue
+    if (stored[k] && stored[k].t >= t) continue
+    stored[k] = { v: p.v ?? null, t }
+    changed = true
+  }
+  const out = JSON.stringify(stored)
+  if (out.length > MAX_PREFS_TOTAL) return json({ error: 'Налаштування профілю завеликі' }, 413)
+  if (changed) await env.DB.prepare('UPDATE users SET prefs = ?2 WHERE id = ?1').bind(caller.owner, out).run()
+  return json({ prefs: stored, now })
+}
+
+// ---------- Імпорт календаря за посиланням ----------
+
+const MAX_ICS = 6_000_000
+
+/** Читає публічний календар iCalendar (наприклад, «Публічний календар» Apple) за посиланням: браузер сам не може через CORS */
+async function icsFetch(req: Request): Promise<Response> {
+  const body = await readBody<{ url?: string }>(req)
+  let u: URL
+  try {
+    u = new URL(String(body?.url ?? '').trim().replace(/^webcal:\/\//i, 'https://'))
+  } catch {
+    return json({ error: 'Некоректне посилання на календар' }, 400)
+  }
+  const host = u.hostname.toLowerCase()
+  if (u.protocol !== 'https:' || host === 'localhost' || !host.includes('.') || /^[\d.]+$/.test(host) || host.includes(':') || host.endsWith('.local') || host.endsWith('.internal')) {
+    return json({ error: 'Потрібне публічне посилання https:// або webcal:// на календар' }, 400)
+  }
+  const ctl = new AbortController()
+  const timer = setTimeout(() => ctl.abort(), 12_000)
+  try {
+    const res = await fetch(u.toString(), { headers: { accept: 'text/calendar, text/plain, */*', 'user-agent': 'MnemosNote-calendar-import' }, redirect: 'follow', signal: ctl.signal })
+    if (!res.ok) return json({ error: `Календар відповів помилкою ${res.status}` }, 502)
+    if (Number(res.headers.get('content-length') ?? 0) > MAX_ICS) return json({ error: 'Календар завеликий' }, 413)
+    const text = await res.text()
+    if (text.length > MAX_ICS) return json({ error: 'Календар завеликий' }, 413)
+    if (!text.includes('BEGIN:VCALENDAR')) return json({ error: 'За цим посиланням немає календаря iCalendar' }, 422)
+    return json({ text })
+  } catch (e) {
+    return json({ error: e instanceof Error && e.name === 'AbortError' ? 'Календар не відповів вчасно' : 'Не вдалося отримати календар' }, 502)
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+// ---------- Адміністратор ----------
+
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+
+async function adminState(env: Env): Promise<Response> {
+  const [allowed, users, open, counts] = await Promise.all([
+    env.DB.prepare('SELECT email, added, added_by FROM allowed ORDER BY email').all(),
+    env.DB.prepare('SELECT id, email, gname, is_admin, created, last_login FROM users ORDER BY created').all(),
+    configValue(env, 'open_registration'),
+    env.DB.prepare('SELECT owner, COUNT(*) AS n FROM notes GROUP BY owner').all(),
+  ])
+  const byOwner = new Map<string, number>((counts.results as { owner: string; n: number }[]).map((r) => [r.owner, Number(r.n)]))
+  return json({
+    open: open === '1',
+    admins: adminEmails(env),
+    allowed: allowed.results,
+    users: (users.results as { id: string; email: string; gname: string; is_admin: number; created: number; last_login: number }[]).map((u) => ({
+      id: u.id,
+      email: u.email,
+      name: u.gname,
+      admin: u.is_admin === 1 || isBootstrapAdmin(env, u.email),
+      bootstrap: isBootstrapAdmin(env, u.email),
+      created: u.created,
+      lastLogin: u.last_login,
+      notes: byOwner.get(u.id) ?? 0,
+    })),
+  })
+}
+
+async function adminAllow(req: Request, env: Env, by: string): Promise<Response> {
+  const body = await readBody<{ email?: string }>(req)
+  const email = String(body?.email ?? '').trim().toLowerCase()
+  if (!EMAIL.test(email) || email.length > 120) return json({ error: 'Вкажіть правильну адресу пошти' }, 400)
+  await env.DB.prepare('INSERT OR IGNORE INTO allowed (email, added, added_by) VALUES (?1, ?2, ?3)').bind(email, Date.now(), by).run()
+  return adminState(env)
+}
+
+async function adminUnallow(req: Request, env: Env): Promise<Response> {
+  const body = await readBody<{ email?: string }>(req)
+  const email = String(body?.email ?? '').trim().toLowerCase()
+  if (!email) return json({ error: 'Не вказано адресу' }, 400)
+  await env.DB.prepare('DELETE FROM allowed WHERE email = ?1').bind(email).run()
+  // Ключі цього профілю перестають діяти: доступ припиняється одразу
+  const u = (await env.DB.prepare('SELECT id FROM users WHERE email = ?1').bind(email).first()) as { id: string } | null
+  if (u && !isBootstrapAdmin(env, email) && (await configValue(env, 'open_registration')) !== '1') {
+    await env.DB.prepare('DELETE FROM devices WHERE owner = ?1').bind(u.id).run()
+  }
+  return adminState(env)
+}
+
+async function adminOpen(req: Request, env: Env): Promise<Response> {
+  const body = await readBody<{ open?: boolean }>(req)
+  await env.DB.prepare('INSERT OR REPLACE INTO config (key, value) VALUES (?1, ?2)').bind('open_registration', body?.open ? '1' : '0').run()
+  return adminState(env)
+}
+
+async function adminRole(req: Request, env: Env): Promise<Response> {
+  const body = await readBody<{ id?: string; admin?: boolean }>(req)
+  if (!body?.id) return json({ error: 'Не вказано профіль' }, 400)
+  const u = (await env.DB.prepare('SELECT email FROM users WHERE id = ?1').bind(body.id).first()) as { email: string } | null
+  if (!u) return json({ error: 'Профіль не знайдено' }, 404)
+  if (isBootstrapAdmin(env, u.email)) return json({ error: 'Головного адміністратора змінити не можна' }, 400)
+  await env.DB.prepare('UPDATE users SET is_admin = ?2 WHERE id = ?1').bind(body.id, body.admin ? 1 : 0).run()
+  return adminState(env)
+}
+
+export default {
+  async fetch(req: Request, env: Env): Promise<Response> {
+    if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS })
+
+    const url = new URL(req.url)
+    const path = url.pathname
+
+    if (path === '/health') return json({ ok: true, configured: !!env.SYNC_TOKEN })
+    if (path === '/' && req.method === 'GET') {
+      return new Response(`${SERVER_NAME} ${SERVER_VERSION}`, { headers: { 'content-type': 'text/plain; charset=utf-8', ...CORS } })
+    }
+    if (path === '/version' && req.method === 'GET') {
+      return new Response(JSON.stringify({ name: SERVER_NAME, version: SERVER_VERSION }), { headers: { 'content-type': 'application/json; charset=utf-8', ...CORS } })
+    }
+    if (req.method !== 'POST' && req.method !== 'GET') return json({ error: 'Не знайдено' }, 404)
+
+    try {
+      // Обмін коду на ключ пристрою: єдиний запит без ключа (захищений одноразовим кодом і лімітом спроб)
+      if (path === '/pair/claim' && req.method === 'POST') return await pairClaim(req, env)
+
+      // Відкрите читання нотатки за посиланням (код довгий і випадковий)
+      if (path === '/share/get' && req.method === 'POST') return await shareGet(req, env)
+
+      // Вхід через Google: ці запити без ключа, їх захищає перевірка токена Google та перелік дозволених адрес
+      if (path === '/auth/config' && req.method === 'GET') return authConfig(env)
+      if (path === '/auth/google' && req.method === 'POST') return await googleSignIn(req, env)
+      if (path === '/auth/device/start' && req.method === 'POST') return await deviceStart(req, env)
+      if (path === '/auth/device/approve' && req.method === 'POST') return await deviceApprove(req, env)
+      if (path === '/auth/device/poll' && req.method === 'POST') return await devicePoll(req, env)
+
+      const known = [
+        '/sync', '/pair/create', '/devices', '/devices/revoke', '/versions', '/versions/get', '/versions/save', '/files/put', '/files/get',
+        '/share/create', '/share/revoke', '/me', '/profile/sync', '/ics/fetch',
+        '/admin/state', '/admin/allow', '/admin/unallow', '/admin/open', '/admin/role',
+      ]
+      if (!known.includes(path)) return json({ error: 'Не знайдено' }, 404)
+      if (!env.SYNC_TOKEN) return json({ error: 'Сервер ще не налаштований: немає SYNC_TOKEN' }, 503)
+      const caller = await authenticate(req, env)
+      if (!caller) return json({ error: 'Невірний ключ' }, 401)
+      const owner = caller.owner
+
+      if (path === '/sync' && req.method === 'POST') return await handleSync(req, env, owner)
+      if (path === '/versions' && req.method === 'POST') return await listVersions(req, env, owner)
+      if (path === '/versions/get' && req.method === 'POST') return await getVersion(req, env, owner)
+      if (path === '/versions/save' && req.method === 'POST') return await saveVersion(req, env, owner)
+      if (path === '/share/create' && req.method === 'POST') return await shareCreate(req, env, owner)
+      if (path === '/share/revoke' && req.method === 'POST') return await shareRevoke(req, env, owner)
+      if (path === '/files/put' && req.method === 'POST') return await putFile(req, env, owner)
+      if (path === '/files/get' && req.method === 'POST') return await getFile(req, env, owner)
+      if (path === '/pair/create' && req.method === 'POST') return await pairCreate(env, owner)
+      if (path === '/devices' && req.method === 'GET') return await listDevices(env, caller)
+      if (path === '/devices/revoke' && req.method === 'POST') return await revokeDevice(req, env, owner)
+      if (path === '/me' && req.method === 'GET') return await getMe(env, caller)
+      if (path === '/profile/sync' && req.method === 'POST') return await profileSync(req, env, caller)
+      if (path === '/ics/fetch' && req.method === 'POST') return await icsFetch(req)
+
+      if (path.startsWith('/admin/')) {
+        const admin = await requireAdmin(env, caller)
+        if (path === '/admin/state' && req.method === 'GET') return await adminState(env)
+        if (path === '/admin/allow' && req.method === 'POST') return await adminAllow(req, env, admin?.email ?? '')
+        if (path === '/admin/unallow' && req.method === 'POST') return await adminUnallow(req, env)
+        if (path === '/admin/open' && req.method === 'POST') return await adminOpen(req, env)
+        if (path === '/admin/role' && req.method === 'POST') return await adminRole(req, env)
+      }
+      return json({ error: 'Не знайдено' }, 404)
+    } catch (e) {
+      if (e instanceof AuthError) return json({ error: e.message }, e.status)
+      return json({ error: e instanceof Error ? e.message : 'Помилка сервера' }, 500)
+    }
+  },
+}

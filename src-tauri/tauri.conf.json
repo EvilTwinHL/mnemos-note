@@ -1,0 +1,69 @@
+{
+    "$schema":  "https://schema.tauri.app/config/2",
+    "productName":  "Mnemos Note",
+    "version":  "0.21.0",
+    "identifier":  "app.mynote.desktop",
+    "build":  {
+                  "beforeDevCommand":  "npm run dev",
+                  "devUrl":  "http://localhost:5173",
+                  "beforeBuildCommand":  "node scripts/build-app.mjs",
+                  "frontendDist":  "../dist"
+              },
+    "app":  {
+                "windows":  [
+                                {
+                                    "label":  "main",
+                                    "create":  false,
+                                    "title":  "Mnemos Note",
+                                    "width":  1180,
+                                    "height":  780,
+                                    "minWidth":  520,
+                                    "minHeight":  480,
+                                    "center":  true,
+                                    "decorations":  false,
+                                    "resizable":  true
+                                }
+                            ],
+                "security":  {
+                                 "csp":  null
+                             }
+            },
+    "bundle":  {
+                   "active":  true,
+                   "publisher":  "Mnemos Note",
+                   "copyright":  "© 2026 Mnemos Note",
+                   "category":  "Productivity",
+                   "shortDescription":  "Mnemos Note: особисті нотатки",
+                   "longDescription":  "Нотатки, що працюють без інтернету, з синхронізацією між пристроями",
+                   "targets":  [
+                                   "nsis"
+                               ],
+                   "icon":  [
+                                "icons/32x32.png",
+                                "icons/128x128.png",
+                                "icons/128x128@2x.png",
+                                "icons/icon.ico"
+                            ],
+                   "windows":  {
+                                   "nsis":  {
+                                                "languages":  [
+                                                                  "Ukrainian",
+                                                                  "English"
+                                                              ],
+                                                "installMode":  "currentUser"
+                                            }
+                               },
+                   "createUpdaterArtifacts":  true
+               },
+    "plugins":  {
+                    "updater":  {
+                                    "pubkey":  "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDAyRUExMDE2QjI4RTA4Q0MKUldUTUNJNnlGaERxQWlaUjBRYk10azJHaFNDdCtiS3QvVVJ0QlJqU2VDbWNFaTMxMVB3V0I3OTIK",
+                                    "endpoints":  [
+                                                      "https://mynote.mvoron.workers.dev/updates/latest.json"
+                                                  ],
+                                    "windows":  {
+                                                    "installMode":  "passive"
+                                                }
+                                }
+                }
+}

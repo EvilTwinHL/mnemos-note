@@ -1,0 +1,9 @@
+/* Noto Color Emoji одним файлом (підмножини з fontsource не малюють гліфи в Chrome) */
+@font-face {
+  font-family: 'Noto Color Emoji';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400;
+  src: url(@fontsource/noto-color-emoji/files/noto-color-emoji-emoji-400-normal.woff2) format('woff2') tech(color-COLRv1);
+  unicode-range: U+1F000-1FAFF, U+2190-2BFF, U+FE0F, U+200D, U+20E3, U+E0020-E007F, U+203C-3299, U+A9, U+AE;
+}

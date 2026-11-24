@@ -1,0 +1,12 @@
+{
+  // Web app (PWA): static files from the build folder (dist), served as a Cloudflare Worker.
+  // Change "name" to get another address: https://<name>.<your-subdomain>.workers.dev
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "mynote",
+  "compatibility_date": "2026-10-01",
+  "assets": {
+    "directory": "./dist",
+    "not_found_handling": "single-page-application"
+  },
+  "observability": { "enabled": false }
+}

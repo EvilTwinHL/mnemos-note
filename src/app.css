@@ -1,0 +1,555 @@
+/* Дизайн-система Mnemos Note: «Папір» (світла) і «Чорнило» (темна).
+   Острівці замість смуг, один м'який акцент (пудровий синій), шрифти Onest і Literata. */
+
+:root {
+  --bg: #f5f4ef;
+  --fl: #ffffff;
+  --fl2: #edebe4;
+  --bd: #e4e1d8;
+  --ink: #17181c;
+  --ink2: #66635b;
+  --mk: #e7e4da;
+  --onmk: #17181c;
+  --inv: #17181c;
+  --oninv: #f4f1ea;
+  --hv: rgba(40, 36, 24, 0.07);
+  --dg: #b4503f;
+  --scr: rgba(23, 24, 28, 0.34);
+  --sh: 0 8px 28px rgba(40, 34, 18, 0.14), 0 1px 2px rgba(40, 34, 18, 0.08);
+  --sh2: 0 18px 48px rgba(40, 34, 18, 0.24);
+  --fw: 400;
+  --dfs: 13.5px;
+  --ui: 'Inter Variable', Inter, 'Onest Variable', Onest, 'Noto Color Emoji', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --serif: 'Literata Variable', Literata, 'Noto Color Emoji', Georgia, serif;
+  --lime: #c9e265;
+  color-scheme: light;
+}
+
+:root[data-theme='dark'] {
+  --bg: #171716;
+  --fl: #1f1f1e;
+  --fl2: #2a2a28;
+  --bd: #31312e;
+  --ink: #ecebe4;
+  --ink2: #9d9b92;
+  --mk: #3a3a37;
+  --onmk: #ecebe4;
+  --inv: #f1efe8;
+  --oninv: #171716;
+  --hv: rgba(255, 255, 255, 0.075);
+  --dg: #e89a8c;
+  --scr: rgba(0, 0, 0, 0.6);
+  --sh: 0 8px 28px rgba(0, 0, 0, 0.5), 0 1px 2px rgba(0, 0, 0, 0.4);
+  --sh2: 0 18px 48px rgba(0, 0, 0, 0.65);
+  color-scheme: dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']):not([data-theme='dark']) {
+    --bg: #171716;
+    --fl: #1f1f1e;
+    --fl2: #2a2a28;
+    --bd: #31312e;
+    --ink: #ecebe4;
+    --ink2: #9d9b92;
+    --mk: #3a3a37;
+    --onmk: #ecebe4;
+    --inv: #f1efe8;
+    --oninv: #171716;
+    --hv: rgba(255, 255, 255, 0.075);
+    --dg: #e89a8c;
+    --scr: rgba(0, 0, 0, 0.6);
+    --sh: 0 8px 28px rgba(0, 0, 0, 0.5), 0 1px 2px rgba(0, 0, 0, 0.4);
+    --sh2: 0 18px 48px rgba(0, 0, 0, 0.65);
+    color-scheme: dark;
+  }
+}
+
+* {
+  box-sizing: border-box;
+  scrollbar-width: thin;
+  scrollbar-color: var(--bd) transparent;
+}
+
+html,
+body,
+#app {
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+}
+
+body {
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--ui);
+  font-size: 15px;
+  font-weight: var(--fw);
+  line-height: 21px;
+  -webkit-text-size-adjust: 100%;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Увесь застосунок слідує за видимою областю: на iPhone клавіатура не закриває панелі */
+.app {
+  position: fixed;
+  left: 0;
+  right: 0;
+  top: var(--app-top, 0px);
+  height: var(--app-h, 100%);
+  overflow: hidden;
+  background: var(--bg);
+}
+
+button,
+input,
+textarea,
+select {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+button:disabled {
+  cursor: default;
+  opacity: 0.45;
+}
+
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+
+/* Фокус клавіатури: подвійне кільце, чорнильне й лаймове, по 2 px */
+:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--ink) 60%, transparent);
+  outline-offset: 1px;
+}
+
+/* Текстові поля не обводимо: курсор і так показує, де ви пишете */
+textarea:focus-visible,
+input:focus-visible,
+.pm:focus-visible,
+[contenteditable='true']:focus-visible {
+  outline: none;
+  box-shadow: none;
+}
+
+::selection {
+  background: var(--hv);
+}
+
+/* Висота рядка дерева тек: палець 44, миша 30 */
+.phone {
+  --rh: 44px;
+}
+
+:root[data-font='inter'] {
+  --fw: 370;
+}
+:root[data-font='source'] {
+  --ui: 'Source Sans 3 Variable', 'Source Sans 3', 'Noto Color Emoji', system-ui, sans-serif;
+  --fw: 400;
+  --dfs: 14.5px;
+}
+:root[data-font='golos'] {
+  --ui: 'Golos Text Variable', 'Golos Text', 'Noto Color Emoji', system-ui, sans-serif;
+  --fw: 380;
+  --dfs: 13.5px;
+}
+:root[data-font='system'] {
+  --ui: system-ui, -apple-system, 'Segoe UI Variable Text', 'Segoe UI', 'Noto Color Emoji', sans-serif;
+  --fw: 400;
+  --dfs: 14px;
+}
+:root[data-font='onest'] {
+  --ui: 'Onest Variable', Onest, 'Noto Color Emoji', system-ui, sans-serif;
+  --fw: 400;
+}
+
+/* На комп'ютері курсор точний, тому кегль менший: більше меню й списку на екрані */
+.desk {
+  --r-box: 12px;
+  --r-dlg: 14px;
+  --rh: 28px;
+  font-size: var(--dfs);
+  line-height: 19px;
+}
+
+/* Запис, з якого зроблено подію (модуль «Щоденник»): напівпрозорий колір групи */
+.ev-hl {
+  background: color-mix(in srgb, var(--hc) 32%, transparent);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--hc) 45%, transparent);
+  border-radius: 3px;
+}
+
+/* Значки «Бусина» */
+.i {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  flex: none;
+}
+
+.i .d {
+  fill: var(--mk);
+  stroke: currentColor;
+  stroke-width: 1.3;
+}
+
+/* Спільні елементи */
+.pop {
+  animation: pop 160ms ease-out;
+}
+
+@keyframes pop {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.island {
+  background: var(--fl);
+  border: 1px solid var(--bd);
+  border-radius: var(--r-box, 20px);
+  box-shadow: var(--sh);
+}
+
+.rb {
+  width: 44px;
+  height: 44px;
+  border-radius: 22px;
+  background: var(--fl);
+  border: 1px solid var(--bd);
+  box-shadow: var(--sh);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+}
+
+.rb.on {
+  background: var(--inv);
+  color: var(--oninv);
+}
+
+.rb.mk {
+  background: var(--mk);
+  color: var(--onmk);
+  border: 1.5px solid var(--ink);
+}
+
+.btn-mk {
+  height: 44px;
+  padding: 0 20px;
+  border-radius: 22px;
+  background: var(--mk);
+  color: var(--onmk);
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  box-shadow: var(--sh);
+}
+
+.tag-mod {
+  font-size: 11px;
+  line-height: 16px;
+  border: 1px solid var(--bd);
+  border-radius: 8px;
+  padding: 0 6px;
+  color: var(--ink2);
+  background: var(--fl2);
+  font-weight: 400;
+  text-transform: none;
+  letter-spacing: 0;
+  white-space: nowrap;
+}
+
+.scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  background: var(--scr);
+  border: 0;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.scrim.top {
+  align-items: flex-start;
+  padding-top: 72px;
+}
+
+.dlg {
+  width: min(540px, calc(100vw - 24px));
+  max-height: calc(100% - 48px);
+  overflow: auto;
+  background: var(--fl);
+  border: 1px solid var(--bd);
+  border-radius: var(--r-dlg, 28px);
+  box-shadow: var(--sh2);
+  cursor: default;
+}
+
+/* Комп'ютер: кнопки діалогів компактні, головна кнопка світла на темному (без кольору) */
+.desk .dlg .pr,
+.desk .dlg .ghost,
+.desk .dlg .ok {
+  height: 28px;
+  padding: 0 14px;
+  border-radius: 7px;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.desk .dlg .pr,
+.desk .dlg .ok {
+  background: var(--inv);
+  color: var(--oninv);
+  border: 1px solid var(--inv);
+}
+
+/* Комп'ютер: перемикачі компактні, увімкнений світлий (без кольору) */
+.desk input.sw {
+  width: 32px;
+  height: 18px;
+  border-radius: 9px;
+}
+
+.desk input.sw::after {
+  top: 2px;
+  left: 2px;
+  width: 12px;
+  height: 12px;
+  border-radius: 6px;
+}
+
+.desk input.sw:checked {
+  background: var(--inv);
+  border-color: var(--inv);
+}
+
+.desk input.sw:checked::after {
+  left: 16px;
+  background: var(--oninv);
+}
+
+/* На телефоні діалоги стають листами знизу */
+.phone .scrim {
+  align-items: flex-end;
+}
+
+.phone .scrim.top {
+  align-items: flex-start;
+  padding-top: calc(env(safe-area-inset-top, 0px) + 12px);
+}
+
+.phone .dlg {
+  width: calc(100vw - 20px);
+  margin-bottom: max(14px, env(safe-area-inset-bottom));
+  max-height: calc(100% - 72px);
+  animation: sheet 200ms ease-out;
+}
+
+@keyframes sheet {
+  from {
+    transform: translateY(24px);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+
+.md {
+  font-family: var(--ui);
+  font-size: 16px;
+  line-height: 26px;
+  overflow-wrap: anywhere;
+}
+
+/* Шрифт нотаток із засічками (налаштування «Вигляд») */
+:root[data-notefont='serif'] .md {
+  font-family: var(--serif);
+}
+
+.md h1,
+.md h2,
+.md h3 {
+  font-family: var(--ui);
+  margin: 0.9em 0 0.4em;
+  line-height: 1.25;
+}
+
+.md p {
+  margin: 0 0 8px;
+}
+
+.md pre {
+  background: var(--fl2);
+  border-radius: 12px;
+  padding: 12px;
+  overflow-x: auto;
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.md code {
+  background: var(--fl2);
+  border-radius: 6px;
+  padding: 1px 5px;
+  font-size: 0.9em;
+}
+
+.md pre code {
+  background: none;
+  padding: 0;
+}
+
+.md blockquote {
+  margin: 8px 0;
+  padding-left: 14px;
+  border-left: 3px solid var(--bd);
+  color: var(--ink2);
+}
+
+.md a {
+  background: linear-gradient(transparent 62%, var(--hv) 62%);
+  color: inherit;
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.md a.wikilink {
+  cursor: pointer;
+}
+
+.md li.task {
+  list-style: none;
+  margin-left: -1.4em;
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  min-height: 32px;
+}
+
+.md li.task input {
+  appearance: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 7px;
+  border: 1.6px solid var(--ink2);
+  margin: 3px 0 0;
+  flex: none;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  background: none;
+}
+
+.md li.task input:checked {
+  background: var(--mk);
+  border-color: var(--ink);
+}
+
+.md li.task input:checked::after {
+  content: '';
+  width: 10px;
+  height: 5px;
+  border-left: 2.6px solid var(--onmk);
+  border-bottom: 2.6px solid var(--onmk);
+  transform: rotate(-45deg) translate(1px, -1px);
+}
+
+.md li.task:has(input:checked) span {
+  color: var(--ink2);
+  text-decoration: line-through;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+/* Перемикачі: ввімкнений стан синій */
+input.sw:checked {
+  background: #2f7bf6 !important;
+  border-color: #2f7bf6 !important;
+}
+input.sw:checked::after {
+  background: #fff !important;
+}
+
+/* Кнопка «Закрити» у вспливаючих вікнах: нерухома, у правому верхньому куті */
+.dlgx {
+  position: sticky;
+  top: 0;
+  height: 0;
+  z-index: 6;
+  display: flex;
+  justify-content: flex-end;
+  pointer-events: none;
+}
+.dlgx-b {
+  pointer-events: auto;
+  margin: 10px 10px 0 0;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--ink2);
+}
+.dlgx-b:hover {
+  background: var(--hv);
+  color: var(--ink);
+}
+.dlg.has-x > h2,
+.dlg.has-x > h3,
+.dlg.has-x > .hd,
+.dlg.has-x > .sr {
+  padding-right: 56px;
+}
+
+/* Телефон: кнопка «Закрити» кругла, як решта кнопок застосунку */
+.phone .dlgx-b,
+.phone button.cbtn.cbtn {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: var(--fl2);
+  border: 1px solid var(--bd);
+  color: var(--ink);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+}
+.phone .dlgx-b {
+  margin: 10px 12px 0 0;
+}

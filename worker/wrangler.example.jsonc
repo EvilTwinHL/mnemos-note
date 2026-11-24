@@ -1,0 +1,19 @@
+{
+  // Sync server (Cloudflare Worker + D1 database).
+  // Copy this file to worker/wrangler.jsonc and fill in the two values marked below.
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "mynote-sync",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-10-01",
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "mynote",
+      // 1) the id printed by:  npx wrangler d1 create mynote
+      "database_id": "PUT-YOUR-D1-DATABASE-ID-HERE"
+    }
+  ],
+  // 2) your Google OAuth "Web application" client id (not a secret)
+  "vars": { "GOOGLE_CLIENT_ID": "PUT-YOUR-CLIENT-ID.apps.googleusercontent.com" },
+  "observability": { "enabled": false }
+}
