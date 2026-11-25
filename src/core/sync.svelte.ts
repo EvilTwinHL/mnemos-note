@@ -405,8 +405,10 @@ export function startSync(): () => void {
     }),
   ]
   const onVisible = () => {
-    if (document.visibilityState === 'visible') syncNow()
-    else syncNow({ urgent: true }) // вікно сховали чи закривають: усе набране одразу на сервер
+    if (document.visibilityState === 'visible') {
+      syncNow()
+      void refreshPush()
+    } else syncNow({ urgent: true }) // вікно сховали чи закривають: усе набране одразу на сервер
   }
   const onHide = () => syncNow({ urgent: true })
   const onOnline = () => syncNow()
@@ -1079,13 +1081,21 @@ export async function syncEventPushes(items: { k: string; at: number; t: string 
   }
 }
 
-/** При запуску: якщо push увімкнено, оновлює підписку на сервері (браузер міг її змінити) */
+let pushChecked = 0
+
+/**
+ * Під час запуску й повернення в застосунок: якщо push увімкнено, заново реєструє підписку на сервері. Сервер
+ * видаляє «мертві» підписки, а браузер може свою змінити чи загубити, тоді створюємо нову (дозвіл уже є).
+ */
 export async function refreshPush(): Promise<void> {
   const cfg = readConfig()
-  if (!pushSupported() || !pushActive() || !cfg?.token) return
+  // focus спрацьовує часто, тому не частіше, ніж раз на 10 хвилин
+  if (!pushSupported() || !pushActive() || !cfg?.token || Date.now() - pushChecked < 10 * 60_000) return
   try {
-    const sub = await pushSubscription(false)
-    if (sub) await api(cfg.url, '/push/subscribe', { token: cfg.token, body: sub.toJSON() })
+    const sub = await pushSubscription(true)
+    if (!sub) return
+    await api(cfg.url, '/push/subscribe', { token: cfg.token, body: sub.toJSON() })
+    pushChecked = Date.now()
   } catch {
     /* повторимо при наступному запуску */
   }
