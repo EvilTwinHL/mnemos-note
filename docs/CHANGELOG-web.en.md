@@ -1,6 +1,6 @@
 ## 0.46.5 «Chronos» · 25.11.2026
 ### Fixed
-- Push reminders stopped arriving if the device’s subscription was lost: it is now renewed when the app is opened.
+- Push reminders could stop arriving if the browser lost the subscription: it is now recreated when the app is opened.
 
 ## 0.46.4 «Chronos» · 25.11.2026
 ### Fixed
