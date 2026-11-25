@@ -4,6 +4,10 @@ The server version is in `worker/src/index.ts` (`SERVER_VERSION`) and available 
 The server is versioned separately from the web version and the Windows app. Significant releases have a codename (see [VERSIONING.md](VERSIONING.md)).
 Entries before 0.6.0 were restored retrospectively from the development history, so no dates are given.
 
+## 0.11.2 «Logos» · 25.11.2026
+### Fixed
+- Push reminders no longer arrive up to a minute late: the server also picks up the ones due before its next run and waits for the exact second.
+
 ## 0.11.1 «Logos» · 25.11.2026
 ### Fixed
 - Links from an encrypted profile returned ciphertext instead of images. New address /share/file and table share_files; before updating your own server apply the migration worker/migrations/004-share-files.sql.
