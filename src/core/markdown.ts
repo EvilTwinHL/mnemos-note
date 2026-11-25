@@ -177,7 +177,7 @@ export function stripMarkdown(text: string): string {
     .replace(/~~([^~]+)~~/g, '$1')
     .replace(/(^|[^*\\])\*([^*\s][^*]*)\*/g, '$1$2')
   return plainChars(stripped)
-    .replace(/[ \u00a0]+$/gm, '')
+    .replace(/[ \t\u00a0]+$/gm, '')
     .replace(/\n{3,}/g, '\n\n')
     .trim()
     .replace(/\u0002(\d+)\u0002/g, (_, i: string) => code[Number(i)])
