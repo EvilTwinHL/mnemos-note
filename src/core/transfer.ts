@@ -3,6 +3,7 @@ import { docxToMarkdown, noteToDocx } from './docx'
 import { imageBlob } from './files'
 import { isLockedNote, plainOf } from './lock.svelte'
 import { plainChars } from './markdown'
+import { saveFile } from './save'
 import { app, bulkPut, collectionPath, descendantIds, newId, rawTitle } from './store.svelte'
 import { INBOX_ID, type Collection, type Note } from './types'
 import { makeZip, type ZipFile } from './zip'
@@ -11,17 +12,6 @@ import { tt } from './i18n'
 export type ExportFormat = 'md' | 'txt' | 'docx'
 
 // ---------- Допоміжне ----------
-
-function download(blob: Blob, filename: string) {
-  const url = URL.createObjectURL(blob)
-  const a = document.createElement('a')
-  a.href = url
-  a.download = filename
-  document.body.append(a)
-  a.click()
-  a.remove()
-  setTimeout(() => URL.revokeObjectURL(url), 2000)
-}
 
 function safeName(s: string): string {
   const clean = s
@@ -130,11 +120,11 @@ export async function exportNote(id: string, fmt: ExportFormat) {
     const text = await withAssets(n.text, files, new Set(), 0)
     files.unshift({ name: tt('Нотатка/{safeName}.md', { safeName: safeName(rawTitle(n)) }), data: new TextEncoder().encode(noteToMarkdown({ ...n, text })), date: new Date(n.updated) })
     for (const f of files) if (f.name.startsWith('assets/')) f.name = tt('Нотатка/') + f.name
-    download(makeZip(files), `.zip`)
+    await saveFile(makeZip(files), `${safeName(rawTitle(n))}.zip`)
     return
   }
   const bytes = await noteBytes(n, fmt)
-  download(new Blob([bytes as BlobPart], { type: MIME[fmt] }), `${safeName(rawTitle(n))}.${fmt}`)
+  await saveFile(new Blob([bytes as BlobPart], { type: MIME[fmt] }), `${safeName(rawTitle(n))}.${fmt}`)
 }
 
 /** Зберігає довільний шматок тексту (наприклад, виділене) окремим файлом */
@@ -158,7 +148,7 @@ export async function exportText(text: string, fmt: ExportFormat, title = '') {
   }
   // Для Markdown зберігаємо чистий текст без службової шапки
   const bytes = fmt === 'md' ? new TextEncoder().encode(text + '\n') : await noteBytes(tmp, fmt)
-  download(new Blob([bytes as BlobPart], { type: MIME[fmt] }), `${safeName(rawTitle(tmp))}.${fmt}`)
+  await saveFile(new Blob([bytes as BlobPart], { type: MIME[fmt] }), `${safeName(rawTitle(tmp))}.${fmt}`)
 }
 
 /** ZIP з нотатками; з collectionId — лише ця тека разом із вкладеними */
@@ -182,10 +172,10 @@ export async function exportZip(fmt: ExportFormat, collectionId?: string) {
     files.push({ name: path, data: await noteBytes(note, fmt), date: new Date(n.updated) })
   }
   if (!files.length) throw new Error(tt('Немає нотаток для експорту'))
-  download(makeZip(files), `mynote-${fmt}-${stamp()}.zip`)
+  await saveFile(makeZip(files), `mynote-${fmt}-${stamp()}.zip`)
 }
 
-export function exportJson() {
+export async function exportJson() {
   const data = {
     app: 'mynote',
     version: 1,
@@ -194,7 +184,7 @@ export function exportJson() {
     collections: JSON.parse(JSON.stringify(app.collections)),
     notes: JSON.parse(JSON.stringify(app.notes)),
   }
-  download(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }), `mynote-backup-${stamp()}.json`)
+  await saveFile(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }), `mynote-backup-${stamp()}.json`)
 }
 
 // ---------- Імпорт ----------
