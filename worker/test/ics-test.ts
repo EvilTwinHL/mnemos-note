@@ -1,5 +1,6 @@
 // Перевірка розбору календаря .ics (Apple Календар): час, зони, повтори, винятки, нагадування.
 // Запуск: npx tsx worker/test/ics-test.ts
+import './uk-env'
 import { icsUrl, parseIcs } from '../../src/modules/diary/ics'
 
 let failed = 0
