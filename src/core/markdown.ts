@@ -149,3 +149,36 @@ export function toggleTask(text: string, line: number): string {
   lines[line] = lines[line].replace(/\[([ xX])\]/, (_, c: string) => (c === ' ' ? '[x]' : '[ ]'))
   return lines.join('\n')
 }
+
+/**
+ * Простий текст для TXT і «Копіювати без форматування»: без розмітки й без того, чого в тексті не показати
+ * (картинки, аудіозаписи). Вміст коду лишається як є.
+ */
+export function stripMarkdown(text: string): string {
+  const code: string[] = []
+  const keep = (s: string) => `\u0002${code.push(s) - 1}\u0002`
+  const stripped = text
+    .replace(/\r\n?/g, '\n')
+    .replace(/^```[^\n]*\n([\s\S]*?)\n?^```[^\n]*$/gm, (_, body: string) => keep(body))
+    .replace(/`([^`\n]+)`/g, (_, body: string) => keep(body))
+    // Картинки й записи: разом із рядком, якщо вони в ньому самі, і разом із пробілом перед ними
+    .replace(/^[ \t]*!\[[^\]]*\]\([^)]*\)[ \t]*$/gm, '')
+    .replace(/[ \t]?!\[[^\]]*\]\([^)]*\)/g, '')
+    // Таблиця: рядок-роздільник зайвий, клітинки через табуляцію
+    .replace(/^\|[ \t:|-]*-{3,}[ \t:|-]*\n?/gm, '')
+    .replace(/^\|(.*)\|[ \t]*$/gm, (_, row: string) => row.split('|').map((c) => c.trim()).join('\t'))
+    .replace(/^#{1,6}\s+/gm, '')
+    .replace(/^>\s?/gm, '')
+    .replace(/^([ \t]*)[-*+]\s+\[ \]\s*/gm, '$1☐ ')
+    .replace(/^([ \t]*)[-*+]\s+\[[xX]\]\s*/gm, '$1☑ ')
+    .replace(/\[\[([^\]\n]+)\]\]/g, '$1')
+    .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (_, label: string, url: string) => (label === url ? url : `${label} (${url})`))
+    .replace(/\*\*([^*]+)\*\*/g, '$1')
+    .replace(/~~([^~]+)~~/g, '$1')
+    .replace(/(^|[^*\\])\*([^*\s][^*]*)\*/g, '$1$2')
+  return plainChars(stripped)
+    .replace(/[ \u00a0]+$/gm, '')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim()
+    .replace(/\u0002(\d+)\u0002/g, (_, i: string) => code[Number(i)])
+}

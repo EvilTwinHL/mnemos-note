@@ -22,10 +22,12 @@ function run(text: string, st: RunStyle = {}): string {
     (st.i ? '<w:i/>' : '') +
     (st.s ? '<w:strike/>' : '') +
     (st.size ? `<w:sz w:val="${st.size}"/>` : '')
-  return `<w:r>${pr ? `<w:rPr>${pr}</w:rPr>` : ''}<w:t xml:space="preserve">${x(plainChars(text))}</w:t></w:r>`
+  return `<w:r>${pr ? `<w:rPr>${pr}</w:rPr>` : ''}<w:t xml:space="preserve">${x(st.code ? text : plainChars(text))}</w:t></w:r>`
 }
 
 function inlineRuns(raw: string, base: RunStyle = {}): string {
+  // Посилання на нотатку: у Word лишається назва без службових дужок
+  raw = raw.replace(/\[\[([^\]\n]+)\]\]/g, '$1')
   const s = raw.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, '$1 ($2)')
   return s
     .split(/(\*\*[^*]+\*\*|~~[^~]+~~|`[^`]+`|\*[^*\s][^*]*\*)/)
@@ -47,11 +49,30 @@ function para(inner: string, left = 0, hanging = 0): string {
 
 const HEADING_SIZES = [40, 32, 28, 26, 24, 24]
 
+const TABLE_SEPARATOR = /^\|[ \t:|-]*-{3,}[ \t:|-]*$/
+
+function table(rows: string[]): string {
+  const cells = rows.map((r) => r.trim().replace(/^\||\|$/g, '').split('|').map((c) => c.trim()))
+  const columns = Math.max(...cells.map((r) => r.length))
+  const border = (side: string) => `<w:${side} w:val="single" w:sz="4" w:color="999999"/>`
+  const borders = ['top', 'left', 'bottom', 'right', 'insideH', 'insideV'].map(border).join('')
+  const body = cells
+    .map((row, i) => `<w:tr>${Array.from({ length: columns }, (_, c) => `<w:tc><w:p>${inlineRuns(row[c] ?? '', i === 0 ? { b: true } : {})}</w:p></w:tc>`).join('')}</w:tr>`)
+    .join('')
+  // Порожній абзац після таблиці: інакше дві таблиці поспіль злилися б
+  return `<w:tbl><w:tblPr><w:tblW w:w="5000" w:type="pct"/><w:tblBorders>${borders}</w:tblBorders></w:tblPr><w:tblGrid>${'<w:gridCol/>'.repeat(columns)}</w:tblGrid>${body}</w:tbl><w:p/>`
+}
+
+/** Відступ пункту списку з урахуванням вкладеності (два пробіли на рівень) */
+const listIndent = (spaces: string) => 720 + Math.floor(spaces.length / 2) * 360
+
 function bodyXml(title: string, text: string): string {
   const out: string[] = []
   if (title.trim()) out.push(para(run(title.trim(), { b: true, size: 40 })))
   let inCode = false
-  for (const line of text.replace(/\r\n?/g, '\n').split('\n')) {
+  const lines = text.replace(/\r\n?/g, '\n').split('\n')
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i]
     if (/^```/.test(line)) {
       inCode = !inCode
       continue
@@ -64,15 +85,26 @@ function bodyXml(title: string, text: string): string {
       out.push('<w:p/>')
       continue
     }
+    if (line.startsWith('|') && TABLE_SEPARATOR.test(lines[i + 1] ?? '')) {
+      const rows = [line]
+      for (i += 2; i < lines.length && lines[i].startsWith('|'); i++) rows.push(lines[i])
+      i--
+      out.push(table(rows))
+      continue
+    }
+    if (/^\s*([-*_])\1{2,}\s*$/.test(line)) {
+      out.push('<w:p><w:pPr><w:pBdr><w:bottom w:val="single" w:sz="6" w:space="1" w:color="999999"/></w:pBdr></w:pPr></w:p>')
+      continue
+    }
     let m: RegExpExecArray | null
     if ((m = /^(#{1,6})\s+(.*)$/.exec(line))) {
       out.push(para(inlineRuns(m[2], { b: true, size: HEADING_SIZES[m[1].length - 1] })))
-    } else if ((m = /^\s*[-*+]\s+\[([ xX])\]\s+(.*)$/.exec(line))) {
-      out.push(para(run(m[1] === ' ' ? '☐\t' : '☑\t') + inlineRuns(m[2]), 720, 360))
-    } else if ((m = /^\s*[-*+]\s+(.*)$/.exec(line))) {
-      out.push(para(run('•\t') + inlineRuns(m[1]), 720, 360))
-    } else if ((m = /^\s*(\d+)\.\s+(.*)$/.exec(line))) {
-      out.push(para(run(`${m[1]}.\t`) + inlineRuns(m[2]), 720, 360))
+    } else if ((m = /^(\s*)[-*+]\s+\[([ xX])\]\s+(.*)$/.exec(line))) {
+      out.push(para(run(m[2] === ' ' ? '☐\t' : '☑\t') + inlineRuns(m[3]), listIndent(m[1]), 360))
+    } else if ((m = /^(\s*)[-*+]\s+(.*)$/.exec(line))) {
+      out.push(para(run('•\t') + inlineRuns(m[2]), listIndent(m[1]), 360))
+    } else if ((m = /^(\s*)(\d+)\.\s+(.*)$/.exec(line))) {
+      out.push(para(run(`${m[2]}.\t`) + inlineRuns(m[3]), listIndent(m[1]), 360))
     } else if ((m = /^>\s?(.*)$/.exec(line))) {
       out.push(para(inlineRuns(m[1], { i: true }), 720))
     } else {

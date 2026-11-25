@@ -1,6 +1,8 @@
 ## 0.46.11 «Chronos» · 26.11.2026
 ### Fixed
 - Voice recordings are left out of TXT and Word too.
+- TXT: no picture placeholders, [[…]] brackets or table markup; code is kept unchanged.
+- Word: real tables, a horizontal rule, nested lists, no [[…]] brackets.
 
 ## 0.46.10 «Chronos» · 26.11.2026
 ### Fixed

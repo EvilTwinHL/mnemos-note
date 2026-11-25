@@ -2,8 +2,10 @@
 import { docxToMarkdown, noteToDocx } from './docx'
 import { imageBlob } from './files'
 import { isLockedNote, plainOf } from './lock.svelte'
-import { plainChars } from './markdown'
+import { stripMarkdown } from './markdown'
 import { saveFile } from './save'
+
+export { stripMarkdown }
 import { app, bulkPut, collectionPath, descendantIds, newId, rawTitle } from './store.svelte'
 import { INBOX_ID, type Collection, type Note } from './types'
 import { makeZip, type ZipFile } from './zip'
@@ -27,25 +29,6 @@ function stamp(): string {
   return new Date().toISOString().slice(0, 10)
 }
 
-/** Прибирає Markdown-розмітку, лишаючи звичайний текст */
-export function stripMarkdown(text: string): string {
-  const stripped = text
-    .replace(/\r\n?/g, '\n')
-    .replace(/^```.*$/gm, '')
-    .replace(/^#{1,6}\s+/gm, '')
-    .replace(/^>\s?/gm, '')
-    .replace(/!\[🎙[^\]]*\]\([^)]*\)/g, '')
-    .replace(/!\[[^\]]*\]\([^)]*\)/g, '[картинка]')
-    .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, '$1 ($2)')
-    .replace(/\*\*([^*]+)\*\*/g, '$1')
-    .replace(/~~([^~]+)~~/g, '$1')
-    .replace(/(^|[^*])\*([^*\s][^*]*)\*/g, '$1$2')
-    .replace(/`([^`]+)`/g, '$1')
-  return plainChars(stripped)
-    .replace(/[ \u00a0]+$/gm, '')
-    .replace(/\n{3,}/g, '\n\n')
-    .trim()
-}
 
 const IMG_REF = /!\[([^\]]*)\]\(mn:([A-Za-z0-9_-]+)\)/g
 
