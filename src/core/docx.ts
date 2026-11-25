@@ -1,5 +1,6 @@
 // Word (.docx): створення з нотатки та читання у Markdown-текст.
 import { makeZip, readZipEntry } from './zip'
+import { plainChars } from './markdown'
 
 import { tt } from './i18n'
 const W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main'
@@ -21,7 +22,7 @@ function run(text: string, st: RunStyle = {}): string {
     (st.i ? '<w:i/>' : '') +
     (st.s ? '<w:strike/>' : '') +
     (st.size ? `<w:sz w:val="${st.size}"/>` : '')
-  return `<w:r>${pr ? `<w:rPr>${pr}</w:rPr>` : ''}<w:t xml:space="preserve">${x(text)}</w:t></w:r>`
+  return `<w:r>${pr ? `<w:rPr>${pr}</w:rPr>` : ''}<w:t xml:space="preserve">${x(plainChars(text))}</w:t></w:r>`
 }
 
 function inlineRuns(raw: string, base: RunStyle = {}): string {

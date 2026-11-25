@@ -75,7 +75,7 @@ import { syncInfo } from './syncinfo'
 import { importAny } from './importers'
 import { isLockedNote, isUnlocked, relockNote, removeLock } from './lock.svelte'
 import { exportJson, exportNote, exportText, exportZip, stripMarkdown, type ExportFormat } from './transfer'
-import { printNote } from './print'
+import { pdfByFile, printNote } from './print'
 import { INBOX_ID, isSystemCollection, TEMPLATES_ID, type Collection, type Note } from './types'
 
 import { tt } from './i18n'
@@ -116,8 +116,8 @@ function formatItems(run: (fmt: ExportFormat) => void | Promise<void>): MenuItem
   return FORMATS.map((f) => ({ label: f.label, icon: 'save', run: () => safely(() => run(f.fmt)) }))
 }
 
-/** PDF робиться через вікно друку: там обирають «Зберегти як PDF» */
-const pdfItem = (id: string): MenuItem => ({ label: tt('PDF (через друк)…'), icon: 'save', run: () => safely(() => printNote(id)) })
+/** На комп'ютері PDF робиться через вікно друку, на телефоні створюється файл */
+const pdfItem = (id: string): MenuItem => ({ label: pdfByFile() ? 'PDF (.pdf)' : tt('PDF (через друк)…'), icon: 'save', run: () => safely(() => printNote(id)) })
 
 /** Нотатка з виділеного фрагмента */
 export function fragmentToNote() {

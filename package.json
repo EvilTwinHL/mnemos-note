@@ -1,7 +1,7 @@
 {
   "name": "mynote",
   "private": true,
-  "version": "0.46.8",
+  "version": "0.46.9",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -55,6 +55,7 @@
     "@tiptap/starter-kit": "^3.34.0",
     "emojibase-data": "^18.0.0",
     "lucide": "^1.77.0",
+    "pdfmake": "^0.3.15",
     "qrcode-generator": "^2.0.4",
     "yjs": "^13.6.33"
   }

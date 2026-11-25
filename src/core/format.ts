@@ -1,5 +1,6 @@
 // Форматування дат, відмінків і фрагментів тексту для інтерфейсу.
 import { isCipher } from './lock-crypto'
+import { plainChars } from './markdown'
 import type { Note } from './types'
 
 import { tt, LOCALE } from './i18n'
@@ -41,8 +42,7 @@ export function snippet(n: Note): string {
   if (isCipher(n.text)) return tt('🔒 Нотатка заблокована паролем')
   const lines = n.text.split('\n').filter((l) => l.trim())
   if (!n.title.trim()) lines.shift()
-  return lines
-    .join(' ')
+  return plainChars(lines.join(' '))
     .replace(/!\[(🎙[^\]]*)\]\([^)]*\)/g, ' $1 ')
     .replace(/!\[[^\]]*\]\([^)]*\)/g, ' ' + tt('[картинка]') + ' ')
     .replace(/[#>*`~]+/g, '')
