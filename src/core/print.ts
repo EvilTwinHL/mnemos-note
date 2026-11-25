@@ -29,6 +29,8 @@ async function renderNote(id: string): Promise<{ title: string; body: HTMLElemen
     if (plain === undefined) throw new Error(tt('Нотатка заблокована паролем: спершу розблокуйте її'))
     text = plain
   }
+  // Аудіозаписи на папір не переносяться: прибираємо їх разом зі значком і тривалістю
+  text = text.replace(/![🎙[^]]*]([^)]*)/g, '')
   for (const m of [...text.matchAll(/!\[(?!🎙)[^\]]*\]\(mn:([A-Za-z0-9_-]+)\)/g)]) {
     const img = await imageBlob(m[1])
     if (img) text = text.split(`(mn:${m[1]})`).join(`(${await dataUrl(img.blob)})`)
