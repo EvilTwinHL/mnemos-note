@@ -1,3 +1,9 @@
+## 0.46.2 «Chronos» · 25.11.2026
+### Added
+- Diary: weather forecast for the day (up to 16 days ahead) for a chosen city. Turned on in the diary settings.
+### Fixed
+- Time and NBU rates appear again on day pages that were created in advance.
+
 ## 0.46.1 «Chronos» · 25.11.2026
 ### Fixed
 - Confirmations, name prompts and messages now use the app’s own dialogs instead of system ones (most visible in the Windows app).

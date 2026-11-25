@@ -1,7 +1,7 @@
 // Записи щоденника: назва запису починається з дати, лежать у теки «Щоденник».
 import { app, createCollection, createNote, restoreNote } from '../../core/store.svelte'
 import { INBOX_ID, type Note } from '../../core/types'
-import { applyHeader } from './header'
+import { ensureHeader } from './header'
 
 import { tt, LOCALE } from '../../core/i18n'
 /** Сторінка дня починається порожньою: назва з датою й днем тижня, далі вільний запис (події й прикріплені нотатки живуть у meta) */
@@ -54,7 +54,7 @@ export function openDailyNote(d: Date = new Date()): string {
   }
   const col = diaryCollection() ?? createCollection('Щоденник', null)
   const note = createNote({ id, title: dailyTitle(d), text: fillDate(DIARY_BODY, d), collectionId: col?.id ?? INBOX_ID, meta: emptyDiaryMeta() })
-  void applyHeader(note.id, d)
+  void ensureHeader(note.id, d)
   return note.id
 }
 

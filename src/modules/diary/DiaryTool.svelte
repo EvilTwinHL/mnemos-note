@@ -16,6 +16,9 @@
   import WeekReview from './WeekReview.svelte'
   import { diaryOpts } from './options.svelte'
   import { offerSetup } from './setup'
+  import { sync } from '../../core/sync.svelte'
+  import { ensureHeader } from './header'
+  import { weatherState } from './weather.svelte'
 
   // Щоденник: сторінка на кожен день і календар подій. Три вигляди: День (вузька панель, запис дня поруч),
   // Тиждень і Місяць (на всю ширину, подієві позначки кольорами). Нотатки дня, події й прикріплені нотатки
@@ -111,6 +114,17 @@
     if (!id) return
     untrack(() => {
       app.selectedId = id
+    })
+  })
+
+  // Час, курс і погода відкритої сторінки дня. Із синхронізацією чекаємо на неї, щоб не правити застарілу копію
+  $effect(() => {
+    const id = view === 'day' ? entry?.id : undefined
+    const d = day
+    const ready = !sync.configured || sync.last > 0
+    void weatherState.tick
+    untrack(() => {
+      if (id && ready) void ensureHeader(id, d)
     })
   })
 

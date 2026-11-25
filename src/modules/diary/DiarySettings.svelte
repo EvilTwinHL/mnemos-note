@@ -11,6 +11,7 @@
   import { touchPref } from '../../core/prefs.svelte'
   import { loadHeaderOpts, saveHeaderOpts } from './header'
   import { onDestroy } from 'svelte'
+  import { searchCity, type City } from './weather.svelte'
   import { addHabit, diaryOpts, removeHabit, renameHabit, setOption } from './options.svelte'
 
   const welcome = diaryUi.welcome
@@ -35,10 +36,28 @@
     setYearPages(on)
     if (on) void ensureYearPages()
   }
-  const setOpt = (k: 'time' | 'rates', v: boolean) => {
-    opts = { ...opts, [k]: v }
-    saveHeaderOpts(opts)
+  function save(patch: Partial<ReturnType<typeof loadHeaderOpts>>) {
+    opts = { ...opts, ...patch }
+    saveHeaderOpts($state.snapshot(opts))
     touchPref('settings.diaryHeader')
+  }
+  const setOpt = (k: 'time' | 'rates' | 'weather', v: boolean) => save({ [k]: v })
+
+  let query = $state('')
+  let found = $state<City[]>([])
+  let cityNote = $state('')
+  async function findCity() {
+    if (query.trim().length < 2) return
+    cityNote = tt('Шукаємо…')
+    found = []
+    const res = await searchCity(query)
+    found = res ?? []
+    cityNote = !res ? tt('Не вдалося знайти місто: перевірте інтернет') : res.length ? '' : tt('Такого міста не знайдено')
+  }
+  function chooseCity(city: City) {
+    save({ city: $state.snapshot(city) })
+    found = []
+    query = ''
   }
   function add() {
     if (!name.trim()) return
@@ -112,8 +131,21 @@
   <section class="blk">
   <h5>{tt('Заголовок нових днів')}</h5>
   <p class="hint">{tt('Дані показуються чипами в рядку властивостей сторінки дня, у текст нотатки вони не потрапляють.')}</p>
-  <label class="ck"><input type="checkbox" checked={opts.time} onchange={(e) => setOpt('time', e.currentTarget.checked)} />{tt('Час створення сторінки')}</label>
+  <label class="ck"><input type="checkbox" checked={opts.time} onchange={(e) => setOpt('time', e.currentTarget.checked)} />{tt('Час, коли сторінку створено або вперше відкрито')}</label>
   <label class="ck"><input type="checkbox" checked={opts.rates} onchange={(e) => setOpt('rates', e.currentTarget.checked)} />{tt('Курс НБУ: USD і EUR (потрібен інтернет)')}</label>
+  <label class="ck"><input type="checkbox" checked={opts.weather} onchange={(e) => setOpt('weather', e.currentTarget.checked)} />{tt('Прогноз погоди (потрібен інтернет)')}</label>
+  {#if opts.weather}
+    <p class="hint">{opts.city ? tt('Місто: {city}', { city: [opts.city.name, opts.city.region].filter(Boolean).join(', ') }) : tt('Оберіть місто, щоб бачити погоду.')}</p>
+    <div class="gr add">
+      <input bind:value={query} placeholder={tt('Назва міста')} aria-label={tt('Назва міста')} onkeydown={(e) => e.key === 'Enter' && findCity()} />
+      <button class="bt" onclick={findCity} disabled={query.trim().length < 2}>{tt('Знайти')}</button>
+    </div>
+    {#if cityNote}<p class="hint">{cityNote}</p>{/if}
+    {#each found as c (c.lat + ',' + c.lon)}
+      <button class="bt city" onclick={() => chooseCity(c)}>{c.name}<small>{c.region}</small></button>
+    {/each}
+    <p class="hint">{tt('Прогноз на 16 днів уперед від')} <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>. {tt('Сервіс отримує лише назву й координати обраного міста.')}</p>
+  {/if}
   </section>
 
   {#if !welcome}<CalendarImport />{/if}
@@ -190,6 +222,14 @@
     align-items: center;
     gap: 4px;
     font-size: 13px;
+  }
+  .city {
+    justify-content: flex-start;
+    gap: 8px;
+    min-height: 28px;
+  }
+  .city small {
+    color: var(--ink2);
   }
   .bt:disabled {
     opacity: 0.4;

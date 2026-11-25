@@ -3,6 +3,7 @@
 import { showReminder } from '../../core/reminders'
 import { app, newId, openNote, updateNote } from '../../core/store.svelte'
 import type { Note } from '../../core/types'
+import type { DayWeather } from './weather.svelte'
 import { diaryEntries, isoDay, openDailyNote } from './daily'
 import { externalFired, externalOccs, markExternalFired } from './external.svelte'
 import { addDays, matches, parseIso, type Repeat } from './repeat'
@@ -47,11 +48,12 @@ export interface DiaryEvent {
   fired?: string[]
 }
 
-/** Дані заголовка дня (час створення, курс НБУ): показуються чипами в рядку властивостей, а не текстом у нотатці */
+/** Дані заголовка дня (час, курс НБУ, погода): показуються чипами в рядку властивостей, а не текстом у нотатці */
 export interface DayHeader {
   time?: string
   usd?: number
   eur?: number
+  weather?: DayWeather
 }
 
 export interface DayMeta {

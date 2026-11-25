@@ -1,3 +1,6 @@
+## 0.23.2 «Chronos» · 25.11.2026 (web part 0.46.2)
+- Diary: weather forecast for a chosen city; time and rates on day pages fixed.
+
 ## 0.23.1 «Chronos» · 25.11.2026 (web part 0.46.1)
 - Confirmations and prompts use the app’s own dialogs, without the system “tauri.localhost says”.
 - A separate option to delete a folder together with its contents.
