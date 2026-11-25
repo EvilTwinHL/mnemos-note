@@ -182,5 +182,6 @@
 "Записи, новіші за {v}, поки є лише у веб-версії: у застосунок вони потраплять з новим інсталятором.":"Entries newer than {v} are only in the web app so far: the Windows app gets them with a new installer.",
 "PDF готовий. Відкрити меню «Поділитися», щоб зберегти чи надіслати його?":"The PDF is ready. Open the Share menu to save or send it?",
 "Відкрити":"Open",
-"Створюю PDF…":"Creating the PDF…"
+"Створюю PDF…":"Creating the PDF…",
+"Файл збережено":"File saved"
 }

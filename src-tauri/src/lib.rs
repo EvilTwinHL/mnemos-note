@@ -32,6 +32,8 @@ pub fn run() {
         // Автооновлення: застосунок сам знаходить нову версію, перевіряє підпис і ставить її поверх
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
+        .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_fs::init())
         // Відкриває системний браузер для входу через Google
         .plugin(tauri_plugin_opener::init())
         // Нагадування: системні сповіщення Windows

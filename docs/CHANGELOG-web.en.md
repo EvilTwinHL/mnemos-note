@@ -1,3 +1,8 @@
+## 0.46.10 «Chronos» · 26.11.2026
+### Fixed
+- Windows: saving a file opens the “Save as” window to choose the place and name.
+- The ZIP of a note with pictures is named after the note.
+
 ## 0.46.9 «Chronos» · 25.11.2026
 ### Fixed
 - PDF on a phone: a file is now created and the Share menu opens (before, nothing happened). Checklists have boxes; emoji are in colour.
