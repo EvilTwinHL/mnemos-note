@@ -2,6 +2,7 @@
 ### Fixed
 - PDF on a phone: a file is now created and the Share menu opens (before, nothing happened). Checklists have boxes; emoji appear in black and white.
 - PDF, print, share links, TXT and Word no longer show stray “&amp;nbsp;”, “&amp;lt;” and the like.
+- Voice recordings are left out of the PDF and print.
 
 ## 0.46.8 «Chronos» · 25.11.2026
 ### Fixed
