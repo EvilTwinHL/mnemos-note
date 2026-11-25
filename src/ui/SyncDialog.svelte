@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { confirmBox } from '../core/ask.svelte'
   import { tt, LOCALE } from '../core/i18n'
   import { dlgx } from './dlgclose'
   import { onDestroy, onMount } from 'svelte'
@@ -162,7 +163,7 @@
   )
 
   async function resync() {
-    if (!confirm(tt('Завантажити все з сервера й надіслати все локальне заново? Дані не пропадуть: новіша версія кожної нотатки перемагає.'))) return
+    if (!(await confirmBox(tt('Завантажити все з сервера й надіслати все локальне заново? Дані не пропадуть: новіша версія кожної нотатки перемагає.'), { ok: tt('Завантажити') }))) return
     busy = true
     await fullResync()
     busy = false
@@ -225,7 +226,7 @@
   }
 
   async function revoke(d: DeviceInfo) {
-    if (!confirm(tt('Відключити «{name}»? Йому знадобиться новий код.', { name: d.name }))) return
+    if (!(await confirmBox(tt('Відключити «{name}»? Йому знадобиться новий код.', { name: d.name }), { ok: tt('Відключити'), danger: true }))) return
     try {
       await revokeDevice(d.id)
       await loadDevices()

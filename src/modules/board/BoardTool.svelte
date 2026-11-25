@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { confirmBox, promptBox } from '../../core/ask.svelte'
   import { tt, LOCALE } from '../../core/i18n'
   import { onMount } from 'svelte'
   import { remindOf } from '../../core/reminders'
@@ -179,8 +180,8 @@
 
   // ---------- Стовпці й дошки ----------
 
-  function newBoard() {
-    const name = prompt(tt('Назва нової дошки:'))
+  async function newBoard() {
+    const name = await promptBox(tt('Назва нової дошки:'))
     if (!name) return
     const c = createCollection(name, null)
     if (c) {
@@ -189,22 +190,22 @@
       save()
     }
   }
-  function addColumn() {
-    const name = prompt(mode === 'status' ? tt('Назва нового стовпця:') : tt('Назва нового стовпця (підтеки):'))
+  async function addColumn() {
+    const name = await promptBox(mode === 'status' ? tt('Назва нового стовпця:') : tt('Назва нового стовпця (підтеки):'))
     if (!name?.trim()) return
     if (mode === 'folders') createCollection(name, boardId)
     else patchCfg({ cols: [...cfg.cols, { id: 's' + Date.now().toString(36), title: name.trim() }] })
   }
-  function renameColumn(c: { id: string; title: string }) {
+  async function renameColumn(c: { id: string; title: string }) {
     if (c.id === boardId) return
-    const name = prompt(tt('Нова назва стовпця:'), c.title)
+    const name = await promptBox(tt('Нова назва стовпця:'), c.title)
     if (!name?.trim()) return
     if (mode === 'folders') renameCollection(c.id, name)
     else patchCfg({ cols: cfg.cols.map((x) => (x.id === c.id ? { ...x, title: name.trim() } : x)) })
   }
-  function removeColumn(c: { id: string; title: string; notes: Note[] }) {
+  async function removeColumn(c: { id: string; title: string; notes: Note[] }) {
     if (c.id === boardId) return
-    if (!confirm(tt('Видалити стовпець «{title}»?\nКартки ({length}) не видаляються: {n}.', { title: c.title, length: c.notes.length, n: mode === 'folders' ? tt('вони піднімуться на рівень вище') : tt('перейдуть у перший стовпець') }))) return
+    if (!(await confirmBox(tt('Видалити стовпець «{title}»?\nКартки ({length}) не видаляються: {n}.', { title: c.title, length: c.notes.length, n: mode === 'folders' ? tt('вони піднімуться на рівень вище') : tt('перейдуть у перший стовпець') }), { ok: tt('Видалити'), danger: true }))) return
     if (mode === 'folders') deleteCollection(c.id)
     else patchCfg({ cols: cfg.cols.filter((x) => x.id !== c.id) })
   }

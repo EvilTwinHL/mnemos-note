@@ -1228,5 +1228,13 @@
  "Видалити звичку {name}": "Delete habit {name}",
  "Нова звичка": "New habit",
  "Огляд тижня (у вигляді «Тиждень»)": "Week in review (in the “Week” view)",
- "Заголовок днів, календарі, трекери й огляд тижня": "Day header, calendars, trackers and week review"
+ "Заголовок днів, календарі, трекери й огляд тижня": "Day header, calendars, trackers and week review",
+ "Так": "Yes",
+ "Зрозуміло": "Got it",
+ "Очистити": "Empty",
+ "Завантажити": "Download",
+ "Видалити теку «{name}»?": "Delete the folder “{name}”?",
+ "Видалити теку «{name}»?\nУсередині нотаток: {n}, підтек: {s}.\n\n«Лише теку»: вміст підніметься на рівень вище.\n«Теку з умістом»: нотатки підуть у кошик, підтеки буде видалено.": "Delete the folder “{name}”?\nNotes inside: {n}, subfolders: {s}.\n\n“Folder only”: the contents move one level up.\n“Folder and contents”: notes go to the trash, subfolders are deleted.",
+ "Лише теку": "Folder only",
+ "Теку з умістом": "Folder and contents"
 }

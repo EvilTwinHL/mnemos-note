@@ -615,6 +615,30 @@ export function deleteCollection(id: string) {
   if (v.kind === 'collection' && v.id === id) setView({ kind: 'collection', id: target ?? INBOX_ID })
 }
 
+/** Видаляє теку разом з умістом: підтеки зникають, нотатки йдуть у кошик (звідти їх можна відновити) */
+export function deleteCollectionDeep(id: string) {
+  const col = app.collections.find((c) => c.id === id)
+  if (!col || isSystemCollection(id)) return
+  const target = col.parentId
+  const ids = descendantIds(id)
+  const inside = new Set(ids)
+  for (const n of [...app.notes]) {
+    if (!inside.has(n.collectionId)) continue
+    // Тека зникає, тож після відновлення нотатка з'явиться рівнем вище
+    n.collectionId = target ?? INBOX_ID
+    if (n.deletedAt === null) trashNote(n.id)
+    else {
+      n.updated = nowStamp()
+      persistNote(n, true)
+    }
+  }
+  app.collections = app.collections.filter((c) => !inside.has(c.id))
+  db.removeMany('collections', ids).catch(fail)
+  for (const c of ids) tombstone(c, 'collection')
+  const v = app.view
+  if (v.kind === 'collection' && inside.has(v.id)) setView({ kind: 'collection', id: target ?? INBOX_ID })
+}
+
 export function countNotesIn(id: string): number {
   const smart = app.collections.find((c) => c.id === id)?.smart
   if (smart !== undefined) return searchNotes(smart).length

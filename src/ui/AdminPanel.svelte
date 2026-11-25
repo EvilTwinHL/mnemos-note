@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { confirmBox } from '../core/ask.svelte'
   import { tt } from '../core/i18n'
   import { onMount } from 'svelte'
   import { dateTime } from '../core/format'
@@ -31,11 +32,11 @@
     await run(() => adminAllow(v))
     if (!err) email = ''
   }
-  function remove(e: string) {
-    if (confirm(tt('Прибрати {e}? Його пристрої одразу втратять доступ, дані профілю лишаться на сервері.', { e }))) void run(() => adminUnallow(e))
+  async function remove(e: string) {
+    if (await confirmBox(tt('Прибрати {e}? Його пристрої одразу втратять доступ, дані профілю лишаться на сервері.', { e }), { ok: tt('Прибрати'), danger: true })) void run(() => adminUnallow(e))
   }
-  function toggleOpen(on: boolean) {
-    if (on && !confirm(tt('Вільний вхід дозволить будь-кому з акаунтом Google створити профіль на вашому сервері. Увімкнути?'))) {
+  async function toggleOpen(on: boolean) {
+    if (on && !(await confirmBox(tt('Вільний вхід дозволить будь-кому з акаунтом Google створити профіль на вашому сервері. Увімкнути?'), { ok: tt('Увімкнути') }))) {
       if (st) st = { ...st }
       return
     }

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { confirmBox, promptBox } from '../core/ask.svelte'
   import { tt } from '../core/i18n'
   import { buildTagTree, type TagNode } from '../core/search'
   import { HUES } from '../core/hues'
@@ -39,14 +40,14 @@
     close()
     showTag(tag)
   }
-  function rename(tag: string) {
-    const to = prompt(tt('Нова назва для #{tag}\n(якщо такий тег уже є, теги об\'єднаються):', { tag }), tag)
+  async function rename(tag: string) {
+    const to = await promptBox(tt('Нова назва для #{tag}\n(якщо такий тег уже є, теги об\'єднаються):', { tag }), tag)
     if (to === null) return
     const n = renameTag(tag, to)
     notify(n ? tt('Тег перейменовано в {n} нотатках', { n }) : tt('Нічого не змінилось'))
   }
-  function remove(tag: string, count: number) {
-    if (!confirm(tt('Прибрати тег #{tag} з {count} нотаток? Самі нотатки лишаться.', { tag, count }))) return
+  async function remove(tag: string, count: number) {
+    if (!(await confirmBox(tt('Прибрати тег #{tag} з {count} нотаток? Самі нотатки лишаться.', { tag, count }), { ok: tt('Прибрати'), danger: true }))) return
     deleteTag(tag)
   }
 </script>

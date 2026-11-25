@@ -1,4 +1,5 @@
 // Побудова пунктів меню: нотатка, тека, збереження, виділення, «Ще», сортування.
+import { alertBox, choiceBox, confirmBox, promptBox } from './ask.svelte'
 import {
   bold,
   bulletList,
@@ -39,6 +40,8 @@ import {
   startNewCollection,
   createNote,
   deleteCollection,
+  deleteCollectionDeep,
+  descendantIds,
   duplicateNote,
   emptyTrash,
   moveCollection,
@@ -80,7 +83,7 @@ export async function safely(fn: () => void | Promise<void>) {
   try {
     await fn()
   } catch (e) {
-    alert(e instanceof Error ? e.message : String(e))
+    void alertBox(e instanceof Error ? e.message : String(e))
   }
 }
 
@@ -302,8 +305,8 @@ export function lockItems(note: Note): MenuItem[] {
       {
         label: tt('Зняти пароль'),
         icon: 'lock',
-        run: () => {
-          if (confirm(tt('Зняти пароль? Текст знову буде збережено без шифрування.'))) void removeLock(note.id)
+        run: async () => {
+          if (await confirmBox(tt('Зняти пароль? Текст знову буде збережено без шифрування.'), { ok: tt('Зняти пароль') })) await removeLock(note.id)
         },
       },
     ]
@@ -331,8 +334,8 @@ export function noteMenuItems(note: Note): MenuItem[] {
         label: tt('Видалити назавжди'),
         icon: 'trash',
         danger: true,
-        run: () => {
-          if (confirm(tt('Видалити нотатку назавжди? Цю дію не можна скасувати.'))) purgeNote(note.id)
+        run: async () => {
+          if (await confirmBox(tt('Видалити нотатку назавжди? Цю дію не можна скасувати.'), { ok: tt('Видалити'), danger: true })) purgeNote(note.id)
         },
       },
     ]
@@ -435,10 +438,12 @@ export function filterMenuItems(): MenuItem[] {
       {
         label: tt('Зберегти як розумну теку…'),
         icon: 'sparkle',
-        run: () => {
-          const name = prompt(tt('Назва розумної теки (вона збиратиме нотатки за цим пошуком):'))
+        run: async () => {
+          // Пошук запам'ятовуємо до вікна: поки вводять назву, поле пошуку може змінитись
+          const query = app.query
+          const name = await promptBox(tt('Назва розумної теки (вона збиратиме нотатки за цим пошуком):'))
           if (!name) return
-          const col = createSmartCollection(name, app.query)
+          const col = createSmartCollection(name, query)
           if (col) {
             app.query = ''
             setView({ kind: 'collection', id: col.id })
@@ -459,19 +464,19 @@ export function collectionMenuItems(col: Collection): MenuItem[] {
       {
         label: tt('Змінити пошук…'),
         icon: 'search',
-        run: () => {
-          const q = prompt(tt('Пошук розумної теки (#тег, тека:…, є:чекліст, змінено:7д):'), col.smart)
+        run: async () => {
+          const q = await promptBox(tt('Пошук розумної теки (#тег, тека:…, є:чекліст, змінено:7д):'), col.smart)
           if (q) setSmartQuery(col.id, q)
         },
       },
-      { label: tt('Редагувати теку…'), icon: 'pencil', run: () => (app.iconPicker = col.id) },
+      { label: tt('Редагувати теку…'), icon: 'pencil', run: () => void (app.iconPicker = col.id) },
       { sep: true },
       {
         label: tt('Видалити папку'),
         icon: 'trash',
         danger: true,
-        run: () => {
-          if (confirm(tt('Видалити розумну теку «{name}»? Нотатки лишаться на місці.', { name: col.name }))) deleteCollection(col.id)
+        run: async () => {
+          if (await confirmBox(tt('Видалити розумну теку «{name}»? Нотатки лишаться на місці.', { name: col.name }), { ok: tt('Видалити'), danger: true })) deleteCollection(col.id)
         },
       },
     ]
@@ -497,7 +502,7 @@ export function collectionMenuItems(col: Collection): MenuItem[] {
         run: async () => {
           const target = await pickCollection(tt('Перемістити «{name}» у…', { name: col.name }), { exclude: col.id, allowRoot: true })
           if (target === undefined) return
-          if (!moveCollection(col.id, target)) alert(tt('Цю теку не можна сюди перемістити.'))
+          if (!moveCollection(col.id, target)) await alertBox(tt('Цю теку не можна сюди перемістити.'))
         },
       },
       { sep: true },
@@ -505,9 +510,23 @@ export function collectionMenuItems(col: Collection): MenuItem[] {
         label: tt('Видалити'),
         icon: 'trash',
         danger: true,
-        run: () => {
+        run: async () => {
           const n = countNotesIn(col.id)
-          if (confirm(tt('Видалити теку «{name}»?\nНотатки ({n}) і підтеки піднімуться на рівень вище.', { name: col.name, n }))) deleteCollection(col.id)
+          const s = descendantIds(col.id).length - 1
+          // Порожню теку нема чим «розділяти»: звичайне підтвердження
+          if (!n && !s) {
+            if (await confirmBox(tt('Видалити теку «{name}»?', { name: col.name }), { ok: tt('Видалити'), danger: true })) deleteCollection(col.id)
+            return
+          }
+          const choice = await choiceBox(
+            tt('Видалити теку «{name}»?\nУсередині нотаток: {n}, підтек: {s}.\n\n«Лише теку»: вміст підніметься на рівень вище.\n«Теку з умістом»: нотатки підуть у кошик, підтеки буде видалено.', { name: col.name, n, s }),
+            [
+              { value: 'keep', label: tt('Лише теку') },
+              { value: 'all', label: tt('Теку з умістом'), danger: true },
+            ],
+          )
+          if (choice === 'keep') deleteCollection(col.id)
+          else if (choice === 'all') deleteCollectionDeep(col.id)
         },
       },
     )
@@ -549,8 +568,8 @@ export function listMenuItems(): MenuItem[] {
       label: tt('Очистити кошик'),
       icon: 'trash',
       danger: true,
-      run: () => {
-        if (confirm(tt('Очистити кошик? Нотатки буде видалено назавжди.'))) emptyTrash()
+      run: async () => {
+        if (await confirmBox(tt('Очистити кошик? Нотатки буде видалено назавжди.'), { ok: tt('Очистити'), danger: true })) emptyTrash()
       },
     })
   }
@@ -581,7 +600,9 @@ export function profileMenuItems(): MenuItem[] {
     { label: tt('Профіль…'), icon: 'pencil', run: () => (app.settingsOpen = 'profile') },
     ...(account.admin ? [{ label: tt('Адміністрування…'), icon: 'sliders', run: () => (app.settingsOpen = 'admin') }] : []),
     account.id
-      ? { label: tt('Вийти з профілю'), icon: 'close', run: () => confirm(tt('Вийти з профілю? Нотатки профілю лишаться на цьому пристрої й знову підтягнуться, коли ви увійдете.')) && signOut() }
+      ? { label: tt('Вийти з профілю'), icon: 'close', run: async () => {
+          if (await confirmBox(tt('Вийти з профілю? Нотатки профілю лишаться на цьому пристрої й знову підтягнуться, коли ви увійдете.'), { ok: tt('Вийти') })) await signOut()
+        } }
       : { label: tt('Увійти через Google…'), icon: 'restore', run: () => (app.syncOpen = true) },
     { label: tt('Про застосунок'), icon: 'info', run: () => (app.settingsOpen = 'about') },
   ]

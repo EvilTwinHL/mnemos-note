@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { alertBox, confirmBox } from '../core/ask.svelte'
   import { tt, LOCALE, lang, LANGS, setLang } from '../core/i18n'
   import { onMount } from 'svelte'
   import { importDialog, safely } from '../core/menus'
@@ -98,7 +99,7 @@
         cv.getContext('2d')?.drawImage(bmp, (bmp.width - side) / 2, (bmp.height - side) / 2, side, side, 0, 0, 128, 128)
         setProfile({ photo: cv.toDataURL('image/jpeg', 0.85) })
       } catch {
-        alert(tt('Не вдалося прочитати це зображення.'))
+        void alertBox(tt('Не вдалося прочитати це зображення.'))
       }
     }
     inp.click()
@@ -139,8 +140,8 @@
   )
   let delMsg = $state('')
   async function removeProfile() {
-    if (!confirm(tt('Видалити профіль «{email}» і всі його дані на сервері (нотатки, теки, картинки, версії, посилання)? Це не можна скасувати. Нотатки на цьому пристрої лишаться.', { email: account.email }))) return
-    if (!confirm(tt('Остаточно видалити профіль на сервері?'))) return
+    if (!(await confirmBox(tt('Видалити профіль «{email}» і всі його дані на сервері (нотатки, теки, картинки, версії, посилання)? Це не можна скасувати. Нотатки на цьому пристрої лишаться.', { email: account.email }), { ok: tt('Видалити'), danger: true }))) return
+    if (!(await confirmBox(tt('Остаточно видалити профіль на сервері?'), { ok: tt('Видалити назавжди'), danger: true }))) return
     delMsg = (await deleteAccount()) ?? ''
   }
   let pushOn = $state(pushActive())
@@ -252,7 +253,7 @@
           <div class="acc">
             <Avatar size={36} google />
             <div class="ai"><b>{app.profile.name || account.gname || account.email}</b><small>{account.email}{account.admin ? tt(' · адміністратор') : ''}</small></div>
-            <button class="bt" onclick={() => confirm(tt('Вийти з профілю? Нотатки профілю лишаться на цьому пристрої й знову підтягнуться, коли ви увійдете.')) && signOut()}>{tt('Вийти')}</button>
+            <button class="bt" onclick={async () => (await confirmBox(tt('Вийти з профілю? Нотатки профілю лишаться на цьому пристрої й знову підтягнуться, коли ви увійдете.'), { ok: tt('Вийти') })) && signOut()}>{tt('Вийти')}</button>
           </div>
           <p class="hint">{tt('Нотатки, щоденник, ім\'я, фото й налаштування належать цьому профілю й синхронізуються між вашими пристроями.')}</p>
           <div class="row"><button class="bt dng" onclick={removeProfile}>{tt('Видалити профіль і дані на сервері…')}</button></div>

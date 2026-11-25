@@ -27,6 +27,7 @@
   import SyncDialog from './ui/SyncDialog.svelte'
   import LockDialog from './ui/LockDialog.svelte'
   import Recorder from './ui/Recorder.svelte'
+  import AskDialog from './ui/AskDialog.svelte'
   import QuickCapture from './ui/QuickCapture.svelte'
   import E2EDialog from './ui/E2EDialog.svelte'
   import ReminderDialog from './ui/ReminderDialog.svelte'
@@ -196,6 +197,8 @@
       <div class="card"><div class="sk a"></div><div class="sk b"></div><div class="sk c"></div></div>
     </div>
   {/if}
+
+  <AskDialog />
 
   {#if app.error}
     <div class="toast" role="alert">
