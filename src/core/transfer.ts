@@ -34,7 +34,7 @@ export function stripMarkdown(text: string): string {
     .replace(/^```.*$/gm, '')
     .replace(/^#{1,6}\s+/gm, '')
     .replace(/^>\s?/gm, '')
-    .replace(/!\[(🎙[^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/!\[🎙[^\]]*\]\([^)]*\)/g, '')
     .replace(/!\[[^\]]*\]\([^)]*\)/g, '[картинка]')
     .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, '$1 ($2)')
     .replace(/\*\*([^*]+)\*\*/g, '$1')
@@ -98,7 +98,7 @@ async function noteBytes(src: Note, fmt: ExportFormat): Promise<Uint8Array> {
   }
   if (fmt === 'docx') {
     // Картинки у Word поки не переносимо: лишаємо позначку
-    return new Uint8Array(await noteToDocx(n.title, n.text.replace(IMG_REF, (_, alt: string) => (alt.startsWith('🎙') ? alt : '[картинка]')), new Date(n.updated)).arrayBuffer())
+    return new Uint8Array(await noteToDocx(n.title, n.text.replace(IMG_REF, (_, alt: string) => (alt.startsWith('🎙') ? '' : '[картинка]')), new Date(n.updated)).arrayBuffer())
   }
   return new TextEncoder().encode(fmt === 'md' ? noteToMarkdown(n) : noteToTxt(n))
 }

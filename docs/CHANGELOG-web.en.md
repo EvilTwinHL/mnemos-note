@@ -1,3 +1,7 @@
+## 0.46.11 «Chronos» · 26.11.2026
+### Fixed
+- Voice recordings are left out of TXT and Word too.
+
 ## 0.46.10 «Chronos» · 26.11.2026
 ### Fixed
 - Windows: saving a file opens the “Save as” window to choose the place and name.
