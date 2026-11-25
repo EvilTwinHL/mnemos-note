@@ -1,5 +1,5 @@
 // Побудова пунктів меню: нотатка, тека, збереження, виділення, «Ще», сортування.
-import { alertBox, confirmBox, promptBox } from './ask.svelte'
+import { alertBox, choiceBox, confirmBox, promptBox } from './ask.svelte'
 import {
   bold,
   bulletList,
@@ -40,6 +40,8 @@ import {
   startNewCollection,
   createNote,
   deleteCollection,
+  deleteCollectionDeep,
+  descendantIds,
   duplicateNote,
   emptyTrash,
   moveCollection,
@@ -510,7 +512,21 @@ export function collectionMenuItems(col: Collection): MenuItem[] {
         danger: true,
         run: async () => {
           const n = countNotesIn(col.id)
-          if (await confirmBox(tt('Видалити теку «{name}»?\nНотатки ({n}) і підтеки піднімуться на рівень вище.', { name: col.name, n }), { ok: tt('Видалити'), danger: true })) deleteCollection(col.id)
+          const s = descendantIds(col.id).length - 1
+          // Порожню теку нема чим «розділяти»: звичайне підтвердження
+          if (!n && !s) {
+            if (await confirmBox(tt('Видалити теку «{name}»?', { name: col.name }), { ok: tt('Видалити'), danger: true })) deleteCollection(col.id)
+            return
+          }
+          const choice = await choiceBox(
+            tt('Видалити теку «{name}»?\nУсередині нотаток: {n}, підтек: {s}.\n\n«Лише теку»: вміст підніметься на рівень вище.\n«Теку з умістом»: нотатки підуть у кошик, підтеки буде видалено.', { name: col.name, n, s }),
+            [
+              { value: 'keep', label: tt('Лише теку') },
+              { value: 'all', label: tt('Теку з умістом'), danger: true },
+            ],
+          )
+          if (choice === 'keep') deleteCollection(col.id)
+          else if (choice === 'all') deleteCollectionDeep(col.id)
         },
       },
     )

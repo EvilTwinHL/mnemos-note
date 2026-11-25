@@ -31,14 +31,14 @@
     value = r.value ?? ''
     void tick().then(() => {
       if (r.kind === 'prompt') input?.select()
-      else (r.danger ? cancelBtn : okBtn)?.focus()
+      else (r.danger || r.kind === 'choice' ? cancelBtn : okBtn)?.focus()
     })
   })
 
-  function finish(accepted: boolean) {
+  function finish(accepted: boolean, choice: string | null = null) {
     const r = asks.list.shift()
     if (!r) return
-    r.resolve(r.kind === 'prompt' ? (accepted ? value : null) : accepted)
+    r.resolve(r.kind === 'prompt' ? (accepted ? value : null) : r.kind === 'choice' ? choice : accepted)
   }
 
   // Перехоплення на фазі занурення: клавіші не мають дійти до вікна, що лежить під цим
@@ -74,11 +74,18 @@
       {#if req.kind === 'prompt'}
         <input bind:this={input} bind:value aria-label={parts.title} autocomplete="off" />
       {/if}
-      <div class="row">
+      <div class="row" class:col={req.kind === 'choice'}>
+        {#if req.kind === 'choice'}
+          {#each req.choices ?? [] as c (c.value)}
+            <button type="button" class="go" class:danger={c.danger} onclick={() => finish(true, c.value)}>{c.label}</button>
+          {/each}
+        {/if}
         {#if req.kind !== 'alert'}
           <button type="button" class="ghost" bind:this={cancelBtn} onclick={() => finish(false)}>{tt('Скасувати')}</button>
         {/if}
-        <button type="submit" class="go" class:danger={req.danger} bind:this={okBtn}>{okText}</button>
+        {#if req.kind !== 'choice'}
+          <button type="submit" class="go" class:danger={req.danger} bind:this={okBtn}>{okText}</button>
+        {/if}
       </div>
     </form>
     </div>
@@ -150,8 +157,16 @@
     gap: 8px;
     margin-top: 6px;
   }
+  /* Кілька варіантів: кнопки стовпчиком, «Скасувати» внизу */
+  .row.col {
+    flex-direction: column;
+  }
+  .row.col .ghost {
+    order: 1;
+  }
   .ghost,
   .go {
+    flex: none;
     height: 40px;
     padding: 0 18px;
     border-radius: 20px;

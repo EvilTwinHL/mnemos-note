@@ -2,6 +2,8 @@
 ### Fixed
 - Confirmations, name prompts and messages now use the app’s own dialogs instead of system ones (most visible in the Windows app).
 - “Delete” in the event window no longer closes it when you cancel.
+### Added
+- Deleting a folder: choose the folder only (contents move up) or the folder with its contents (notes go to the trash).
 
 ## 0.46.0 «Chronos» · 25.11.2026
 ### Added
