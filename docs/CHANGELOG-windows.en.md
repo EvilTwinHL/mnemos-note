@@ -1,3 +1,6 @@
+## 0.23.7 «Chronos» · 26.11.2026 (web part 0.46.9)
+- Print, PDF, TXT and Word without stray service characters; voice recordings are left out of print.
+
 ## 0.23.6 «Chronos» · 25.11.2026 (web part 0.46.8)
 - Up-to-date changelogs in “About” without a new installer.
 
