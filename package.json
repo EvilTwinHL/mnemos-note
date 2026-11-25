@@ -11,13 +11,15 @@
     "deploy:web": "npm run build && npx wrangler deploy",
     "deploy:beta": "node scripts/deploy-beta.mjs",
     "build:win": "node scripts/build-win.mjs",
+    "build:win:public": "node scripts/build-win.mjs --public",
     "deploy:sync": "npx wrangler deploy --config worker/wrangler.jsonc",
     "deploy:public-sync": "npx wrangler deploy --config worker/wrangler.public.jsonc",
     "deploy:public": "node scripts/deploy-public.mjs",
     "site:build": "node site/build.mjs",
     "deploy:site": "node site/build.mjs && npx wrangler deploy --config site/wrangler.jsonc",
     "publish:update": "node scripts/publish-update.mjs",
-    "release:win": "npm run build:win && npm run publish:update && npm run deploy:web"
+    "release:win": "npm run build:win && npm run publish:update && npm run deploy:web",
+    "release:win:public": "npm run build:win:public && npm run publish:update -- --public && npm run deploy:public"
   },
   "devDependencies": {
     "@sveltejs/vite-plugin-svelte": "^7.3.1",

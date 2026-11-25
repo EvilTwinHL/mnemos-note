@@ -2,9 +2,13 @@
 // Ключ підпису лежить поза проєктом: %USERPROFILE%\.tauri\mynote.key (пароль у mynote.key.pass).
 // Інший розташування можна вказати змінною MYNOTE_SIGNING_KEY.
 import { spawnSync } from 'node:child_process'
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
+import { PUBLIC_SYNC, PUBLIC_WEB } from './public-config.mjs'
+
+// `--public`: інсталятор для всіх (публічний сервер, вхід і оновлення звідти). Без прапорця: для власного сервера
+const isPublic = process.argv.includes('--public')
 
 const keyPath = process.env.MYNOTE_SIGNING_KEY ?? join(homedir(), '.tauri', 'mynote.key')
 if (!existsSync(keyPath)) {
@@ -18,5 +22,9 @@ const env = {
   TAURI_SIGNING_PRIVATE_KEY_PASSWORD: existsSync(passPath) ? readFileSync(passPath, 'utf8').trim() : '',
 }
 
-const res = spawnSync('npx', ['tauri', 'build', '--bundles', 'nsis'], { stdio: 'inherit', shell: true, env })
+if (isPublic) Object.assign(env, { VITE_SYNC_URL: PUBLIC_SYNC, VITE_WEB_URL: PUBLIC_WEB })
+const args = ['tauri', 'build', '--bundles', 'nsis', ...(isPublic ? ['--config', 'src-tauri/tauri.public.conf.json'] : [])]
+const res = spawnSync('npx', args, { stdio: 'inherit', shell: true, env })
+// Обидві збірки мають однакову назву файла: позначка, щоб не опублікувати не ту
+if (res.status === 0) writeFileSync(join('src-tauri', 'target', 'release', 'bundle', 'nsis', 'flavor.txt'), isPublic ? 'public' : 'own')
 process.exit(res.status ?? 1)
