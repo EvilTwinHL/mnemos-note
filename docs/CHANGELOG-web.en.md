@@ -6,7 +6,7 @@
 ### Fixed
 - Diary on a phone: navigation buttons no longer go off screen in the “Week” and “Month” views.
 
-## 0.45.1 · 25.11.2026
+## 0.45.1 «Logos» · 25.11.2026
 ### Fixed
 - A “Share” link from an encrypted profile now shows the note’s images and voice recordings (readable copies are uploaded for the link). Links created earlier need to be updated.
 
