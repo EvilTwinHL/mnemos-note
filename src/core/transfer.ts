@@ -1,5 +1,5 @@
 // Експорт та імпорт: окрема нотатка (.txt, .md, .docx), ZIP усіх нотаток і JSON-копія.
-import { docxToMarkdown, noteToDocx } from './docx'
+import { docxToMarkdown, noteToDocx, type DocxPicture } from './docx'
 import { imageBlob } from './files'
 import { isLockedNote, plainOf } from './lock.svelte'
 import { stripMarkdown } from './markdown'
@@ -34,6 +34,33 @@ const IMG_REF = /!\[([^\]]*)\]\(mn:([A-Za-z0-9_-]+)\)/g
 
 /** Ідентифікатори картинок, які використовує текст */
 const imageIds = (text: string): string[] => [...new Set([...text.matchAll(IMG_REF)].map((m) => m[2]))]
+
+/** Картинки нотатки для Word: PNG і JPEG як є, інші (WebP, GIF) перетворюємо на JPEG, бо старі Word їх не читають */
+async function docxPictures(text: string): Promise<Map<string, DocxPicture>> {
+  const out = new Map<string, DocxPicture>()
+  for (const id of imageIds(text)) {
+    const img = await imageBlob(id)
+    if (!img) continue
+    try {
+      const bitmap = await createImageBitmap(img.blob)
+      let { blob } = img
+      if (blob.type !== 'image/png' && blob.type !== 'image/jpeg') {
+        const canvas = document.createElement('canvas')
+        canvas.width = bitmap.width
+        canvas.height = bitmap.height
+        const g = canvas.getContext('2d')!
+        g.fillStyle = '#fff'
+        g.fillRect(0, 0, canvas.width, canvas.height)
+        g.drawImage(bitmap, 0, 0)
+        blob = await new Promise<Blob>((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('canvas'))), 'image/jpeg', 0.92))
+      }
+      out.set(id, { data: new Uint8Array(await blob.arrayBuffer()), ext: blob.type === 'image/png' ? 'png' : 'jpeg', width: bitmap.width, height: bitmap.height })
+    } catch {
+      /* пошкоджений файл: документ буде без цієї картинки */
+    }
+  }
+  return out
+}
 
 /** Збирає картинки нотатки в files (assets/…) і переписує посилання в тексті; folderDepth: на скільки папок нотатка глибше кореня */
 async function withAssets(text: string, files: ZipFile[], seen: Set<string>, folderDepth: number): Promise<string> {
@@ -80,8 +107,9 @@ async function noteBytes(src: Note, fmt: ExportFormat): Promise<Uint8Array> {
     n = { ...src, text: plain }
   }
   if (fmt === 'docx') {
-    // Картинки у Word поки не переносимо: лишаємо позначку
-    return new Uint8Array(await noteToDocx(n.title, n.text.replace(IMG_REF, (_, alt: string) => (alt.startsWith('🎙') ? '' : '[картинка]')), new Date(n.updated)).arrayBuffer())
+    // Картинки вставляються в документ; аудіозаписам у ньому нема місця
+    const text = n.text.replace(IMG_REF, (ref, alt: string) => (alt.startsWith('🎙') ? '' : ref))
+    return new Uint8Array(await noteToDocx(n.title, text, new Date(n.updated), await docxPictures(text)).arrayBuffer())
   }
   return new TextEncoder().encode(fmt === 'md' ? noteToMarkdown(n) : noteToTxt(n))
 }
