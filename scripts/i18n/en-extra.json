@@ -179,5 +179,8 @@
 "У кошику є нотатки, старші за цей строк: {n}. Видалити їх назавжди?":"There are notes in the trash older than this: {n}. Delete them for good?",
 "PDF (через друк)…":"PDF (via print)…",
 "Режим друкарської машинки, чип нагадування, очищення кошика":"Typewriter mode, reminder chip, emptying the trash",
-"Записи, новіші за {v}, поки є лише у веб-версії: у застосунок вони потраплять з новим інсталятором.":"Entries newer than {v} are only in the web app so far: the Windows app gets them with a new installer."
+"Записи, новіші за {v}, поки є лише у веб-версії: у застосунок вони потраплять з новим інсталятором.":"Entries newer than {v} are only in the web app so far: the Windows app gets them with a new installer.",
+"PDF готовий. Відкрити меню «Поділитися», щоб зберегти чи надіслати його?":"The PDF is ready. Open the Share menu to save or send it?",
+"Відкрити":"Open",
+"Створюю PDF…":"Creating the PDF…"
 }
