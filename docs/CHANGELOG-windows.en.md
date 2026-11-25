@@ -1,3 +1,6 @@
+## 0.23.9 «Chronos» · 26.11.2026 (web part 0.46.11)
+- TXT and Word without stray markup and placeholders; pictures and real tables in Word.
+
 ## 0.23.8 «Chronos» · 26.11.2026 (web part 0.46.10)
 - Saving a file opens the “Save as” window to choose the place and name.
 
