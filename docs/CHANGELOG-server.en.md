@@ -4,11 +4,11 @@ The server version is in `worker/src/index.ts` (`SERVER_VERSION`) and available 
 The server is versioned separately from the web version and the Windows app. Significant releases have a codename (see [VERSIONING.md](VERSIONING.md)).
 Entries before 0.6.0 were restored retrospectively from the development history, so no dates are given.
 
-## 0.11.1 «Echo» · 25.11.2026
+## 0.11.1 · 25.11.2026
 ### Fixed
 - Links from an encrypted profile returned ciphertext instead of images. New address /share/file and table share_files; before updating your own server apply the migration worker/migrations/004-share-files.sql.
 
-## 0.11.0 «Echo» · 25.11.2026
+## 0.11.0 «Logos» · 25.11.2026
 ### Added
 - The server accepts audio recordings (webm, ogg, mp4) along with images.
 

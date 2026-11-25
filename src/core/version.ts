@@ -19,9 +19,9 @@ export const changelogs = lang === 'en' ? { web: webLogEn, windows: windowsLogEn
 /** Кодова назва випуску (`## 0.40.0 «Мнемозіна» · дата`): береться з журналу змін, якщо для цієї версії вона є */
 export function codenameOf(log: string, version: string | null): string {
   if (!version) return ''
-  const esc = version.replace(/\./g, '\\.')
-  const m = new RegExp('^## ' + esc + '\\s+«([^»]+)»', 'm').exec(log)
-  return m ? m[1] : ''
+  const named = (v: string) => new RegExp('^## ' + v.replace(/\./g, '\\.') + '\\s+«([^»]+)»', 'm').exec(log)?.[1]
+  // Виправлення (X.Y.Z) носять назву свого мажорного випуску X.Y.0
+  return named(version) ?? named(version.replace(/\.\d+$/, '.0')) ?? ''
 }
 
 /** Версія сервера синхронізації (GET /version); старі сервери без цієї адреси дають null */
