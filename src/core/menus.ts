@@ -221,6 +221,13 @@ export function selectionMenuItems(note: Note | undefined): MenuItem[] {
       ],
     },
     { label: tt('Картинка…'), icon: 'image', run: pickImages },
+    {
+      label: tt('Аудіозапис…'),
+      icon: 'mic',
+      run: () => {
+        app.recordFor = app.selectedId
+      },
+    },
     { label: tt('Таблиця'), icon: 'table', children: tableItems() },
     { sep: true },
     { label: tt('Знайти й замінити…'), icon: 'search', kbd: 'Ctrl+F', run: () => openFind(false) },

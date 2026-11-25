@@ -7,6 +7,10 @@
 - Server errors are shown in the selected language.
 - Each push notification has its own tag, so two at once no longer replace each other.
 
+## 0.45.0 · 25.11.2026
+### Added
+- Voice recordings in notes: a microphone button in the editor and a player right in the text. Audio is compressed while recording (about 180 KB a minute), up to 5 minutes per recording; it works offline, syncs and is encrypted the same way as images.
+
 ## 0.43.0 · 24.11.2026
 ### Added
 - Settings → Profile → “Delete profile and data on the server…”: erases the profile on the server (needs server 0.9.0); notes on the device stay.

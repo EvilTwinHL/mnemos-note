@@ -11,8 +11,10 @@ function inline(raw: string): string {
     codes.push(c)
     return `\u0000${codes.length - 1}\u0000`
   })
-  // Картинки: лише вбудовані (data:image), інших адрес не підставляємо
+  // Аудіозаписи й картинки: лише вбудовані (data:), інших адрес не підставляємо
+  s = s.replace(/!\[([^\]]*)\]\((data:audio\/(?:webm|ogg|mp4);base64,[A-Za-z0-9+/=]+)\)/g, '$1 <audio controls src="$2"></audio>')
   s = s.replace(/!\[([^\]]*)\]\((data:image\/(?:webp|jpeg|png|gif);base64,[A-Za-z0-9+/=]+)\)/g, '<img alt="$1" src="$2">')
+  s = s.replace(/!\[(🎙[^\]]*)\]\((?:mn:[^)]*|missing)\)/g, '<span class="noimg">$1</span>')
   s = s.replace(/!\[([^\]]*)\]\((?:mn:[^)]*|missing)\)/g, '<span class="noimg">[картинка]</span>')
   // Внутрішні посилання на нотатки: [[Назва]]
   s = s.replace(/\[\[([^\]\n]+)\]\]/g, '<a href="#" class="wikilink" data-link="$1">$1</a>')

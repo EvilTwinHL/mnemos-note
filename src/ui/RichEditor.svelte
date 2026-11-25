@@ -461,6 +461,26 @@
     min-width: 120px;
     min-height: 60px;
   }
+  .rte :global(.pm .mn-audio) {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin: 0.5em 0;
+    padding: 8px 12px;
+    border-radius: 12px;
+    background: var(--fl2);
+    font-size: 14px;
+    user-select: none;
+  }
+  .rte :global(.pm .mn-audio audio) {
+    flex: 1;
+    min-width: 200px;
+    height: 36px;
+  }
+  .rte :global(.pm .mn-audio.ProseMirror-selectednode) {
+    outline: 3px solid var(--mk);
+  }
   .rte :global(.pm s) {
     text-decoration: line-through;
   }

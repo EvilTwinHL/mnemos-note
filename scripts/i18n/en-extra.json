@@ -104,5 +104,15 @@
 "Вимкнено: нотатки на сервері лежать у відкритому вигляді.":"Off: notes are stored on the server in readable form.",
 "Ключ відновлення…":"Recovery key…",
 "Ввести фразу…":"Enter passphrase…",
-"Увімкнути шифрування…":"Turn on encryption…"
+"Увімкнути шифрування…":"Turn on encryption…",
+"Аудіозапис":"Voice recording",
+"Аудіозапис…":"Voice recording…",
+"Скасувати запис":"Discard recording",
+"Зберегти запис":"Save recording",
+"Не вдалося зберегти запис":"Could not save the recording",
+"Цей браузер не вміє записувати звук":"This browser cannot record audio",
+"Немає доступу до мікрофона: дозвольте його в налаштуваннях браузера чи системи":"No access to the microphone: allow it in your browser or system settings",
+"Досягнуто ліміт запису. Запис додано в нотатку":"Recording limit reached. The recording was added to the note",
+"Нотатку не знайдено":"Note not found",
+"Підтримуються лише зображення й аудіозаписи":"Only images and audio recordings are supported"
 }

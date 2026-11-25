@@ -15,7 +15,7 @@ import { AuthError, googleEnabled, verifyGoogleIdToken, type GoogleEnv, type Goo
 import { clampStamp, mergeNote, stamp, type Entity } from './merge'
 
 /** Версія сервера й опис змін: docs/CHANGELOG-server.md. Змінюйте разом із журналом. */
-const SERVER_VERSION = '0.10.0'
+const SERVER_VERSION = '0.11.0'
 const SERVER_NAME = 'Mnemos Note sync'
 
 import { sendPush, type VapidKeys } from './webpush'
@@ -516,7 +516,7 @@ async function e2ePurge(env: Env, owner: string): Promise<Response> {
 
 const ENC_MIME = 'application/x-mnemos-enc'
 
-// Картинки: клієнт стискає їх до ~1 МБ і надсилає як base64 у JSON
+// Картинки й аудіозаписи: клієнт стискає їх до ~1 МБ і надсилає як base64 у JSON
 const MAX_FILE_B64 = 1_500_000
 const FILE_ID = /^[A-Za-z0-9_-]{6,64}$/
 
@@ -525,8 +525,8 @@ async function putFile(req: Request, env: Env, owner: string): Promise<Response>
   if (typeof id !== 'string' || !FILE_ID.test(id) || typeof data !== 'string' || typeof mime !== 'string') return json({ error: 'Некоректний файл' }, 400)
   // Профіль із шифруванням тримає лише зашифровані файли (тип файлу теж всередині шифртексту), і вони замінюють відкриті
   const encrypted = await hasKeybag(env, owner)
-  if (encrypted !== (mime === ENC_MIME)) return json({ error: encrypted ? 'Профіль зашифровано: оновіть застосунок і введіть фразу шифрування' : 'Підтримуються лише зображення' }, encrypted ? 409 : 415)
-  if (!encrypted && !/^image\/(webp|jpeg|png|gif)$/.test(mime)) return json({ error: 'Підтримуються лише зображення' }, 415)
+  if (encrypted !== (mime === ENC_MIME)) return json({ error: encrypted ? 'Профіль зашифровано: оновіть застосунок і введіть фразу шифрування' : 'Підтримуються лише зображення й аудіозаписи' }, encrypted ? 409 : 415)
+  if (!encrypted && !/^(image\/(webp|jpeg|png|gif)|audio\/(webm|ogg|mp4))$/.test(mime)) return json({ error: 'Підтримуються лише зображення й аудіозаписи' }, 415)
   if (data.length > MAX_FILE_B64) return json({ error: 'Файл завеликий' }, 413)
   if (await overQuota(env, owner)) return json({ error: 'Перевищено ліміт обсягу профілю' }, 413)
   await env.DB.prepare(`${encrypted ? 'INSERT OR REPLACE' : 'INSERT OR IGNORE'} INTO files (owner, id, mime, size, data, created) VALUES (?1, ?2, ?3, ?4, ?5, ?6)`)

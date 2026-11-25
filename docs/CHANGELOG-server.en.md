@@ -4,6 +4,10 @@ The server version is in `worker/src/index.ts` (`SERVER_VERSION`) and available 
 The server is versioned separately from the web version and the Windows app. Significant releases have a codename (see [VERSIONING.md](VERSIONING.md)).
 Entries before 0.6.0 were restored retrospectively from the development history, so no dates are given.
 
+## 0.11.0 · 25.11.2026
+### Added
+- The server accepts audio recordings (webm, ogg, mp4) along with images.
+
 ## 0.10.0 «Delos» · 24.11.2026
 ### Added
 - End-to-end encryption (optional, see docs/ENCRYPTION.md): the server stores only ciphertext of notes, folders and images. New addresses `/e2e/keybag`, `/e2e/enable`, `/e2e/purge`; tables `keybag` and `note_log` (migration `worker/migrations/003-e2e.sql`). Concurrent edits are merged on devices, not on the server.

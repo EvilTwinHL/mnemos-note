@@ -859,6 +859,8 @@ async function pushFiles(cfg: Config) {
       const status = (e as { status?: number }).status
       // Сервер назавжди відмовив (завеликий чи не картинка): більше не пробуємо
       if (status !== 413 && status !== 415 && status !== 400) return
+      // Старіший сервер ще не приймає звук: запис лишається в черзі до його оновлення
+      if (status === 415 && f.type.startsWith('audio/')) continue
     }
     await db.putMany('files', [{ ...f, synced: true }])
   }

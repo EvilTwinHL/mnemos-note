@@ -43,6 +43,7 @@ export function snippet(n: Note): string {
   if (!n.title.trim()) lines.shift()
   return lines
     .join(' ')
+    .replace(/!\[(🎙[^\]]*)\]\([^)]*\)/g, ' $1 ')
     .replace(/!\[[^\]]*\]\([^)]*\)/g, ' ' + tt('[картинка]') + ' ')
     .replace(/[#>*`~]+/g, '')
     .replace(/\[([ xX])\]/g, '')

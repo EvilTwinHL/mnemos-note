@@ -26,6 +26,7 @@
   import SyncBadge from './ui/SyncBadge.svelte'
   import SyncDialog from './ui/SyncDialog.svelte'
   import LockDialog from './ui/LockDialog.svelte'
+  import Recorder from './ui/Recorder.svelte'
   import QuickCapture from './ui/QuickCapture.svelte'
   import E2EDialog from './ui/E2EDialog.svelte'
   import ReminderDialog from './ui/ReminderDialog.svelte'
@@ -177,6 +178,7 @@
     {#if app.remindFor}<ReminderDialog />{/if}
     {#if app.lockFor}<LockDialog />{/if}
     {#if app.captureOpen}<QuickCapture />{/if}
+    {#if app.recordFor}<Recorder />{/if}
     {#if app.e2eOpen}<E2EDialog />{/if}
     {#if app.tool && app.phone}<ToolsDialog />{/if}
     {#if app.settingsOpen}<SettingsDialog />{/if}

@@ -109,6 +109,7 @@
         <button class:on={fmtOpen} aria-label={tt('Форматування')} onpointerdown={keep} onclick={() => (fmtOpen = !fmtOpen)}>Aa</button>
         <button aria-label={tt('Чекліст')} onpointerdown={keep} onclick={checkList}><Icon name="check" size={22} /></button>
         <button aria-label={tt('Смайли')} onpointerdown={keep} onclick={() => (app.emojiOpen = !app.emojiOpen)}><Icon name="smile" size={22} /></button>
+        <button aria-label={tt('Аудіозапис')} onpointerdown={keep} onclick={() => (app.recordFor = app.selectedId)}><Icon name="mic" size={22} /></button>
         <button aria-label={tt('Вставити')} onpointerdown={keep} onclick={pasteClipboard}><Icon name="paste" size={22} /></button>
         {#if shown.length}
           <span class="vr"></span>
