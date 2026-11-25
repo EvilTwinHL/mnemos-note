@@ -4,6 +4,13 @@
 const esc = (s: string) =>
   s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
 
+// Редактор зберігає деякі знаки службово: «&lt;», «&amp;», порожній рядок як «&nbsp;», а «*» чи «_» як «\*», «\_»
+const ESCAPED = /\\([\\`*_{}[\]()#+\-.!|~>])/g
+const ENTITIES: Record<string, string> = { nbsp: '\u00a0', lt: '<', gt: '>', amp: '&', quot: '"' }
+
+/** Повертає знаки такими, як їх набрали (для простого тексту, Word і коротких описів) */
+export const plainChars = (s: string): string => s.replace(/\\([\\`*_{}[\]()#+\-.!|~>])|&(nbsp|lt|gt|amp|quot);/g, (_, ch: string | undefined, name: string) => ch ?? ENTITIES[name])
+
 function inline(raw: string): string {
   let s = esc(raw)
   const codes: string[] = []
@@ -11,6 +18,10 @@ function inline(raw: string): string {
     codes.push(c)
     return `\u0000${codes.length - 1}\u0000`
   })
+  // Екрановані знаки ховаємо, щоб вони не стали форматуванням, а службові записи повертаємо знаками
+  const kept: string[] = []
+  s = s.replace(ESCAPED, (_, c: string) => `\u0001${kept.push(c) - 1}\u0001`)
+  s = s.replace(/&amp;(nbsp|lt|gt|amp|quot);/g, '&$1;')
   // Аудіозаписи й картинки: лише вбудовані (data:), інших адрес не підставляємо
   s = s.replace(/!\[([^\]]*)\]\((data:audio\/(?:webm|ogg|mp4);base64,[A-Za-z0-9+/=]+)\)/g, '$1 <audio controls src="$2"></audio>')
   s = s.replace(/!\[([^\]]*)\]\((data:image\/(?:webp|jpeg|png|gif);base64,[A-Za-z0-9+/=]+)\)/g, '<img alt="$1" src="$2">')
@@ -29,6 +40,7 @@ function inline(raw: string): string {
   s = s.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
   s = s.replace(/~~([^~]+)~~/g, '<del>$1</del>')
   s = s.replace(/(^|[^*])\*([^*\s][^*]*)\*/g, '$1<em>$2</em>')
+  s = s.replace(/\u0001(\d+)\u0001/g, (_, i: string) => kept[Number(i)])
   s = s.replace(/\u0000(\d+)\u0000/g, (_, i: string) => `<code>${codes[Number(i)]}</code>`)
   return s
 }

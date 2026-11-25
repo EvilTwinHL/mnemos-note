@@ -8,6 +8,7 @@ import { hueFor } from './hues'
 import { activeProfileId } from './profiles'
 import { DGROUPS_ID, INBOX_ID, isLocalOnly, isSystemCollection, TAGS_ID, TEMPLATES_ID, type Collection, type Note, type View } from './types'
 import { showDayTitle } from './daytitle'
+import { plainChars } from './markdown'
 
 import { tt, LOCALE } from './i18n'
 export type Theme = 'auto' | 'light' | 'dark'
@@ -914,7 +915,7 @@ export function noteTitle(n: Note): string {
 export function rawTitle(n: Note): string {
   if (n.title.trim()) return n.title.trim()
   const first = n.text.split('\n').find((l) => l.trim())
-  return first ? first.replace(/^#+\s*/, '').trim().slice(0, 100) : tt('Без назви')
+  return (first && plainChars(first.replace(/^#+\s*/, '')).trim().slice(0, 100)) || tt('Без назви')
 }
 
 // ---------- Перегляд, фільтри, пошук ----------

@@ -2,6 +2,7 @@
 import { docxToMarkdown, noteToDocx } from './docx'
 import { imageBlob } from './files'
 import { isLockedNote, plainOf } from './lock.svelte'
+import { plainChars } from './markdown'
 import { app, bulkPut, collectionPath, descendantIds, newId, rawTitle } from './store.svelte'
 import { INBOX_ID, type Collection, type Note } from './types'
 import { makeZip, type ZipFile } from './zip'
@@ -38,7 +39,7 @@ function stamp(): string {
 
 /** Прибирає Markdown-розмітку, лишаючи звичайний текст */
 export function stripMarkdown(text: string): string {
-  return text
+  const stripped = text
     .replace(/\r\n?/g, '\n')
     .replace(/^```.*$/gm, '')
     .replace(/^#{1,6}\s+/gm, '')
@@ -50,6 +51,8 @@ export function stripMarkdown(text: string): string {
     .replace(/~~([^~]+)~~/g, '$1')
     .replace(/(^|[^*])\*([^*\s][^*]*)\*/g, '$1$2')
     .replace(/`([^`]+)`/g, '$1')
+  return plainChars(stripped)
+    .replace(/[ \u00a0]+$/gm, '')
     .replace(/\n{3,}/g, '\n\n')
     .trim()
 }
