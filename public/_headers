@@ -1,0 +1,5 @@
+# Windows-застосунок (інше походження) читає звідси свіжі журнали змін
+/changelog/*
+  Access-Control-Allow-Origin: *
+  Cache-Control: no-cache
+  Content-Type: text/markdown; charset=utf-8

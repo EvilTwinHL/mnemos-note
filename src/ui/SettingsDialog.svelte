@@ -8,6 +8,8 @@
   import { app, notify, setFont, setNoteFont, setProfile, setRemindUi, setTheme, UI_FONTS } from '../core/store.svelte'
   import { PREF_GROUPS, prefsState, setSyncGroup } from '../core/prefs.svelte'
   import { e2e } from '../core/e2e.svelte'
+  import { cleanTrash, expiredTrash, setTrashDays, trash, TRASH_OPTIONS } from '../core/trash.svelte'
+  import { touchPref } from '../core/prefs.svelte'
   import { account, deleteAccount, disablePush, enablePush, pushActive, pushSupported, signOut, sync } from '../core/sync.svelte'
   import { exportJson, exportZip } from '../core/transfer'
   import { checkForUpdate, installUpdate, updater } from '../core/updater.svelte'
@@ -42,6 +44,14 @@
     }
   })
   let q = $state('')
+  async function chooseTrash(days: number) {
+    // Новий строк одразу зачепив би старі нотатки: спершу питаємо
+    const n = expiredTrash(days).length
+    if (n && !(await confirmBox(tt('У кошику є нотатки, старші за цей строк: {n}. Видалити їх назавжди?', { n }), { ok: tt('Видалити'), danger: true }))) return
+    setTrashDays(days)
+    touchPref('settings.trashDays')
+    cleanTrash()
+  }
   const optional = $derived(registry.list.filter((m) => !m.core))
   // Підключені (увімкнені) модулі: окремі пункти під «Про застосунок»
   const connected = $derived(optional.filter((m) => registry.enabled[m.id]))
@@ -318,6 +328,13 @@
         </div>
       </div>
     {:else if cur === 'data'}
+      <div class="grp">
+        <span class="lb">{tt('Очищення кошика')}</span>
+        <div class="seg">
+          {#each TRASH_OPTIONS as d (d)}<button class:on={trash.days === d} aria-pressed={trash.days === d} onclick={() => chooseTrash(d)}>{d ? tt('Через {d} днів', { d }) : tt('Ніколи')}</button>{/each}
+        </div>
+        <p class="hint">{tt('Нотатки, що лежать у кошику довше, видаляються назавжди на всіх пристроях.')}</p>
+      </div>
       <div class="grp">
         <span class="lb">{tt('Експорт усіх нотаток (архів ZIP)')}</span>
         <div class="seg">

@@ -7,6 +7,7 @@ import { registry, setModuleEnabled } from './modules.svelte'
 import { prefsKeyFor } from './profiles'
 import { app, setNoteFont, setFont, setGroupSub, setPinnedTags, setProfile, setRemindUi, setSort, setTheme, setTypewriter, type SortKey, type Theme, type UiFont } from './store.svelte'
 
+import { setTrashDays, trash } from './trash.svelte'
 import { tt } from './i18n'
 export type PrefGroup = 'profile' | 'appearance' | 'lists' | 'notes' | 'modules' | 'diary'
 
@@ -26,7 +27,7 @@ export const PREF_GROUPS: { key: PrefGroup; label: string; hint: string }[] = [
   { key: 'profile', label: tt('Ім’я й фото профілю'), hint: tt('Як вас видно в застосунку') },
   { key: 'appearance', label: tt('Вигляд'), hint: tt('Тема й шрифт інтерфейсу') },
   { key: 'lists', label: tt('Списки'), hint: tt('Сортування, групування підтек, закріплені теги') },
-  { key: 'notes', label: tt('Нотатки'), hint: tt('Режим друкарської машинки, чип нагадування й відлік') },
+  { key: 'notes', label: tt('Нотатки'), hint: tt('Режим друкарської машинки, чип нагадування, очищення кошика') },
   { key: 'modules', label: tt('Модулі'), hint: tt('Які модулі ввімкнено') },
   { key: 'diary', label: tt('Щоденник'), hint: tt('Заголовок днів, календарі, трекери й огляд тижня') },
 ]
@@ -188,6 +189,7 @@ function coreDefs(): PrefDef[] {
     { key: 'settings.sort', group: 'lists', get: () => app.sort, set: (v: SortKey) => setSort(v) },
     { key: 'settings.groupSub', group: 'lists', get: () => app.groupSub, set: (v: boolean) => setGroupSub(v) },
     { key: 'settings.pinnedTags', group: 'lists', get: () => app.pinnedTags, set: (v: string[]) => setPinnedTags(v) },
+    { key: 'settings.trashDays', group: 'notes', get: () => trash.days, set: (v: number) => setTrashDays(v) },
     { key: 'settings.typewriter', group: 'notes', get: () => app.typewriter, set: (v: boolean) => setTypewriter(v) },
     { key: 'settings.remindChip', group: 'notes', get: () => app.remindChip, set: (v: boolean) => setRemindUi({ chip: v }) },
     { key: 'settings.remindCountdown', group: 'notes', get: () => app.remindCountdown, set: (v: boolean) => setRemindUi({ countdown: v }) },

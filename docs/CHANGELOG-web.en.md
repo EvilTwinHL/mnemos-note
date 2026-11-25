@@ -1,3 +1,12 @@
+## 0.46.8 «Chronos» · 25.11.2026
+### Fixed
+- “About” in the Windows app shows up-to-date changelogs even without a new installer (internet required).
+
+## 0.46.7 «Chronos» · 25.11.2026
+### Added
+- Emptying the trash automatically after 7, 30 or 90 days (off by default), in Settings → Data.
+- A note can be saved as PDF: “Save as… → PDF (via print)”.
+
 ## 0.46.6 «Chronos» · 25.11.2026
 ### Fixed
 - On iPhone the app added to the Home Screen now has an icon. For an already added one, remove it and add it again.

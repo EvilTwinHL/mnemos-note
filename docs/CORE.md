@@ -30,11 +30,12 @@ What goes into the core: things that (1) change the data format or sync, (2) are
 - Profiles with Google sign-in, CRDT merging, optional end-to-end encryption: [SYNC.md](SYNC.md), [ENCRYPTION.md](ENCRYPTION.md).
 
 ## Import and export
-- Export one note (.md, .txt, .docx), all notes as ZIP (folder tree), JSON backup.
+- The trash can empty itself after 7, 30 or 90 days (off by default).
+- Export one note (.md, .txt, .docx, PDF through the print window), all notes as ZIP (folder tree), JSON backup.
 - Import: .md, .txt, .html, .docx, JSON backup; Obsidian folders; Google Keep, Evernote, Notion and Apple Notes exports.
 
 ## Settings
 - Theme, fonts, language (Ukrainian, English), notifications, data, modules. Profile settings sync.
 
 ## Not there yet
-- Automatic backups, emptying the trash automatically, selecting several notes, saved searches, attaching arbitrary files, PDF export.
+- Automatic backups, selecting several notes, saved searches, attaching arbitrary files.
