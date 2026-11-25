@@ -54,6 +54,7 @@ export interface DayHeader {
   usd?: number
   eur?: number
   weather?: DayWeather
+  weather2?: DayWeather
 }
 
 export interface DayMeta {

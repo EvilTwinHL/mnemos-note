@@ -17,7 +17,7 @@ import { checkEventReminders, eventPushItems, dayMeta, draftFromText, eventsForN
 import { applySubs, external, startExternal, type CalSub } from './external.svelte'
 import { colorOfEvent, groups, seedGroups } from './groups'
 import { dayWeather, loadHeaderOpts, ratesChip, saveHeaderOpts, timeChip } from './header'
-import { weatherChip } from './weather.svelte'
+import { secondChip, weatherChip, weatherState } from './weather.svelte'
 import NoteEvents from './NoteEvents.svelte'
 import NotePick from './NotePick.svelte'
 import { diaryUi, viewEvent } from './ui.svelte'
@@ -67,8 +67,15 @@ const mod: ModuleDef = {
         if (!n.meta?.diary) return []
         const header = dayMeta(n).header
         const chips: { text: string; title?: string }[] = [timeChip(header), ratesChip(header)].filter((t): t is string => !!t).map((text) => ({ text }))
-        const weather = weatherChip(dayWeather(header, n.title.slice(0, 10), isoDay(new Date())))
-        return weather ? [...chips, weather] : chips
+        void weatherState.tick // налаштування заголовка змінились
+        const iso = n.title.slice(0, 10)
+        const today = isoDay(new Date())
+        const weather = weatherChip(dayWeather(header, iso, today))
+        if (weather) chips.push(weather)
+        const o = loadHeaderOpts()
+        const second = secondChip(o.second ? o.city2 : undefined, dayWeather(header, iso, today, 'weather2'), iso === today)
+        if (second) chips.push(second)
+        return chips
       },
     })
     // Час події поряд з текою й тегами: «пн, 24 лист. 15:30» (клік відкриває подію); на сторінці дня подій у чипах немає

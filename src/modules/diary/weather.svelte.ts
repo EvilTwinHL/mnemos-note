@@ -1,6 +1,6 @@
 // Прогноз погоди для сторінки дня. Дані Open-Meteo (без ключа, до 16 днів наперед). Назовні йдуть лише
 // назва міста під час пошуку та його округлені координати; місцезнаходження пристрою не визначається.
-import { tt, lang } from '../../core/i18n'
+import { tt, lang, LOCALE } from '../../core/i18n'
 
 export interface City {
   name: string
@@ -8,6 +8,8 @@ export interface City {
   region?: string
   lat: number
   lon: number
+  /** Часовий пояс (Europe/London): за ним показуємо час другого міста */
+  tz?: string
 }
 
 export interface DayWeather {
@@ -22,8 +24,9 @@ export interface DayWeather {
 
 const TTL = 60 * 60 * 1000
 
-/** tick змінюється, коли міняють налаштування заголовка: відкритий щоденник одразу довантажує дані */
-export const weatherState = $state<{ tick: number; key: string; at: number; days: Record<string, DayWeather> }>({ tick: 0, key: '', at: 0, days: {} })
+/** tick змінюється, коли міняють налаштування заголовка: відкритий щоденник одразу довантажує дані; now рухає годинник */
+export const weatherState = $state<{ tick: number; now: number; cache: Record<string, { at: number; days: Record<string, DayWeather> }> }>({ tick: 0, now: Date.now(), cache: {} })
+if (typeof window !== 'undefined') setInterval(() => (weatherState.now = Date.now()), 10_000)
 
 const keyOf = (c: City) => `${c.name}|${c.lat}|${c.lon}`
 
@@ -43,25 +46,30 @@ async function getJson(url: string): Promise<unknown> {
 export async function searchCity(query: string): Promise<City[] | null> {
   try {
     const j = (await getJson(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(query.trim())}&count=6&language=${lang}&format=json`)) as {
-      results?: { name: string; admin1?: string; country?: string; latitude: number; longitude: number }[]
+      results?: { name: string; admin1?: string; country?: string; latitude: number; longitude: number; timezone?: string }[]
     }
     return (j.results ?? []).map((c) => ({
       name: c.name,
       region: [c.admin1, c.country].filter(Boolean).join(', '),
       lat: Math.round(c.latitude * 100) / 100,
       lon: Math.round(c.longitude * 100) / 100,
+      tz: c.timezone,
     }))
   } catch {
     return null
   }
 }
 
-let pending: Promise<void> | null = null
+const pending = new Map<string, Promise<void>>()
 
 /** Завантажує прогноз на 16 днів; повторно не частіше, ніж раз на годину */
 export function loadForecast(city: City): Promise<void> {
-  if (weatherState.key === keyOf(city) && Date.now() - weatherState.at < TTL) return Promise.resolve()
-  pending ??= (async () => {
+  const key = keyOf(city)
+  const have = weatherState.cache[key]
+  if (have && Date.now() - have.at < TTL) return Promise.resolve()
+  const running = pending.get(key)
+  if (running) return running
+  const load = (async () => {
     try {
       const j = (await getJson(
         `https://api.open-meteo.com/v1/forecast?latitude=${city.lat}&longitude=${city.lon}&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&forecast_days=16`,
@@ -75,19 +83,18 @@ export function loadForecast(city: City): Promise<void> {
         const rain = d.precipitation_probability_max?.[i]
         days[iso] = { code, min: Math.round(min), max: Math.round(max), ...(typeof rain === 'number' ? { rain } : {}), city: city.name }
       })
-      weatherState.days = days
-      weatherState.key = keyOf(city)
-      weatherState.at = Date.now()
+      weatherState.cache[key] = { at: Date.now(), days }
     } catch {
       /* без інтернету сторінка лишається без погоди, спробуємо наступного разу */
     } finally {
-      pending = null
+      pending.delete(key)
     }
   })()
-  return pending
+  pending.set(key, load)
+  return load
 }
 
-export const cachedForecast = (city: City, iso: string): DayWeather | undefined => (weatherState.key === keyOf(city) ? weatherState.days[iso] : undefined)
+export const cachedForecast = (city: City, iso: string): DayWeather | undefined => weatherState.cache[keyOf(city)]?.days[iso]
 
 function look(code: number): [string, string] {
   if (code === 0) return ['☀️', tt('Ясно')]
@@ -110,4 +117,24 @@ export function weatherChip(w: DayWeather | undefined): { text: string; title: s
   const [icon, label] = look(w.code)
   const rain = w.rain !== undefined && w.rain >= 30 ? ` ☔${w.rain}%` : ''
   return { text: `${icon} ${deg(w.min)}…${deg(w.max)}°${rain} · ${w.city}`, title: `${label} · Open-Meteo` }
+}
+
+/** Час у місті зараз, «18:42»; порожньо, якщо часовий пояс невідомий */
+export function cityTime(city: City): string {
+  if (!city.tz) return ''
+  try {
+    return new Intl.DateTimeFormat(LOCALE, { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: city.tz }).format(weatherState.now)
+  } catch {
+    return ''
+  }
+}
+
+/** Чип другого міста: «🌍 Лондон 18:42 · 🌧️ +5…+9°». Час лише на сьогоднішній сторінці */
+export function secondChip(city: City | undefined, w: DayWeather | undefined, isToday: boolean): { text: string; title: string } | null {
+  const time = isToday && city ? cityTime(city) : ''
+  const name = w?.city ?? city?.name
+  if (!name || (!time && !w)) return null
+  const sky = weatherChip(w)
+  const weather = sky ? ` · ${sky.text.slice(0, sky.text.lastIndexOf(' · '))}` : ''
+  return { text: `🌍 ${name}${time ? ` ${time}` : ''}${weather}`, title: [time ? tt('Час у місті зараз') : '', sky?.title ?? ''].filter(Boolean).join(' · ') }
 }

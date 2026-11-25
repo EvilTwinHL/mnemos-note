@@ -1257,5 +1257,8 @@
  "Назва міста": "City name",
  "Знайти": "Find",
  "Прогноз на 16 днів уперед від": "16-day forecast by",
- "Сервіс отримує лише назву й координати обраного міста.": "The service only receives the name and coordinates of the chosen city."
+ "Сервіс отримує лише назву й координати обраного міста.": "The service only receives the name and coordinates of the chosen city.",
+ "Час у місті зараз": "Current time in the city",
+ "Друге місто: його час і погода": "Second city: its time and weather",
+ "Назва другого міста": "Second city name"
 }

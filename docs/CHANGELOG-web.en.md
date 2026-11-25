@@ -1,3 +1,7 @@
+## 0.46.3 «Chronos» · 25.11.2026
+### Added
+- Diary: a second city with its current time and weather.
+
 ## 0.46.2 «Chronos» · 25.11.2026
 ### Added
 - Diary: weather forecast for the day (up to 16 days ahead) for a chosen city. Turned on in the diary settings.

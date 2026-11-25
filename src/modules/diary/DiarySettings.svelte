@@ -41,23 +41,22 @@
     saveHeaderOpts($state.snapshot(opts))
     touchPref('settings.diaryHeader')
   }
-  const setOpt = (k: 'time' | 'rates' | 'weather', v: boolean) => save({ [k]: v })
+  const setOpt = (k: 'time' | 'rates' | 'weather' | 'second', v: boolean) => save({ [k]: v })
 
-  let query = $state('')
-  let found = $state<City[]>([])
-  let cityNote = $state('')
-  async function findCity() {
-    if (query.trim().length < 2) return
-    cityNote = tt('Шукаємо…')
-    found = []
-    const res = await searchCity(query)
-    found = res ?? []
-    cityNote = !res ? tt('Не вдалося знайти місто: перевірте інтернет') : res.length ? '' : tt('Такого міста не знайдено')
+  type Slot = 'city' | 'city2'
+  const search = $state<Record<Slot, { query: string; found: City[]; note: string }>>({ city: { query: '', found: [], note: '' }, city2: { query: '', found: [], note: '' } })
+  async function findCity(slot: Slot) {
+    const s = search[slot]
+    if (s.query.trim().length < 2) return
+    s.note = tt('Шукаємо…')
+    s.found = []
+    const res = await searchCity(s.query)
+    s.found = res ?? []
+    s.note = !res ? tt('Не вдалося знайти місто: перевірте інтернет') : res.length ? '' : tt('Такого міста не знайдено')
   }
-  function chooseCity(city: City) {
-    save({ city: $state.snapshot(city) })
-    found = []
-    query = ''
+  function chooseCity(slot: Slot, city: City) {
+    save({ [slot]: $state.snapshot(city) })
+    search[slot] = { query: '', found: [], note: '' }
   }
   function add() {
     if (!name.trim()) return
@@ -71,6 +70,19 @@
     if (await confirmBox(tt('Видалити групу «{n}»? Події лишаться, але втратять колір групи.', { n }), { ok: tt('Видалити'), danger: true })) removeGroup(id)
   }
 </script>
+
+{#snippet cityPick(slot: Slot, label: string)}
+  {@const city = opts[slot]}
+  <p class="hint">{city ? tt('Місто: {city}', { city: [city.name, city.region].filter(Boolean).join(', ') }) : tt('Оберіть місто, щоб бачити погоду.')}</p>
+  <div class="gr add">
+    <input bind:value={search[slot].query} placeholder={label} aria-label={label} onkeydown={(e) => e.key === 'Enter' && findCity(slot)} />
+    <button class="bt" onclick={() => findCity(slot)} disabled={search[slot].query.trim().length < 2}>{tt('Знайти')}</button>
+  </div>
+  {#if search[slot].note}<p class="hint">{search[slot].note}</p>{/if}
+  {#each search[slot].found as c (c.lat + ',' + c.lon)}
+    <button class="bt city" onclick={() => chooseCity(slot, c)}>{c.name}<small>{c.region}</small></button>
+  {/each}
+{/snippet}
 
 <div class="ds">
   {#if welcome}
@@ -135,15 +147,13 @@
   <label class="ck"><input type="checkbox" checked={opts.rates} onchange={(e) => setOpt('rates', e.currentTarget.checked)} />{tt('Курс НБУ: USD і EUR (потрібен інтернет)')}</label>
   <label class="ck"><input type="checkbox" checked={opts.weather} onchange={(e) => setOpt('weather', e.currentTarget.checked)} />{tt('Прогноз погоди (потрібен інтернет)')}</label>
   {#if opts.weather}
-    <p class="hint">{opts.city ? tt('Місто: {city}', { city: [opts.city.name, opts.city.region].filter(Boolean).join(', ') }) : tt('Оберіть місто, щоб бачити погоду.')}</p>
-    <div class="gr add">
-      <input bind:value={query} placeholder={tt('Назва міста')} aria-label={tt('Назва міста')} onkeydown={(e) => e.key === 'Enter' && findCity()} />
-      <button class="bt" onclick={findCity} disabled={query.trim().length < 2}>{tt('Знайти')}</button>
-    </div>
-    {#if cityNote}<p class="hint">{cityNote}</p>{/if}
-    {#each found as c (c.lat + ',' + c.lon)}
-      <button class="bt city" onclick={() => chooseCity(c)}>{c.name}<small>{c.region}</small></button>
-    {/each}
+    {@render cityPick('city', tt('Назва міста'))}
+  {/if}
+  <label class="ck"><input type="checkbox" checked={opts.second} onchange={(e) => setOpt('second', e.currentTarget.checked)} />{tt('Друге місто: його час і погода')}</label>
+  {#if opts.second}
+    {@render cityPick('city2', tt('Назва другого міста'))}
+  {/if}
+  {#if opts.weather || opts.second}
     <p class="hint">{tt('Прогноз на 16 днів уперед від')} <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>. {tt('Сервіс отримує лише назву й координати обраного міста.')}</p>
   {/if}
   </section>

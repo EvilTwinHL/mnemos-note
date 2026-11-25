@@ -10,6 +10,9 @@ export interface HeaderOpts {
   /** Прогноз погоди: вимкнений, доки його не ввімкнуть */
   weather: boolean
   city?: City
+  /** Друге місто: його час і погода */
+  second: boolean
+  city2?: City
 }
 
 const KEY = 'mynote.diary.header'
@@ -17,10 +20,10 @@ const KEY = 'mynote.diary.header'
 export function loadHeaderOpts(): HeaderOpts {
   try {
     const v = JSON.parse(localStorage.getItem(KEY) ?? '{}')
-    const city = v.city && typeof v.city.lat === 'number' && typeof v.city.lon === 'number' ? (v.city as City) : undefined
-    return { time: v.time !== false, rates: v.rates !== false, weather: v.weather === true, city }
+    const cityOf = (c: City | undefined) => (c && typeof c.lat === 'number' && typeof c.lon === 'number' ? c : undefined)
+    return { time: v.time !== false, rates: v.rates !== false, weather: v.weather === true, city: cityOf(v.city), second: v.second === true, city2: cityOf(v.city2) }
   } catch {
-    return { time: true, rates: true, weather: false }
+    return { time: true, rates: true, weather: false, second: false }
   }
 }
 
@@ -53,6 +56,7 @@ export interface HeaderData {
   usd?: number
   eur?: number
   weather?: DayWeather
+  weather2?: DayWeather
 }
 
 const f2 = (n: number) => n.toFixed(2).replace('.', ',')
@@ -63,11 +67,14 @@ export const ratesChip = (h?: HeaderData): string | null => {
 }
 
 /** Погода сторінки: збережена в ній, а для майбутніх днів свіжий прогноз (у сторінку його не пишемо) */
-export function dayWeather(h: HeaderData | undefined, iso: string, todayIso: string): DayWeather | undefined {
-  if (iso <= todayIso) return h?.weather
-  const o = loadHeaderOpts()
-  return o.weather && o.city ? cachedForecast(o.city, iso) : undefined
+export function dayWeather(h: HeaderData | undefined, iso: string, todayIso: string, slot: 'weather' | 'weather2' = 'weather'): DayWeather | undefined {
+  if (iso <= todayIso) return h?.[slot]
+  const city = activeCity(loadHeaderOpts(), slot)
+  return city ? cachedForecast(city, iso) : undefined
 }
+
+export const activeCity = (o: HeaderOpts, slot: 'weather' | 'weather2'): City | undefined =>
+  slot === 'weather' ? (o.weather ? o.city : undefined) : o.second ? o.city2 : undefined
 
 const headerOf = (noteId: string): HeaderData => (app.notes.find((x) => x.id === noteId)?.meta?.diary as { header?: HeaderData } | undefined)?.header ?? {}
 
@@ -92,11 +99,13 @@ export async function ensureHeader(noteId: string, d: Date) {
       if (usd) add.usd = usd
       if (eur) add.eur = eur
     }
-    if (o.weather && o.city && !isPast) {
-      await loadForecast(o.city)
+    for (const slot of ['weather', 'weather2'] as const) {
+      const city = activeCity(o, slot)
+      if (!city || isPast) continue
+      await loadForecast(city)
       // Прогноз на сьогодні зберігається в сторінці й лишається в ній назавжди
-      const w = isToday ? cachedForecast(o.city, isoLocal(d)) : undefined
-      if (w && JSON.stringify(w) !== JSON.stringify(headerOf(noteId).weather)) add.weather = { ...w }
+      const w = isToday ? cachedForecast(city, isoLocal(d)) : undefined
+      if (w && JSON.stringify(w) !== JSON.stringify(headerOf(noteId)[slot])) add[slot] = { ...w }
     }
     if (!Object.keys(add).length) return
     const n = app.notes.find((x) => x.id === noteId)
