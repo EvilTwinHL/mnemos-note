@@ -1,6 +1,7 @@
 ## 0.46.4 «Chronos» · 25.11.2026
 ### Fixed
 - Input fields and buttons in settings, dialogs and the diary stand out: their own background and a stronger border.
+- Diary page titles show the date as day/month/year.
 
 ## 0.46.3 «Chronos» · 25.11.2026
 ### Added

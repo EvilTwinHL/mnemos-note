@@ -2,7 +2,7 @@
   import { tt } from '../core/i18n'
   import { onMount } from 'svelte'
   import { ed } from '../core/editing.svelte'
-  import { app, collectionPathLabel, createNote, notify, searchNotes } from '../core/store.svelte'
+  import { app, collectionPathLabel, createNote, notify, searchNotes, noteTitle } from '../core/store.svelte'
   import Icon from './Icon.svelte'
 
   // Вибір нотатки для посилання [[Назва]]: пошук за назвою й текстом, свіжі зверху, стрілки й Enter.
@@ -72,7 +72,7 @@
   <div class="ls" role="listbox" aria-label={tt('Нотатки')}>
     {#each items as n, i (n.id)}
       <button class="it" class:on={i === idx} role="option" aria-selected={i === idx} onmouseenter={() => (idx = i)} onclick={() => pick(i)}>
-        <b>{n.title.trim()}</b>
+        <b>{noteTitle(n)}</b>
         <small>{collectionPathLabel(n.collectionId)}{snippet(n.text) ? ' · ' + snippet(n.text) : ''}</small>
       </button>
     {/each}

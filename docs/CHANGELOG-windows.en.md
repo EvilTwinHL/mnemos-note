@@ -1,5 +1,5 @@
 ## 0.23.4 «Chronos» · 25.11.2026 (web part 0.46.4)
-- More visible input fields and buttons in settings and dialogs.
+- More visible input fields and buttons; diary page dates as day/month/year.
 
 ## 0.23.3 «Chronos» · 25.11.2026 (web part 0.46.3)
 - Diary: a second city with its time and weather; the month name is no longer cut off.
