@@ -4,14 +4,19 @@
   import { onMount } from 'svelte'
   import { renderMarkdown } from '../core/markdown'
   import { app } from '../core/store.svelte'
-  import { sync } from '../core/sync.svelte'
-  import { buildDate, changelogs, codenameOf, isTauri, serverInfo, webVersion, windowsVersion } from '../core/version'
+  import { sync, WEB_URL } from '../core/sync.svelte'
+  import { buildDate, changelogs, codenameOf, freshChangelog, isNewerLog, isTauri, serverInfo, webVersion, windowsVersion } from '../core/version'
 
   let winVersion = $state<string | null>(null)
   let tab = $state<'web' | 'windows' | 'server'>(isTauri ? 'windows' : 'web')
   let srvVersion = $state<string | null>(null)
+  // Журнали, вбудовані в збірку; у Windows-застосунку їх замінюють свіжі з веб-хоста
+  let logs = $state({ ...changelogs })
 
   onMount(() => {
+    if (isTauri) {
+      for (const part of ['web', 'windows', 'server'] as const) void freshChangelog(WEB_URL, part).then((t) => t && (logs[part] = t))
+    }
     windowsVersion().then((v) => (winVersion = v))
     if (sync.url) void serverInfo(sync.url).then((s) => (srvVersion = s?.version ?? null))
   })
@@ -20,7 +25,8 @@
 
   const close = () => (app.aboutOpen = false)
   const date = new Intl.DateTimeFormat(LOCALE, { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' })
-  const html = $derived(renderMarkdown(changelogs[tab]))
+  const html = $derived(renderMarkdown(logs[tab]))
+  const ahead = $derived(isTauri && tab === 'web' && isNewerLog(logs.web, changelogs.web))
 </script>
 
 <svelte:window onkeydown={(e) => app.aboutOpen && e.key === 'Escape' && close()} />
@@ -46,7 +52,10 @@
     <button role="tab" aria-selected={tab === 'server'} class:on={tab === 'server'} onclick={() => (tab = 'server')}>{tt('Журнал сервера')}</button>
   </div>
 
-  <div class="log md">{@html html}</div>
+  <div class="log md">
+    {#if ahead}<p class="ahead">{tt('Записи, новіші за {v}, поки є лише у веб-версії: у застосунок вони потраплять з новим інсталятором.', { v: webVersion })}</p>{/if}
+    {@html html}
+  </div>
 
   <div class="ft"><button class="pr" onclick={close}>{tt('Закрити')}</button></div>
 </div>
@@ -128,6 +137,11 @@
     font-family: var(--ui);
     font-size: 14px;
     line-height: 21px;
+  }
+  .ahead {
+    font-size: 13px;
+    line-height: 18px;
+    color: var(--ink2);
   }
   .log :global(h2) {
     font-size: 16px;

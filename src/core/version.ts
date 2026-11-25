@@ -16,6 +16,30 @@ export const isTauri = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in
 /** Журнали змін мовою інтерфейсу (англійська: docs/CHANGELOG-*.en.md; українські лишаються джерелом) */
 export const changelogs = lang === 'en' ? { web: webLogEn, windows: windowsLogEn, server: serverLogEn } : { web: webLog, windows: windowsLog, server: serverLog }
 
+export type LogPart = 'web' | 'windows' | 'server'
+
+/** Версія верхнього запису журналу як число для порівняння (0.46.7 → 46007) */
+const topVersion = (log: string): number => {
+  const m = /^## (\d+)\.(\d+)\.(\d+)/m.exec(log)
+  return m ? Number(m[1]) * 1_000_000 + Number(m[2]) * 1000 + Number(m[3]) : -1
+}
+
+/** Чи є в журналі записи про новіші версії, ніж у вбудованому */
+export const isNewerLog = (log: string, than: string): boolean => topVersion(log) > topVersion(than)
+
+/** Свіжий журнал із веб-хоста; null без інтернету, на старому хості чи коли він не новіший за вбудований */
+export async function freshChangelog(webUrl: string, part: LogPart): Promise<string | null> {
+  try {
+    const res = await fetch(new URL(`changelog/CHANGELOG-${part}${lang === 'en' ? '.en' : ''}.md`, webUrl), { cache: 'no-store', signal: AbortSignal.timeout(5000) })
+    if (!res.ok) return null
+    const text = await res.text()
+    // Замість відсутнього файла хост віддає сторінку застосунку: у ній немає заголовків версій
+    return topVersion(text) >= topVersion(changelogs[part]) && topVersion(text) >= 0 ? text : null
+  } catch {
+    return null
+  }
+}
+
 /** Кодова назва випуску (`## 0.40.0 «Мнемозіна» · дата`): береться з журналу змін, якщо для цієї версії вона є */
 export function codenameOf(log: string, version: string | null): string {
   if (!version) return ''

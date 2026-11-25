@@ -33,11 +33,24 @@ const versionFile: Plugin = {
   },
 }
 
+// Журнали змін лежать поруч зі сторінкою: Windows-застосунок читає звідси свіжі, не чекаючи нового інсталятора
+const changelogFiles: Plugin = {
+  name: 'mynote-changelogs',
+  generateBundle() {
+    for (const part of ['web', 'windows', 'server']) {
+      for (const suffix of ['', '.en']) {
+        const name = `CHANGELOG-${part}${suffix}.md`
+        this.emitFile({ type: 'asset', fileName: `changelog/${name}`, source: readFileSync(new URL(`./docs/${name}`, import.meta.url), 'utf8') })
+      }
+    }
+  },
+}
+
 // https://vite.dev/config/
 export default defineConfig({
   // Відносні шляхи: збірка працює і на сервері, і в оболонці Tauri
   base: './',
-  plugins: [svelte(), versionFile, betaBrand],
+  plugins: [svelte(), versionFile, changelogFiles, betaBrand],
   build: { outDir: beta ? 'dist-beta' : pub ? 'dist-public' : 'dist' },
   define: {
     __WEB_VERSION__: JSON.stringify(version),

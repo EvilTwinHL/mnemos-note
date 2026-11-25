@@ -96,6 +96,8 @@ New versions go **on top**. Changelogs are built into the app: “About” in th
 - **Windows:** raise the version in both files, add the entry, `npm run release:win` (builds the signed installer, puts it and `latest.json` into `public/updates/`, deploys). `npm run build:win` builds without publishing.
 - **Server:** raise `SERVER_VERSION`, add the entry, apply any migration, `npm run deploy:sync`. The version is shown at `/version`.
 
+The Windows app reads fresh changelogs from its web host (`/changelog/`), so after deploying only the server also deploy the web (`deploy:web` or `deploy:public`), otherwise the new server entry will not be visible.
+
 ## Two Windows installers
 | Build | Command | Server and sign-in | Updates |
 |---|---|---|---|
