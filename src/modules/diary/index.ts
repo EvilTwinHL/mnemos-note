@@ -20,6 +20,8 @@ import { loadHeaderOpts, ratesChip, saveHeaderOpts, timeChip } from './header'
 import NoteEvents from './NoteEvents.svelte'
 import NotePick from './NotePick.svelte'
 import { diaryUi, viewEvent } from './ui.svelte'
+import { applyOptions, PREF_KEY, readOptions } from './options.svelte'
+import { offerSetup } from './setup'
 
 import { tt, LOCALE } from '../../core/i18n'
 /** Відкриває вікно нової події із записаних слів; запис стає описом, у нотатці він підсвічується */
@@ -39,6 +41,8 @@ const mod: ModuleDef = {
   version: '2.1.0',
   slots: [tt('Інструмент'), tt('Меню'), tt('Панель'), tt('Палітра'), tt('Чип')],
   settings: DiarySettings,
+  // Із затримкою: модуль щойно запустився, а вікно, з якого його ввімкнули, ще закривається
+  onUserEnable: () => void setTimeout(offerSetup, 50),
   setup(ctx) {
     ctx.addTool({ id: 'diary', title: tt('Щоденник'), icon: 'book', kbd: 'Alt+D', component: DiaryTool, editor: 'beside' })
     ctx.addOverlay({ id: 'diary-event', component: EventDialog })
@@ -149,12 +153,14 @@ const mod: ModuleDef = {
     const unregisterPref = registerPref({ key: 'settings.diaryHeader', group: 'diary', get: loadHeaderOpts, set: (v: ReturnType<typeof loadHeaderOpts>) => saveHeaderOpts(v) })
     // Календарі для читання (Apple та інші): список іде з профілем, події оновлюються самі
     const unregisterCals = registerPref({ key: 'settings.diaryCalendars', group: 'diary', get: () => external.subs.map((s) => ({ id: s.id, name: s.name, url: s.url, color: s.color, enabled: s.enabled, official: s.official === true })), set: (v: CalSub[]) => applySubs(v) })
+    const unregisterOptions = registerPref({ key: PREF_KEY, group: 'diary', get: readOptions, set: applyOptions })
     const stopExternal = startExternal()
     return () => {
       document.removeEventListener('visibilitychange', onVisible)
       document.removeEventListener('visibilitychange', queuePush)
       clearTimeout(pushTimer)
       unregisterCals()
+      unregisterOptions()
       stopExternal()
       unregisterPref()
       app.hideDiary = false

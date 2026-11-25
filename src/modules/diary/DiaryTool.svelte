@@ -12,6 +12,10 @@
   import { colorOfEvent, groups, seedGroups } from './groups'
   import { external, refreshAll } from './external.svelte'
   import { diaryUi, setDiaryView, viewEvent, type DiaryView } from './ui.svelte'
+  import DayTracker from './DayTracker.svelte'
+  import WeekReview from './WeekReview.svelte'
+  import { diaryOpts } from './options.svelte'
+  import { offerSetup } from './setup'
 
   // Щоденник: сторінка на кожен день і календар подій. Три вигляди: День (вузька панель, запис дня поруч),
   // Тиждень і Місяць (на всю ширину, подієві позначки кольорами). Нотатки дня, події й прикріплені нотатки
@@ -108,6 +112,11 @@
     untrack(() => {
       app.selectedId = id
     })
+  })
+
+  // Перше відкриття щоденника: пропонуємо налаштувати (календарі, свята, додаткові можливості)
+  $effect(() => {
+    if (app.ready) untrack(offerSetup)
   })
 
   // ----- події -----
@@ -274,7 +283,7 @@
   </button>
 {/snippet}
 
-<div class="dy" class:wide={view !== 'day'}>
+<div class="dy" class:wide={view !== 'day'} class:rvon={view === 'week' && diaryOpts.review}>
   <div class="tb">
     <div class="seg" role="tablist" aria-label={tt('Вигляд')}>
       <button role="tab" aria-selected={view === 'day'} class:on={view === 'day'} onclick={() => setView('day')}>{tt('День')}</button>
@@ -337,6 +346,7 @@
         </div>
       {/each}
     </div>
+    {#if diaryOpts.review}<WeekReview from={weekFrom} open={openLinked} />{/if}
   {:else}
     <div class="dayv">
       <div class="mini">
@@ -384,6 +394,8 @@
           <p class="empty">{tt('На цей день подій немає.')}</p>
         {/each}
       </div>
+
+      {#if diaryOpts.mood || diaryOpts.habits}<DayTracker {day} />{/if}
 
       <div class="sc">
         <h4>{tt('Прикріплені нотатки{n}', { n: attached.length ? ` · ${attached.length}` : '' })}</h4>
@@ -478,6 +490,18 @@
     flex-direction: row;
     align-items: center;
     gap: 12px;
+  }
+  /* Телефон: у тиждень і місяць смуга вигляду й навігація не вміщуються в один рядок */
+  @media (max-width: 900px) {
+    .dy.wide .tb {
+      flex-direction: column;
+      align-items: stretch;
+      gap: 6px;
+    }
+    .dy.wide .nav {
+      flex-wrap: wrap;
+      row-gap: 6px;
+    }
   }
   .seg {
     display: flex;
@@ -760,6 +784,14 @@
   :global(.phone) .wk {
     grid-template-columns: 1fr;
     overflow-y: auto;
+  }
+  /* Телефон з оглядом тижня: дні й огляд гортаються разом, дні не стискаються */
+  :global(.phone) .dy.rvon {
+    overflow-y: auto;
+  }
+  :global(.phone) .dy.rvon .wk {
+    flex: none;
+    overflow: visible;
   }
   .wc {
     border-right: 1px solid var(--bd);

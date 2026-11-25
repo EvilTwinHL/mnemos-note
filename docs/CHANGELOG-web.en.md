@@ -1,3 +1,11 @@
+## 0.46.0 «Chronos» · 25.11.2026
+### Added
+- Diary: mood tracker and habit tracker (turned on in the diary settings).
+- Diary: week in review (done, not done, new notes), also optional.
+- The first time the diary is opened or enabled, its settings open: calendars, holidays, optional features.
+### Fixed
+- Diary on a phone: navigation buttons no longer go off screen in the “Week” and “Month” views.
+
 ## 0.45.1 · 25.11.2026
 ### Fixed
 - A “Share” link from an encrypted profile now shows the note’s images and voice recordings (readable copies are uploaded for the link). Links created earlier need to be updated.

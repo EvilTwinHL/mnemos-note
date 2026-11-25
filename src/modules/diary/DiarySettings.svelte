@@ -9,6 +9,16 @@
   import { addGroup, groups, recolorGroup, removeGroup, renameGroup, seedGroups } from './groups'
   import { touchPref } from '../../core/prefs.svelte'
   import { loadHeaderOpts, saveHeaderOpts } from './header'
+  import { onDestroy } from 'svelte'
+  import { addHabit, diaryOpts, removeHabit, renameHabit, setOption } from './options.svelte'
+
+  const welcome = diaryUi.welcome
+  onDestroy(() => (diaryUi.welcome = false))
+  let habit = $state('')
+  function newHabit() {
+    addHabit(habit)
+    habit = ''
+  }
 
   // Налаштування щоденника в «Налаштування» → «Модулі»: групи подій і дані в заголовку нових днів
   const list = $derived(groups())
@@ -43,6 +53,31 @@
 </script>
 
 <div class="ds">
+  {#if welcome}
+    <section class="blk">
+      <h5>{tt('Налаштуйте щоденник')}</h5>
+      <p class="hint">{tt('Підключіть свої календарі й свята та оберіть, що показувати. Усе це можна змінити пізніше: Налаштування → Модулі → Щоденник.')}</p>
+    </section>
+    <CalendarImport />
+  {/if}
+  <section class="blk">
+    <h5>{tt('Додаткові можливості')}</h5>
+    <label class="ck"><input type="checkbox" checked={diaryOpts.mood} onchange={(e) => setOption('mood', e.currentTarget.checked)} />{tt('Трекер настрою')}</label>
+    <label class="ck"><input type="checkbox" checked={diaryOpts.habits} onchange={(e) => setOption('habits', e.currentTarget.checked)} />{tt('Трекер звичок')}</label>
+    {#if diaryOpts.habits}
+      {#each diaryOpts.list as h (h.id)}
+        <div class="gr">
+          <input value={h.name} aria-label={tt('Назва звички')} onchange={(e) => renameHabit(h.id, e.currentTarget.value)} />
+          <button class="x" aria-label={tt('Видалити звичку {name}', { name: h.name })} onclick={() => removeHabit(h.id)}><Icon name="trash" size={14} /></button>
+        </div>
+      {/each}
+      <div class="gr add">
+        <input bind:value={habit} placeholder={tt('Нова звичка')} aria-label={tt('Нова звичка')} onkeydown={(e) => e.key === 'Enter' && newHabit()} />
+        <button class="bt" onclick={newHabit} disabled={!habit.trim()}><Icon name="plus" size={14} />{tt('Додати')}</button>
+      </div>
+    {/if}
+    <label class="ck"><input type="checkbox" checked={diaryOpts.review} onchange={(e) => setOption('review', e.currentTarget.checked)} />{tt('Огляд тижня (у вигляді «Тиждень»)')}</label>
+  </section>
   <section class="blk">
   <h5>{tt('Групи подій')}</h5>
   <p class="hint">{tt('Колір групи видно в календарі: наприклад, «Робота» синім, «Дім» зеленим. Групу обирають у вікні події.')}</p>
@@ -80,7 +115,7 @@
   <label class="ck"><input type="checkbox" checked={opts.rates} onchange={(e) => setOpt('rates', e.currentTarget.checked)} />{tt('Курс НБУ: USD і EUR (потрібен інтернет)')}</label>
   </section>
 
-  <CalendarImport />
+  {#if !welcome}<CalendarImport />{/if}
 </div>
 
 <style>
