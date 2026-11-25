@@ -1260,5 +1260,11 @@
  "Сервіс отримує лише назву й координати обраного міста.": "The service only receives the name and coordinates of the chosen city.",
  "Час у місті зараз": "Current time in the city",
  "Друге місто: його час і погода": "Second city: its time and weather",
- "Назва другого міста": "Second city name"
+ "Назва другого міста": "Second city name",
+ "Очищення кошика": "Emptying the trash",
+ "Через {d} днів": "After {d} days",
+ "Нотатки, що лежать у кошику довше, видаляються назавжди на всіх пристроях.": "Notes that stay in the trash longer are deleted for good on all devices.",
+ "У кошику є нотатки, старші за цей строк: {n}. Видалити їх назавжди?": "There are notes in the trash older than this: {n}. Delete them for good?",
+ "PDF (через друк)…": "PDF (via print)…",
+ "Режим друкарської машинки, чип нагадування, очищення кошика": "Typewriter mode, reminder chip, emptying the trash"
 }

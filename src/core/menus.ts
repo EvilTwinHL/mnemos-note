@@ -75,6 +75,7 @@ import { syncInfo } from './syncinfo'
 import { importAny } from './importers'
 import { isLockedNote, isUnlocked, relockNote, removeLock } from './lock.svelte'
 import { exportJson, exportNote, exportText, exportZip, stripMarkdown, type ExportFormat } from './transfer'
+import { printNote } from './print'
 import { INBOX_ID, isSystemCollection, TEMPLATES_ID, type Collection, type Note } from './types'
 
 import { tt } from './i18n'
@@ -115,6 +116,9 @@ function formatItems(run: (fmt: ExportFormat) => void | Promise<void>): MenuItem
   return FORMATS.map((f) => ({ label: f.label, icon: 'save', run: () => safely(() => run(f.fmt)) }))
 }
 
+/** PDF робиться через вікно друку: там обирають «Зберегти як PDF» */
+const pdfItem = (id: string): MenuItem => ({ label: tt('PDF (через друк)…'), icon: 'save', run: () => safely(() => printNote(id)) })
+
 /** Нотатка з виділеного фрагмента */
 export function fragmentToNote() {
   const { text } = selectedOrAll()
@@ -148,6 +152,7 @@ export function saveMenuItems(note: Note | undefined): MenuItem[] {
         run: () => safely(() => exportNote(note.id, f.fmt)),
       }),
     )
+    items.push(pdfItem(note.id))
     items.push({ sep: true })
     items.push({ label: tt('Виділений фрагмент…'), icon: 'code', children: fragmentSaveItems() })
   }
@@ -370,7 +375,7 @@ export function noteMenuItems(note: Note): MenuItem[] {
         { label: 'Markdown', icon: 'code', run: () => copyNoteText(note.text, tt('як Markdown')) },
       ],
     },
-    { label: tt('Зберегти як…'), icon: 'save', children: FORMATS.map((f) => ({ label: f.label, icon: 'save', run: () => safely(() => exportNote(note.id, f.fmt)) })) },
+    { label: tt('Зберегти як…'), icon: 'save', children: [...FORMATS.map((f) => ({ label: f.label, icon: 'save', run: () => safely(() => exportNote(note.id, f.fmt)) })), pdfItem(note.id)] },
     { sep: true },
     { head: true, label: tt('Вигляд і пошук') },
     { label: tt('Знайти й замінити…'), icon: 'search', kbd: 'Ctrl+F', run: () => openFind(false) },

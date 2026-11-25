@@ -495,6 +495,53 @@ input:focus-visible,
   text-decoration: line-through;
 }
 
+/* Друк і «Зберегти як PDF» (core/print.ts): на папері лише нотатка, завжди світла */
+#print-root {
+  display: none;
+}
+@media print {
+  html,
+  body {
+    height: auto !important;
+    overflow: visible !important;
+    background: #fff !important;
+  }
+  body > *:not(#print-root) {
+    display: none !important;
+  }
+  #print-root {
+    display: block;
+    --ink: #000;
+    --ink2: #444;
+    --fl2: #f2f2f2;
+    --bd: #ccc;
+    --hv: #eee;
+    color: #000;
+    font-family: var(--ui);
+  }
+  #print-root h1 {
+    font-size: 20pt;
+    line-height: 1.25;
+    margin: 0 0 12pt;
+  }
+  #print-root .md {
+    font-size: 11pt;
+    line-height: 1.5;
+  }
+  #print-root img {
+    max-width: 100%;
+    break-inside: avoid;
+  }
+  #print-root table {
+    border-collapse: collapse;
+  }
+  #print-root th,
+  #print-root td {
+    border: 1px solid #999;
+    padding: 3pt 6pt;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
