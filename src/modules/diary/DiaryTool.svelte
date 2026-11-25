@@ -550,12 +550,29 @@
     flex: 1;
     min-width: 0;
     text-align: center;
-    text-transform: capitalize;
     font-size: 14px;
     font-weight: 600;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+  /* Лише перша літера: інакше «2026 р.» стає «2026 Р.» */
+  .ttl::first-letter {
+    text-transform: uppercase;
+  }
+  /* Вузька панель дня: назва місяця зі стрілками окремим рядком, кнопки під ними */
+  .dy:not(.wide) .nav {
+    flex-wrap: wrap;
+    row-gap: 6px;
+  }
+  .dy:not(.wide) .ttl {
+    flex: 0 0 calc(100% - 56px);
+  }
+  .dy:not(.wide) .ttl + .nv ~ .td:first-of-type {
+    margin-left: 0;
+  }
+  .dy:not(.wide) .add {
+    margin-left: auto;
   }
   .dy.wide .ttl {
     flex: none;

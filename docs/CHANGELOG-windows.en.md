@@ -1,5 +1,5 @@
 ## 0.23.3 «Chronos» · 25.11.2026 (web part 0.46.3)
-- Diary: a second city with its time and weather.
+- Diary: a second city with its time and weather; the month name is no longer cut off.
 
 ## 0.23.2 «Chronos» · 25.11.2026 (web part 0.46.2)
 - Diary: weather forecast for a chosen city; time and rates on day pages fixed.

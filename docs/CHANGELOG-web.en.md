@@ -1,6 +1,8 @@
 ## 0.46.3 «Chronos» · 25.11.2026
 ### Added
 - Diary: a second city with its current time and weather.
+### Fixed
+- Diary: the month name is no longer cut off; the panel is a bit wider.
 
 ## 0.46.2 «Chronos» · 25.11.2026
 ### Added
