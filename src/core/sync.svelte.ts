@@ -465,7 +465,7 @@ export async function createPairing(): Promise<{ code: string; expires: number; 
   const res = await api<{ code: string; expires: number }>(cfg.url, '/pair/create', { token: cfg.token })
   const base = typeof location !== 'undefined' && location.protocol.startsWith('http') && !/tauri\.localhost$/.test(location.hostname)
     ? location.origin + location.pathname
-    : 'https://mynote.mvoron.workers.dev/'
+    : WEB_URL
   const server = cfg.url === DEFAULT_URL ? '' : `&s=${encodeURIComponent(cfg.url)}`
   return { ...res, link: `${base}#pair=${res.code}${server}` }
 }
@@ -620,7 +620,7 @@ export interface AuthConfig {
 export const isTauri = () => typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window
 
 /** Адреса веб-версії: на ній відбувається вхід через Google (у Windows-застосунку Google не відкривається) */
-export const WEB_URL = 'https://mynote.mvoron.workers.dev/'
+export const WEB_URL: string = import.meta.env.VITE_WEB_URL || 'https://mynote.mvoron.workers.dev/'
 
 export async function authConfig(url = DEFAULT_URL): Promise<AuthConfig> {
   return api<AuthConfig>(url, '/auth/config', { method: 'GET' })

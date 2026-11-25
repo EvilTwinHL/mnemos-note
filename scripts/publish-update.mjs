@@ -4,8 +4,11 @@
 // бо файли оновлень віддає той самий сервер, що й веб-версія.
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { PUBLIC_UPDATES, PUBLIC_WEB } from './public-config.mjs'
 
-const BASE = process.env.MYNOTE_UPDATE_BASE ?? 'https://mynote.mvoron.workers.dev'
+const isPublic = process.argv.includes('--public')
+
+const BASE = (process.env.MYNOTE_UPDATE_BASE ?? (isPublic ? PUBLIC_WEB : 'https://mynote.mvoron.workers.dev')).replace(/\/+$/, '')
 
 const conf = JSON.parse(readFileSync('src-tauri/tauri.conf.json', 'utf8'))
 const version = conf.version
@@ -22,6 +25,13 @@ for (const f of [built, sig]) {
   }
 }
 
+const flavorFile = join('src-tauri', 'target', 'release', 'bundle', 'nsis', 'flavor.txt')
+const flavor = existsSync(flavorFile) ? readFileSync(flavorFile, 'utf8') : ''
+if (flavor !== (isPublic ? 'public' : 'own')) {
+  console.error(`Зібраний інсталятор не той (${flavor || 'невідомо'}). Спершу: npm run build:win${isPublic ? ':public' : ''}`)
+  process.exit(1)
+}
+
 // Нотатки до оновлення: найновіший запис журналу Windows
 const log = readFileSync('docs/CHANGELOG-windows.md', 'utf8')
 const first = log.split(/^## /m).filter(Boolean)[0] ?? ''
@@ -32,7 +42,7 @@ const notes = first
   .filter(Boolean)
   .join('\n')
 
-const dir = join('public', 'updates')
+const dir = isPublic ? PUBLIC_UPDATES : join('public', 'updates')
 mkdirSync(dir, { recursive: true })
 // Інсталятор повний, тож тримаємо лише останній
 for (const f of readdirSync(dir)) if (f.endsWith('.exe')) rmSync(join(dir, f))
@@ -52,4 +62,4 @@ const manifest = {
   },
 }
 writeFileSync(join(dir, 'latest.json'), JSON.stringify(manifest, null, 2) + '\n')
-console.log(`Оновлення ${version} підготовлено в public/updates/. Тепер: npm run deploy:web`)
+console.log(`Оновлення ${version} підготовлено в ${dir}/. Тепер: npm run ${isPublic ? 'deploy:public' : 'deploy:web'}`)

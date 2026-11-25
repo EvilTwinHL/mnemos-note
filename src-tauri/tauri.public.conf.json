@@ -1,0 +1,9 @@
+{
+  "plugins": {
+    "updater": {
+      "endpoints": [
+        "https://mnemos-note-app.mvoron.workers.dev/updates/latest.json"
+      ]
+    }
+  }
+}

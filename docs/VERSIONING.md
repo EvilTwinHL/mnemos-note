@@ -48,7 +48,7 @@ Windows-застосунок містить усередині веб-части
 | 14 | Pegasus | Пегас |  |
 | 15 | Phoenix | Фенікс |  |
 | 16 | Cerberus | Цербер |  |
-| 17 | Logos | Логос | веб 0.45 · сервер 0.11, аудіозаписи |
+| 17 | Logos | Логос | веб 0.45 · сервер 0.11 · Windows 0.22, аудіозаписи |
 | 18 | Sophia | Софія |  |
 | 19 | Aletheia | Алетея |  |
 | 20 | Ennoia | Енноя |  |
@@ -102,6 +102,14 @@ Windows-застосунок містить усередині веб-части
 Окремо, якщо потрібно лише інсталятор без публікації: `npm run build:win` (файл: `src-tauri/target/release/bundle/nsis/Mnemos Note_<версія>_x64-setup.exe`).
 
 **Сервер синхронізації** (якщо змінювався `worker/`): підняти `SERVER_VERSION` у `worker/src/index.ts`, дописати запис у `docs/CHANGELOG-server.md`, потім `npm run deploy:sync` (після змін у `schema.sql` спершу застосувати схему, див. SYNC.md). Версію видно за адресою `/version` сервера й у «Про застосунок».
+
+## Два інсталятори Windows
+| Збірка | Команда | Сервер і вхід | Оновлення |
+|---|---|---|---|
+| для власного сервера | `npm run build:win`, випуск `npm run release:win` | `mynote-sync`, `mynote` | `mynote…/updates/` (з `public/updates/`) |
+| для всіх | `npm run build:win:public`, випуск `npm run release:win:public` | `mnemos-note-sync`, `mnemos-note-app` | `mnemos-note-app…/updates/` (з `public-updates/`) |
+
+Публічні адреси записані в `scripts/public-config.mjs` і `src-tauri/tauri.public.conf.json`. Обидві збірки підписуються одним ключем і мають один ідентифікатор, тож одна замінює іншу.
 
 ## Як працює автооновлення Windows
 - Застосунок завантажує `https://mynote.mvoron.workers.dev/updates/latest.json`. Там записано найновішу версію, адресу повного інсталятора та його підпис.

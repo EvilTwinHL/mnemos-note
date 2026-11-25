@@ -1,3 +1,7 @@
+## 0.22.0 «Logos» · 25.11.2026 (web part 0.45.1)
+- Voice recordings in notes, end-to-end encryption, quick note and other changes from web 0.42–0.45.
+- Separate installers for your own server and the public one: sign-in, sync and updates go to each build’s server.
+
 ## 0.21.0 «Athena» · 24.11.2026 (web part 0.41.0)
 - English interface and a language choice (web part 0.41.0 interface).
 
