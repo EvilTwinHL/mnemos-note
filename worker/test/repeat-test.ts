@@ -1,5 +1,6 @@
 // Перевірка повторів подій: кожні N днів/тижнів/місяців/років, дні тижня, кінець за датою чи кількістю.
 // Запуск: npx tsx worker/test/repeat-test.ts
+import './uk-env'
 import { applyPreset, describeRepeat, matches, parseIso, presetOf, type RepeatRule } from '../../src/modules/diary/repeat'
 
 let failed = 0

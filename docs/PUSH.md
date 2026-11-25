@@ -2,7 +2,7 @@
 
 Reminders fire on a device only while the app is open. With Web Push the **server** sends the reminder at the right time, even when the app is closed (on iPhone: iOS 16.4+, the app added to the Home Screen).
 
-How it works: the server keeps a `reminders` row for every note with an unfired reminder and a `push_subs` row for every device that turned push on. A cron trigger (every minute) sends the notifications; they are end-to-end encrypted for the device (RFC 8291) and signed with your VAPID key.
+How it works: the server keeps a `reminders` row for every note with an unfired reminder and a `push_subs` row for every device that turned push on. A cron trigger runs every minute, picks up the reminders due before the next run and waits for the exact second before sending (server 0.11.2+); they are end-to-end encrypted for the device (RFC 8291) and signed with your VAPID key.
 
 ## Set up on your own server
 
@@ -19,5 +19,7 @@ In the app: Settings → Notifications → "Turn push on for this device". On iP
 
 ## Limits
 
-- Only note reminders are sent by the server. Reminders of diary events still fire while the app is open.
+- The server sends note reminders and the upcoming reminders of diary events (the app uploads them while it is open, so events added on another device appear after that device syncs).
+- Delivery through Google/Apple and the phone's power saving can still add a delay.
+- With end-to-end encryption the notification carries a generic text.
 - The free Cloudflare plan allows cron triggers; one run per minute is far below the limits.

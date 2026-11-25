@@ -37,28 +37,21 @@ Without a server the app works fully offline on one device, so you can develop m
 Before a pull request:
 
 ```bash
-npm run check          # type checks (svelte-check + tsc); a few known errors exist, see issues: do not add new ones
+npm run check          # type checks (svelte-check + tsc): must report 0 errors
+npm test               # tests
 npm run build          # production build (must pass)
 ```
 
 ### Tests
 
-Tests are plain scripts in `worker/test/`. The ones that need no server:
+Tests are plain scripts in `worker/test/`. `npm test` runs all those that need no server (merge, CRDT, encryption, password lock, repeating events, iCalendar, search, Markdown, MD5, Web Push); CI runs the build, the type check and these tests on every pull request.
 
 ```bash
-npx tsx worker/test/merge-test.ts
-npx tsx worker/test/client-crdt-test.ts
-npx tsx worker/test/e2e-test.ts
-npx tsx worker/test/lock-test.ts
-npx tsx worker/test/repeat-test.ts
-npx tsx worker/test/ics-test.ts
-npx tsx worker/test/search-test.ts
-npx tsx worker/test/md-render-test.ts
-npx tsx worker/test/md5-test.ts
-npx tsx worker/test/webpush-test.ts
+npm test
+npx tsx worker/test/merge-test.ts   # a single one
 ```
 
-Each prints `ok` lines and ends with a success message (or fails). Tests that talk to a local server (`sync-test.ts`, `profiles-test.mjs`, `auth-test.mjs`) need `wrangler dev --local`; `worker/test/run-profiles.ps1` shows how the profile tests are run on Windows. If you add behaviour, add a test next to the existing ones.
+Tests that talk to a local server (`sync-test.ts`, `profiles-test.mjs`, `auth-test.mjs`) need `wrangler dev --local`; `worker/test/run-profiles.ps1` shows how the profile tests are run on Windows. If you add behaviour, add a test next to the existing ones (and to the list in `scripts/test.mjs`).
 
 ### Running your own server
 
@@ -90,7 +83,7 @@ Useful reading: [docs/CORE.md](docs/CORE.md) (core), [docs/SYNC.md](docs/SYNC.md
 
 ## Releases (maintainers)
 
-Releases are made in batches by the maintainer. Tag `vX.Y.Z` to build Windows and Linux installers in GitHub Actions. Required repository secrets: `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` (update-signing key from `npx tauri signer generate`).
+Releases are made in batches by the maintainer, built and published locally (see [docs/VERSIONING.md](docs/VERSIONING.md)); GitHub releases are tagged `web-X.Y.Z`. A `vX.Y.Z` tag would start the installer workflow, which needs the repository secrets `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` (not set up yet).
 
 ## License
 

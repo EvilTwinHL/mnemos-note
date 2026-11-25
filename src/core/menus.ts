@@ -581,9 +581,9 @@ export function profileMenuItems(): MenuItem[] {
   const info = syncInfo()
   const items: MenuItem[] = [
     { head: true, label: account.id ? account.email || tt('Профіль') : app.profile.name.trim() || tt('Мій профіль') },
-    { label: tt('Налаштування'), icon: 'gear', run: () => (app.settingsOpen = 'view') },
-    { label: tt('Синхронізація'), icon: 'restore', tag: info.label, run: () => (app.syncOpen = true) },
-    { label: tt('Модулі'), icon: 'module', kbd: 'Ctrl+,', run: () => (app.modulesOpen = true) },
+    { label: tt('Налаштування'), icon: 'gear', run: () => void (app.settingsOpen = 'view') },
+    { label: tt('Синхронізація'), icon: 'restore', tag: info.label, run: () => void (app.syncOpen = true) },
+    { label: tt('Модулі'), icon: 'module', kbd: 'Ctrl+,', run: () => void (app.modulesOpen = true) },
     { sep: true },
     { label: tt('Імпорт…'), icon: 'restore', run: () => importDialog() },
     { label: tt('Імпорт папки (Obsidian)…'), icon: 'folder', run: () => importDialog(true) },
@@ -591,20 +591,20 @@ export function profileMenuItems(): MenuItem[] {
       label: tt('Експорт'),
       icon: 'save',
       children: [
-        ...formatItems((fmt) => exportZip(fmt)).map((i) => ({ ...i, label: tt('Усі нотатки: {label}', { label: i.label }) })),
+        ...formatItems((fmt) => exportZip(fmt)).map((i) => ({ ...i, label: tt('Усі нотатки: {label}', { label: i.label ?? '' }) })),
         { sep: true },
         { label: tt('Резервна копія (JSON)'), icon: 'archive', run: () => safely(exportJson) },
       ],
     },
     { sep: true },
-    { label: tt('Профіль…'), icon: 'pencil', run: () => (app.settingsOpen = 'profile') },
-    ...(account.admin ? [{ label: tt('Адміністрування…'), icon: 'sliders', run: () => (app.settingsOpen = 'admin') }] : []),
+    { label: tt('Профіль…'), icon: 'pencil', run: () => void (app.settingsOpen = 'profile') },
+    ...(account.admin ? [{ label: tt('Адміністрування…'), icon: 'sliders', run: () => void (app.settingsOpen = 'admin') }] : []),
     account.id
       ? { label: tt('Вийти з профілю'), icon: 'close', run: async () => {
           if (await confirmBox(tt('Вийти з профілю? Нотатки профілю лишаться на цьому пристрої й знову підтягнуться, коли ви увійдете.'), { ok: tt('Вийти') })) await signOut()
         } }
-      : { label: tt('Увійти через Google…'), icon: 'restore', run: () => (app.syncOpen = true) },
-    { label: tt('Про застосунок'), icon: 'info', run: () => (app.settingsOpen = 'about') },
+      : { label: tt('Увійти через Google…'), icon: 'restore', run: () => void (app.syncOpen = true) },
+    { label: tt('Про застосунок'), icon: 'info', run: () => void (app.settingsOpen = 'about') },
   ]
   return items
 }

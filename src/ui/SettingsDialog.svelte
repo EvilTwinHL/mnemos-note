@@ -41,6 +41,7 @@
       page = 'detail'
     }
   })
+  let q = $state('')
   const optional = $derived(registry.list.filter((m) => !m.core))
   // Підключені (увімкнені) модулі: окремі пункти під «Про застосунок»
   const connected = $derived(optional.filter((m) => registry.enabled[m.id]))
@@ -48,7 +49,6 @@
   const title = $derived(curMod ? curMod.name : q.trim() ? tt('Пошук') : (SECTIONS.find((s) => s.id === cur)?.label ?? tt('Налаштування')))
 
   // Пошук налаштувань: за назвою й описом пунктів та модулів
-  let q = $state('')
   const INDEX = [
     { s: 'profile', t: tt('Акаунт, вхід через Google, вихід'), k: tt('профіль google гугл вхід вийти акаунт') },
     { s: 'profile', t: tt('Ім\'я'), k: tt('імя ім\'я name') },

@@ -15,7 +15,7 @@ import { AuthError, googleEnabled, verifyGoogleIdToken, type GoogleEnv, type Goo
 import { clampStamp, mergeNote, stamp, type Entity } from './merge'
 
 /** Версія сервера й опис змін: docs/CHANGELOG-server.md. Змінюйте разом із журналом. */
-const SERVER_VERSION = '0.11.1'
+const SERVER_VERSION = '0.11.2'
 const SERVER_NAME = 'Mnemos Note sync'
 
 import { sendPush, type VapidKeys } from './webpush'
@@ -999,18 +999,29 @@ async function pushEvents(req: Request, env: Env, owner: string): Promise<Respon
   return json({ ok: true, count: rows.length })
 }
 
-/** Таймер (щохвилини): надсилає push про нагадування, час яких настав. Пропущені понад добу не надсилаються */
+/**
+ * Таймер (щохвилини): надсилає push про нагадування. Бере й ті, чий час настане до наступного запуску, і чекає
+ * точної секунди (очікування не витрачає процесорний час). Пропущені понад добу не надсилаються.
+ */
+const PUSH_HORIZON = 55_000
 async function sendDueReminders(env: Env): Promise<void> {
   const vapid = vapidOf(env)
   if (!vapid) return
   const now = Date.now()
-  const due = (await env.DB.prepare('SELECT owner, note_id, at, title FROM reminders WHERE at <= ?1 ORDER BY at LIMIT 100').bind(now).all()).results as {
+  const due = (await env.DB.prepare('SELECT owner, note_id, at, title FROM reminders WHERE at <= ?1 ORDER BY at LIMIT 100').bind(now + PUSH_HORIZON).all()).results as {
     owner: string
     note_id: string
     at: number
     title: string
   }[]
   for (const r of due) {
+    const wait = r.at - Date.now()
+    if (wait > 0) {
+      await new Promise((done) => setTimeout(done, wait))
+      // Поки чекали, нагадування могли скасувати чи перенести
+      const still = await env.DB.prepare('SELECT 1 FROM reminders WHERE owner = ?1 AND note_id = ?2 AND at = ?3').bind(r.owner, r.note_id, r.at).first()
+      if (!still) continue
+    }
     if (now - r.at < 86_400_000) {
       const subs = (await env.DB.prepare('SELECT endpoint, p256dh, auth FROM push_subs WHERE owner = ?1').bind(r.owner).all()).results as {
         endpoint: string
