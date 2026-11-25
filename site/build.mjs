@@ -12,7 +12,7 @@ const CFG = {
   name: 'Mnemos Note',
   appUrl: 'https://mnemos-note-app.mvoron.workers.dev', // публічна веб-версія (кнопка «Спробувати»)
   githubUrl: 'https://github.com/EvilTwinHL/mnemos-note', // коли з'явиться репозиторій, вкажіть адресу: з'являться кнопки GitHub
-  winUrl: 'https://mynote.mvoron.workers.dev/updates/Mnemos-Note-setup.exe', // інсталятор Windows: стала адреса, її оновлює scripts/publish-update.mjs
+  winUrl: 'https://mnemos-note-app.mvoron.workers.dev/updates/Mnemos-Note-setup.exe', // інсталятор Windows: стала адреса, її оновлює scripts/publish-update.mjs
   siteUrl: '', // адреса сайту для канонічних посилань, коли буде відома
 }
 

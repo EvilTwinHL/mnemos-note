@@ -19,7 +19,7 @@ Write in a fast Markdown editor, keep everything on your own device, and sync th
 - **Modules:** diary, board, templates and more; switch them on and off.
 - **Private by design:** your server, your database. Optional per-note password encryption.
 - **Installable:** PWA for iPhone/Android/desktop browsers, native app for Windows (Tauri, auto-update).
-- **Windows download:** [Mnemos-Note-setup.exe](https://mynote.mvoron.workers.dev/updates/Mnemos-Note-setup.exe). It has no paid developer certificate yet, so Windows SmartScreen may warn: click “More info” → “Run anyway”. The app updates itself.
+- **Windows download:** [Mnemos-Note-setup.exe](https://mnemos-note-app.mvoron.workers.dev/updates/Mnemos-Note-setup.exe). It has no paid developer certificate yet, so Windows SmartScreen may warn: click “More info” → “Run anyway”. The app updates itself.
 
 ## Quick start (development)
 
