@@ -1,25 +1,27 @@
-# Модулі Mnemos Note
+# Mnemos Note modules
 
-## Як працює модуль
-Файл або тека в `src/modules/`, що експортує `ModuleDef` і реєструється в `src/modules/index.ts`. Модуль отримує `ctx`, дані нотаток зберігає в `note.meta[id]`. Вимкнений модуль нічого не лишає в інтерфейсі, дані лишаються.
+🇺🇦 [Українська версія](MODULES.uk.md)
 
-Точки підключення (`src/core/modules.svelte.ts`): інструмент (`addTool`), команда палітри, кнопка панелі редагування, пункти меню нотатки, виділення й теки, джерело нової нотатки, панель над текстом, чип властивостей, рядок статусу, секція «Відомостей», вікно поверх, підсвічування в тексті. Події: `app:ready`, `note:created|updated|opened|trashed|restored|deleted`. Налаштування модуля: властивість `settings` (компонент) і `onUserEnable`.
+## How a module works
+A file or folder in `src/modules/` that exports a `ModuleDef` and is registered in `src/modules/index.ts`. The module receives `ctx` and keeps note data in `note.meta[id]`. A disabled module leaves nothing in the interface; its data stays.
 
-## Вбудовані
-| Модуль | Що робить |
+Extension points (`src/core/modules.svelte.ts`): tool (`addTool`), palette command, editor toolbar button, menu items for a note, a selection and a folder, source of a new note, panel above the text, property chip, status item, section of the details panel, overlay window, highlighting in the text. Events: `app:ready`, `note:created|updated|opened|trashed|restored|deleted`. Module settings: the `settings` property (a component) and `onUserEnable`.
+
+## Built in
+| Module | What it does |
 |---|---|
-| **Чиста вставка** (`paste-clean`, завжди ввімкнений) | Вставка з буфера без невидимих символів і зайвих пробілів; «Очистити текст нотатки». |
-| **Лічильник слів** (`word-count`, завжди) | Слова, символи, час читання. |
-| **Синхронізація** (`sync`, завжди) | Команди синхронізації та вікно профілю. |
-| **Щоденник** (`diary`) | Сторінка на день, події з повторами й нагадуваннями, групи, календарі iCalendar і свята (лише читання). За бажанням: трекери настрою та звичок, огляд тижня, курс НБУ, погода (Open-Meteo), друге місто з його часом. |
-| **Дошка** (`board`) | Нотатки картками в колонках. |
-| **Шаблони** (`templates`) | Нова нотатка чи тека з шаблону. |
+| **Clean paste** (`paste-clean`, always on) | Pastes from the clipboard without invisible characters and extra spaces; “Clean up the note text”. |
+| **Word count** (`word-count`, always on) | Words, characters, reading time. |
+| **Sync** (`sync`, always on) | Sync commands and the profile window. |
+| **Diary** (`diary`) | A page per day, repeating events and reminders, groups, iCalendar feeds and holidays (read only). Optional: mood and habit trackers, week review, NBU exchange rates, weather (Open-Meteo), a second city with its time. |
+| **Board** (`board`) | Notes as cards in columns. |
+| **Templates** (`templates`) | A new note or folder from a template. |
 
-## Ідеї (не обіцянки)
-Переклад поруч з оригіналом, вхідна скринька (Telegram, пошта, веб-кліпер), режим розбору, пакетні дії, пошук дублікатів, AI (теги, виклад, семантичний пошук), OCR і транскрибування, плагіни спільноти.
+## Ideas (not promises)
+Translation side by side with the original, an inbox (Telegram, e-mail, web clipper), a triage mode, batch actions, duplicate finder, AI (tags, summaries, semantic search), OCR and transcription, community plugins.
 
-## Принципи
-- Кожен модуль окремий і вимикається без наслідків для даних.
-- Дані лишаються в Markdown та JSON: їх завжди можна вивантажити.
-- Нова функція додається, коли її справді бракує.
-- Звернення до сторонніх сервісів вмикає людина, і видно, що саме надсилається.
+## Principles
+- Every module is separate and can be switched off without losing data.
+- Data stays in Markdown and JSON: you can always take it out.
+- A feature is added when it is really missed.
+- Calls to third-party services are switched on by the person, and it is clear what is sent.

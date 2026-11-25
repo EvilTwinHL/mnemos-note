@@ -1,38 +1,40 @@
-# Ядро Mnemos Note
+# Mnemos Note core
 
-Правило відбору: у ядро потрапляє те, що (1) змінює формат даних або синхронізацію, (2) потрібне в кожній нотатці щодня, (3) є фундаментом для модулів. Усе інше це модулі (див. [MODULES.md](MODULES.md)).
+🇺🇦 [Українська версія](CORE.uk.md)
 
-## Нотатка
-- Поля: id, заголовок (необов'язковий), текст (Markdown одним шматком), створено, змінено, джерело, теги, тека (одна), мова, значок, закріплено, улюблене, архівовано, видалено (кошик), **meta**.
-- `meta[idМодуля]` це власний простір модуля: дані живуть у самій нотатці й синхронізуються разом з нею.
-- Дії: створити, редагувати (автозбереження), дублювати, у кошик, відновити, видалити остаточно, захистити паролем, поділитися посиланням.
+What goes into the core: things that (1) change the data format or sync, (2) are needed in every note every day, (3) are a foundation for modules. Everything else is a module (see [MODULES.md](MODULES.md)).
 
-## Швидке додавання
-- Кнопка, Alt+N (нова нотатка), Alt+Shift+N (швидка нотатка), вставка з буфера. На телефоні довге натискання на «+».
+## Note
+- Fields: id, title (optional), text (one Markdown string), created, updated, source, tags, folder (one), language, icon, pinned, favorite, archived, deleted (trash), **meta**.
+- `meta[moduleId]` is a module's own space: the data lives inside the note and syncs with it.
+- Actions: create, edit (autosave), duplicate, move to trash, restore, delete for good, protect with a password, share by link.
 
-## Організація
-- Теки будь-якої глибини з кольорами й значками, перетягування. Видаляючи непорожню теку, обирають: лише теку (вміст піднімається вище) чи теку з умістом (нотатки в кошик).
-- Теги (також вкладені), закріплені, улюблені, архів. Сортування за зміною, створенням чи назвою.
+## Quick capture
+- Button, Alt+N (new note), Alt+Shift+N (quick note), paste from clipboard. On a phone: long press on “+”.
 
-## Редактор
-- Markdown з форматуванням на льоту (Tiptap): заголовки, списки, чеклісти, таблиці, цитати, код, посилання.
-- Внутрішні посилання `[[Назва нотатки]]`, пошук і заміна в нотатці (Ctrl+F), історія версій.
-- Картинки (стискаються, до ~1 МБ) та аудіозаписи (до 5 хвилин): у тексті посилання `![…](mn:ID)`, самі файли зберігаються окремо.
+## Organization
+- Folders of any depth with colors and icons, drag and drop. Deleting a non-empty folder asks: the folder only (contents move up) or the folder with its contents (notes go to the trash).
+- Tags (also nested), pinned, favorites, archive. Sorting by modification, creation or title.
 
-## Пошук і навігація
-- Локальний пошук за назвою, текстом, тегами й джерелом з фільтрами (`#тег`, `тека:…`, `є:чекліст`, `змінено:7д`).
-- Командна палітра Ctrl+K: перехід до нотатки та всі команди, зокрема команди модулів.
+## Editor
+- Markdown formatted as you type (Tiptap): headings, lists, checklists, tables, quotes, code, links.
+- Internal links `[[Note title]]`, find and replace in a note (Ctrl+F), version history.
+- Pictures (compressed to about 1 MB) and voice recordings (up to 5 minutes): the text holds a link `![…](mn:ID)`, the files are stored separately.
 
-## Сховище, синхронізація, захист
-- IndexedDB (`storage.ts`, версія схеми 2), працює офлайн. Записи про видалення (tombstones) для синхронізації.
-- Профілі зі входом Google, злиття правок CRDT, наскрізне шифрування за бажанням: [SYNC.md](SYNC.md), [ENCRYPTION.md](ENCRYPTION.md).
+## Search and navigation
+- Local search over title, text, tags and source with filters (`#tag`, `тека:…` folder, `є:чекліст` has checklist, `змінено:7д` changed in 7 days).
+- Command palette Ctrl+K: jump to a note and run any command, including module commands.
 
-## Імпорт та експорт
-- Експорт нотатки (.md, .txt, .docx), усіх нотаток ZIP (дерево тек), резервна копія JSON.
-- Імпорт: .md, .txt, .html, .docx, копія JSON; теки Obsidian; вивантаження Google Keep, Evernote, Notion, Apple Notes.
+## Storage, sync, protection
+- IndexedDB (`storage.ts`, schema version 2), works offline. Deletions are recorded as tombstones for sync.
+- Profiles with Google sign-in, CRDT merging, optional end-to-end encryption: [SYNC.md](SYNC.md), [ENCRYPTION.md](ENCRYPTION.md).
 
-## Налаштування
-- Тема, шрифти, мова (українська, англійська), сповіщення, дані, модулі. Налаштування профілю синхронізуються.
+## Import and export
+- Export one note (.md, .txt, .docx), all notes as ZIP (folder tree), JSON backup.
+- Import: .md, .txt, .html, .docx, JSON backup; Obsidian folders; Google Keep, Evernote, Notion and Apple Notes exports.
 
-## Поки немає
-- Автоматичних резервних копій, автоочищення кошика, виділення кількох нотаток, збережених пошуків, прикріплення будь-яких файлів, експорту в PDF.
+## Settings
+- Theme, fonts, language (Ukrainian, English), notifications, data, modules. Profile settings sync.
+
+## Not there yet
+- Automatic backups, emptying the trash automatically, selecting several notes, saved searches, attaching arbitrary files, PDF export.

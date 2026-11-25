@@ -1,37 +1,39 @@
-# Дизайн Mnemos Note: що реалізовано
+# Mnemos Note design: what is implemented
 
-Джерело: дизайн-полотно «Mnemos Note — дизайн інтерфейсу» (система «Папір» і «Чорнило», пакет іконок «Бусина», екрани телефона й ПК, меню виділення, слоти модулів).
+🇺🇦 [Українська версія](DESIGN.uk.md)
 
-## Система
-- **Токени** у `src/app.css`: `--bg --fl --fl2 --bd --ink --ink2 --mk --onmk --inv --oninv --hv --dg --scr --sh --sh2`; для полів і кнопок `--cbd --cfield --cbtn` (контрастніші за фон картки). Світла «Папір», темна «Чорнило», тема «авто» стежить за системною.
-- **Шрифти:** Inter за замовчуванням (на вибір Source Sans, Golos Text, системний, Onest); для нотаток як в інтерфейсі або Literata. Усі встановлені локально, працюють офлайн.
-- **Вікна:** підтвердження й запити тексту лише власні (`core/ask.svelte.ts`), без системних confirm/prompt/alert.
-- **Іконки «Бусина»:** `src/ui/icons.ts` + `Icon.svelte`.
-- **Палітра колекцій:** `src/core/hues.ts` (8 відтінків, у темній темі показується їхній темний відповідник).
-- **Принцип:** острівці замість смуг, один м'який акцент, радіуси 8 / 12 / 20 / 28, рух 160 мс, `prefers-reduced-motion`.
+Source: the “Mnemos Note — interface design” canvas (the “Paper” and “Ink” system, the “Busyna” icon set, phone and desktop screens, selection menu, module slots).
 
-## Оболонки
-| Оболонка | Умова | Файли |
+## System
+- **Tokens** in `src/app.css`: `--bg --fl --fl2 --bd --ink --ink2 --mk --onmk --inv --oninv --hv --dg --scr --sh --sh2`; for fields and buttons `--cbd --cfield --cbtn` (they stand out from the card behind them). Light “Paper”, dark “Ink”, “auto” follows the system.
+- **Fonts:** Inter by default (or Source Sans, Golos Text, system, Onest); notes use the interface font or Literata. All are bundled and work offline.
+- **Windows and prompts:** only the app's own (`core/ask.svelte.ts`), no system confirm/prompt/alert.
+- **Icons:** `src/ui/icons.ts` + `Icon.svelte`.
+- **Folder palette:** `src/core/hues.ts` (the dark theme shows the dark counterpart).
+- **Principle:** islands instead of bars, one soft accent, radii 8 / 12 / 20 / 28, motion 160 ms, `prefers-reduced-motion`.
+
+## Shells
+| Shell | When | Files |
 |---|---|---|
-| Телефон | ширина до 900 px | `Phone.svelte`, `PhoneList`, `PhoneTree`, `PhoneEditor` |
-| ПК / браузер / Windows | від 900 px | `Desktop.svelte`, `DeskSidebar`, `DeskList`, `DeskEditor` |
+| Phone | width up to 900 px | `Phone.svelte`, `PhoneList`, `PhoneTree`, `PhoneEditor` |
+| Desktop / browser / Windows | from 900 px | `Desktop.svelte`, `DeskSidebar`, `DeskList`, `DeskEditor` |
 
-Спільне: `EditorBody` (заголовок, мета, текст), `TreeNode` (дерево з лініями), `ContextMenu` (єдине меню), `SelectionBubble` (телефон), `DetailsPanel`, `Palette`, `ModulesDialog`, `Picker`, `EmojiPopover`.
+Shared: `EditorBody` (title, properties, text), `TreeNode`, `ContextMenu` (one menu everywhere), `SelectionBubble` (phone), `DetailsPanel`, `Palette`, `ModulesDialog`, `Picker`, `EmojiPopover`.
 
-## Меню виділення
-- Телефон: бульбашка під виділенням: вирізати, копіювати, вставити, «Зберегти ›» → Нотатка, .txt, .md, .docx.
-- ПК: контекстне меню (правий клік): буфер, формат, «Зберегти як…» (підменю), група «Модуль».
+## Selection menu
+- Phone: a bubble under the selection: cut, copy, paste, “Save ›” → note, .txt, .md, .docx.
+- Desktop: context menu (right click): clipboard, formatting, “Save as…” (submenu), a “Module” group.
 
-## Слоти модулів
-Панель (кнопка), Меню (пункт), Статус (чип), Відомості (секція), Палітра (команда). Видно до двох кнопок модулів на панелі, решта в меню «Ще». Модуль описує слот у `slots`.
+## Module slots
+Toolbar button, menu item, status chip, details section, palette command. Up to two module buttons are visible on the toolbar, the rest go to “More”.
 
-## Windows-застосунок (Tauri)
-- Папка `src-tauri/`: Tauri 2, вікно без системної смуги (`decorations: false`), та сама веб-частина, що й у браузері.
-- Власна смуга вікна `src/ui/TitleBar.svelte`: логотип, перетягування, згорнути, розгорнути, закрити. З'являється лише всередині Tauri (`__TAURI_INTERNALS__`).
-- Запуск у режимі розробки: `npm run tauri dev`. Збірка: `npm run tauri build -- --no-bundle` (лише exe) або `npm run tauri build -- --bundles nsis` (встановлювач).
-- Результат: `src-tauri/target/release/mynote.exe` і `src-tauri/target/release/bundle/nsis/`.
-- Збирається на Rust-цілі `x86_64-pc-windows-gnu` (MinGW). Під час лінкування є попередження про маніфест, на запуск воно не впливає.
+## Windows app (Tauri)
+- Folder `src-tauri/`: Tauri 2, a window without the system title bar (`decorations: false`), the same web part as in the browser.
+- Own title bar `src/ui/TitleBar.svelte`, shown only inside Tauri (`__TAURI_INTERNALS__`).
+- Development: `npm run tauri dev`. Build: `npm run tauri build -- --no-bundle` (exe only) or `-- --bundles nsis` (installer).
+- Output: `src-tauri/target/release/mynote.exe` and `src-tauri/target/release/bundle/nsis/`.
+- Built for the Rust target `x86_64-pc-windows-gnu` (MinGW). A manifest warning while linking does not affect the app.
 
-## Відхилення від полотна
-- Середній діапазон 600–900 px показує телефонну оболонку.
-- Порядок кнопок модулів поки не налаштовується.
+## Differences from the canvas
+- The 600–900 px range shows the phone shell.
+- The order of module buttons cannot be changed yet.

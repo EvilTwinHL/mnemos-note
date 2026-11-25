@@ -63,27 +63,27 @@ npx tsx worker/test/merge-test.ts   # один окремо
 |---|---|
 | `src/core/` | Сховище (`store.svelte.ts`), синхронізація (`sync.svelte.ts`), наскрізне шифрування (`e2e*.ts`), CRDT (`crdt*.ts`), редактор, пошук, переклад |
 | `src/ui/` | Компоненти Svelte: `Desktop*` і `Phone*` — два макети, діалоги, меню |
-| `src/modules/` | Додаткові модулі (щоденник, дошка, шаблони, …). API: [docs/MODULES.md](docs/MODULES.md) |
+| `src/modules/` | Додаткові модулі (щоденник, дошка, шаблони, …). API: [docs/MODULES.md](docs/MODULES.uk.md) |
 | `src/i18n/en.json` | Англійські рядки; ключ — український текст у коді |
 | `worker/src/` | Сервер синхронізації (Cloudflare Worker + D1); `worker/migrations/` — міграції бази |
 | `src-tauri/` | Оболонка для Windows/Linux (Tauri 2) |
 | `site/` | Генератор сайту (`site/build.mjs`, українською й англійською) |
 | `docs/` | Нотатки з дизайну, синхронізації, шифрування, push, версіонування, журнали змін |
 
-Корисно прочитати: [docs/CORE.md](docs/CORE.md) (ядро), [docs/SYNC.md](docs/SYNC.md) (синхронізація), [docs/DESIGN.md](docs/DESIGN.md) (принципи дизайну).
+Корисно прочитати: [docs/CORE.md](docs/CORE.uk.md) (ядро), [docs/SYNC.md](docs/SYNC.uk.md) (синхронізація), [docs/DESIGN.md](docs/DESIGN.uk.md) (принципи дизайну).
 
 ## Як ми працюємо
 
 - Невеликі зосереджені pull request з коротким описом проблеми й виправлення.
 - **Текст інтерфейсу** пишеться українською всередині `tt('…')` і перекладається через `src/i18n/en.json`. Додаючи рядок, додайте його англійський переклад у `scripts/i18n/en-extra.json` і запустіть `node scripts/i18n/merge.mjs` (`en.json` вручну не редагуємо). Не складайте речення з частин.
 - Необов'язкові можливості роблять **модулем** (`src/modules/`), а не частиною ядра.
-- Принципи дизайну в [docs/DESIGN.md](docs/DESIGN.md): компактно, спокійно, як рідний застосунок, однаково на всіх платформах.
-- Для всього, що помітять користувачі, додайте рядок у `docs/CHANGELOG-web.md` (і `.en.md`). Сервер і застосунок для Windows мають власні журнали та версії ([docs/VERSIONING.md](docs/VERSIONING.md)).
+- Принципи дизайну в [docs/DESIGN.md](docs/DESIGN.uk.md): компактно, спокійно, як рідний застосунок, однаково на всіх платформах.
+- Для всього, що помітять користувачі, додайте рядок у `docs/CHANGELOG-web.md` (і `.en.md`). Сервер і застосунок для Windows мають власні журнали та версії ([docs/VERSIONING.md](docs/VERSIONING.uk.md)).
 - Не додавайте в репозиторій секрети (`.dev.vars`, токени, ключі). Проблеми безпеки: [SECURITY.md](SECURITY.md).
 
 ## Випуски (для супровідника)
 
-Випуски робить супровідник партіями, збирає й публікує локально (див. [docs/VERSIONING.md](docs/VERSIONING.md)); релізи на GitHub мають теги `web-X.Y.Z`. Тег `vX.Y.Z` запустив би збірку інсталяторів у GitHub Actions, для якої потрібні секрети `TAURI_SIGNING_PRIVATE_KEY` і `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` (поки не налаштовані).
+Випуски робить супровідник партіями, збирає й публікує локально (див. [docs/VERSIONING.md](docs/VERSIONING.uk.md)); релізи на GitHub мають теги `web-X.Y.Z`. Тег `vX.Y.Z` запустив би збірку інсталяторів у GitHub Actions, для якої потрібні секрети `TAURI_SIGNING_PRIVATE_KEY` і `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` (поки не налаштовані).
 
 ## Ліцензія
 

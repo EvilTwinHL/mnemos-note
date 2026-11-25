@@ -1,129 +1,115 @@
-# Версії, журнали змін і випуск оновлень
+# Versions, changelogs and releases
 
-Веб-версія, Windows-застосунок і сервер синхронізації мають **окремі номери версій і окремі журнали**, бо зміни не завжди торкаються всіх.
+🇺🇦 [Українська версія](VERSIONING.uk.md)
 
-| Що | Де лежить версія | Журнал |
+The web app, the Windows app and the sync server have **separate version numbers and changelogs**, because a change does not always touch all three.
+
+| What | Where the version is | Changelog |
 |---|---|---|
-| Веб-частина (браузер, PWA, телефон) | `package.json` → `version` | `docs/CHANGELOG-web.md` |
-| Windows-застосунок (оболонка Tauri) | `src-tauri/tauri.conf.json` і `src-tauri/Cargo.toml` → `version` | `docs/CHANGELOG-windows.md` |
-| Сервер синхронізації (Worker) | `worker/src/index.ts` → `SERVER_VERSION` | `docs/CHANGELOG-server.md` |
+| Web part (browser, PWA, phone) | `package.json` → `version` | `docs/CHANGELOG-web.md` (`.en.md`) |
+| Windows app (Tauri shell) | `src-tauri/tauri.conf.json` and `src-tauri/Cargo.toml` → `version` | `docs/CHANGELOG-windows.md` (`.en.md`) |
+| Sync server (Worker) | `worker/src/index.ts` → `SERVER_VERSION` | `docs/CHANGELOG-server.md` (`.en.md`) |
 
-Windows-застосунок містить усередині веб-частину, тому в кожному записі його журналу вказано, яка версія веб-частини в ньому (`(веб-частина 0.8.0)`).
+The Windows app contains the web part, so every entry of its changelog says which web version is inside.
 
-## Правила нумерації (X.Y.Z)
-- **Z (виправлення):** лише помилки, нових функцій немає: 0.8.0 → 0.8.1.
-- **Y (нова функція):** щось нове або помітно змінене: 0.8.1 → 0.9.0.
-- **X** міняємо, коли зміниться формат даних так, що старі версії несумісні.
-- Змінилась лише веб-частина: піднімаємо веб-версію й розгортаємо веб. Windows-застосунок не чіпаємо, поки не збираємо новий інсталятор.
-- Змінилась оболонка Windows (Rust, вікно, інсталятор) або зібрано новий інсталятор: піднімаємо Windows-версію й записуємо, яка веб-частина всередині.
+## Numbering (X.Y.Z)
+- **Z:** fixes and small additions: 0.46.0 → 0.46.1.
+- **Y:** a major release, something new or noticeably changed: 0.46.1 → 0.47.0.
+- **X:** when the data format changes so that old versions are incompatible.
+- Only the web part changed: raise the web version and deploy the web. The Windows app is left alone until a new installer is built.
+- A new installer always gets a new Windows version, otherwise installed apps will not see it.
 
-## Кодові назви мажорних випусків
-**Мажорний** випуск той, у якому змінюється друге число версії (0.46.0). Він отримує назву зі списку нижче, і **ця назва лишається за всіма його виправленнями** (0.46.1, 0.46.3 теж Chronos).
-
-Назва завжди пишеться **латиницею**, в обох мовах, і стоїть у заголовку **кожного** запису журналу:
+## Codenames of major releases
+A **major** release changes the second number. It takes a name from the list below, and **the name stays for all its fixes** (0.46.1 and 0.46.3 are also Chronos). The name is always written in **Latin script** and appears in the heading of **every** changelog entry:
 
 ```
 ## 0.46.3 «Chronos» · 25.11.2026
 ```
 
-- Веб, Windows і сервер можуть мати різні назви; якщо випуск спільний, назва одна.
-- Беремо вільну назву зі списку, яка пасує до змісту, і записуємо, на що її витрачено.
-- Назви, видані до цього списку: **Agora** (веб, публічний сервер), **Delos** (веб 0.44 · сервер 0.10, шифрування).
+- Web, Windows and server may have different names; a shared release has one name.
+- Names given before this list: **Agora** (web, public server), **Delos** (web 0.44 · server 0.10, encryption).
 
-| № | Name | Назва | Використано |
-|---|---|---|---|
-| 1 | Athena | Афіна | Windows 0.21, англійський інтерфейс |
-| 2 | Apollo | Аполлон |  |
-| 3 | Hermes | Гермес | нагадування (Web Push) |
-| 4 | Mnemosyne | Мнемосіна | веб 0.40, нова назва |
-| 5 | Prometheus | Прометей |  |
-| 6 | Hephaestus | Гефест |  |
-| 7 | Artemis | Артеміда |  |
-| 8 | Hecate | Геката |  |
-| 9 | Atlas | Атлант |  |
-| 10 | Chronos | Хронос | веб 0.46 · Windows 0.23: щоденник (трекери, огляд тижня, погода) |
-| 11 | Hyperion | Гіперіон |  |
-| 12 | Perseus | Персей |  |
-| 13 | Odyssey | Одіссея |  |
-| 14 | Pegasus | Пегас |  |
-| 15 | Phoenix | Фенікс |  |
-| 16 | Cerberus | Цербер |  |
-| 17 | Logos | Логос | веб 0.45 · сервер 0.11 · Windows 0.22, аудіозаписи |
-| 18 | Sophia | Софія |  |
-| 19 | Aletheia | Алетея |  |
-| 20 | Ennoia | Енноя |  |
-| 21 | Noesis | Ноезис |  |
-| 22 | Kairos | Кайрос |  |
-| 23 | Arete | Аретé |  |
-| 24 | Eureka | Еврика |  |
-| 25 | Eidos | Ейдос |  |
-| 26 | Phronesis | Фронезис |  |
-| 27 | Metanoia | Метанойя |  |
-| 28 | Harmonia | Гармонія |  |
-| 29 | Alexandria | Александрія |  |
-| 30 | Athens | Афіни |  |
-| 31 | Delphi | Дельфи |  |
-| 32 | Pergamon | Пергам |  |
-| 33 | Papyrus | Папірус |  |
-| 34 | Tabula | Табула |  |
-| 35 | Amphora | Амфора |  |
-| 36 | Labyrinth | Лабіринт |  |
-| 37 | Minerva | Мінерва |  |
-| 38 | Jupiter | Юпітер |  |
-| 39 | Mercury | Меркурій |  |
-| 40 | Vesta | Веста |  |
+| # | Name | Used for |
+|---|---|---|
+| 1 | Athena | Windows 0.21, English interface |
+| 2 | Apollo |  |
+| 3 | Hermes | reminders (Web Push) |
+| 4 | Mnemosyne | web 0.40, new name |
+| 5 | Prometheus |  |
+| 6 | Hephaestus |  |
+| 7 | Artemis |  |
+| 8 | Hecate |  |
+| 9 | Atlas |  |
+| 10 | Chronos | web 0.46 · Windows 0.23: diary (trackers, week review, weather) |
+| 11 | Hyperion |  |
+| 12 | Perseus |  |
+| 13 | Odyssey |  |
+| 14 | Pegasus |  |
+| 15 | Phoenix |  |
+| 16 | Cerberus |  |
+| 17 | Logos | web 0.45 · server 0.11 · Windows 0.22, voice recordings |
+| 18 | Sophia |  |
+| 19 | Aletheia |  |
+| 20 | Ennoia |  |
+| 21 | Noesis |  |
+| 22 | Kairos |  |
+| 23 | Arete |  |
+| 24 | Eureka |  |
+| 25 | Eidos |  |
+| 26 | Phronesis |  |
+| 27 | Metanoia |  |
+| 28 | Harmonia |  |
+| 29 | Alexandria |  |
+| 30 | Athens |  |
+| 31 | Delphi |  |
+| 32 | Pergamon |  |
+| 33 | Papyrus |  |
+| 34 | Tabula |  |
+| 35 | Amphora |  |
+| 36 | Labyrinth |  |
+| 37 | Minerva |  |
+| 38 | Jupiter |  |
+| 39 | Mercury |  |
+| 40 | Vesta |  |
 
-## Порядок випуску
-1. Зміни в окремій гілці, пуш на GitHub із чернеткою pull request.
-2. Оновлюємо власний сервер, веб і власний інсталятор (кожен перевиданий інсталятор з новим номером), власник перевіряє.
-3. Після «в реліз»: злиття, публічний сервер (якщо змінювався), публічний веб та інсталятор, реліз на GitHub з тегом `web-X.Y.Z`.
+## Release order
+1. Changes on a separate branch, pushed to GitHub with a draft pull request.
+2. Update the author's own server, web app and own installer; the author checks.
+3. After approval: merge, public server (if it changed), public web app and installer, GitHub release tagged `web-X.Y.Z` (or `server-X.Y.Z`).
 
-Не випускаємо в публічне після кожної правки.
+Not every fix goes straight to the public.
 
-## Формат запису
+## Entry format
 ```
 ## 0.9.0 · 18.11.2026
-### Додано
+### Додано   (Added)
 - …
-### Змінено
+### Змінено  (Changed)
 - …
-### Виправлено
+### Виправлено  (Fixed)
 - …
 ```
-Нові версії пишуться **згори**. Журнали вбудовані в застосунок: меню налаштувань → «Про застосунок».
+New versions go **on top**. Changelogs are built into the app: “About” in the settings.
 
-## Як видати нову версію
-**Веб:**
-1. Підняти версію в `package.json`, дописати запис у `docs/CHANGELOG-web.md`.
-2. `npm run check`, потім `npm run deploy:web`.
-3. Користувачі отримують оновлення, коли оновлюють сторінку (сторінка завжди береться з мережі першою).
+## Publishing
+- **Web:** raise the version, add the changelog entry, `npm run check`, `npm test`, `npm run deploy:web`. Users get it when they reload.
+- **Windows:** raise the version in both files, add the entry, `npm run release:win` (builds the signed installer, puts it and `latest.json` into `public/updates/`, deploys). `npm run build:win` builds without publishing.
+- **Server:** raise `SERVER_VERSION`, add the entry, apply any migration, `npm run deploy:sync`. The version is shown at `/version`.
 
-**Windows (з автооновленням):**
-1. Підняти версію у `src-tauri/tauri.conf.json` і `src-tauri/Cargo.toml`, дописати запис у `docs/CHANGELOG-windows.md`.
-2. `npm run release:win`. Це робить усе підряд: збирає підписаний інсталятор, кладе його й `latest.json` у `public/updates/` і розгортає веб разом із файлами оновлення.
-3. Встановлені застосунки (від 0.5.0) побачать панель «Доступна нова версія» при наступному запуску (перевірка йде через ~5 секунд після старту й раз на 4 години).
-
-Окремо, якщо потрібно лише інсталятор без публікації: `npm run build:win` (файл: `src-tauri/target/release/bundle/nsis/Mnemos Note_<версія>_x64-setup.exe`).
-
-**Сервер синхронізації** (якщо змінювався `worker/`): підняти `SERVER_VERSION` у `worker/src/index.ts`, дописати запис у `docs/CHANGELOG-server.md`, потім `npm run deploy:sync` (після змін у `schema.sql` спершу застосувати схему, див. SYNC.md). Версію видно за адресою `/version` сервера й у «Про застосунок».
-
-## Два інсталятори Windows
-| Збірка | Команда | Сервер і вхід | Оновлення |
+## Two Windows installers
+| Build | Command | Server and sign-in | Updates |
 |---|---|---|---|
-| для власного сервера | `npm run build:win`, випуск `npm run release:win` | `mynote-sync`, `mynote` | `mynote…/updates/` (з `public/updates/`) |
-| для всіх | `npm run build:win:public`, випуск `npm run release:win:public` | `mnemos-note-sync`, `mnemos-note-app` | `mnemos-note-app…/updates/` (з `public-updates/`) |
+| for the author's own server | `npm run build:win`, release `npm run release:win` | `mynote-sync`, `mynote` | `mynote…/updates/` (from `public/updates/`) |
+| for everyone | `npm run build:win:public`, release `npm run release:win:public` | `mnemos-note-sync`, `mnemos-note-app` | `mnemos-note-app…/updates/` (from `public-updates/`) |
 
-Публічні адреси записані в `scripts/public-config.mjs` і `src-tauri/tauri.public.conf.json`. Обидві збірки підписуються одним ключем і мають один ідентифікатор, тож одна замінює іншу.
+Public addresses are in `scripts/public-config.mjs` and `src-tauri/tauri.public.conf.json`. Both builds use one signing key and one identifier, so one replaces the other.
 
-## Як працює автооновлення Windows
-- Застосунок завантажує `…/updates/latest.json` зі свого хоста (див. таблицю вище). Там записано найновішу версію, адресу повного інсталятора та його підпис.
-- Якщо версія новіша за встановлену, показується панель; після «Оновити» застосунок завантажує інсталятор, **перевіряє підпис відкритим ключем, вбудованим у застосунок**, закриває себе, ставить нову версію поверх і запускається знову. Нотатки не чіпаються.
-- Інсталятор завжди повний, тому оновлення **кумулятивне**: застарілий застосунок (від 0.5.0) одразу стрибає на останню версію, проміжні ставити не треба.
-- Версії до 0.5.0 автооновлення не мають: 0.5.0 ставиться вручну один раз.
+## How auto-update works
+- The app reads `…/updates/latest.json` from its host: newest version, installer address and signature. It checks about 5 s after start and every 4 hours.
+- If newer, a banner appears; after “Update” the app downloads the installer, **verifies the signature with the public key built into the app**, closes, installs over itself and restarts. Notes are not touched.
+- The installer is always complete, so an old app (from 0.5.0) jumps straight to the latest version.
 
-## Ключ підпису (важливо)
-- Пара ключів лежить **поза проєктом**: `%USERPROFILE%\.tauri\mynote.key` (приватний), `mynote.key.pub` (відкритий, він уже вбудований у `tauri.conf.json`), `mynote.key.pass` (пароль).
-- **Не губіть і нікому не передавайте приватний ключ та пароль.** Без них неможливо випустити оновлення, яке приймуть уже встановлені застосунки; доведеться ставити нову версію вручну. Зробіть резервну копію цієї папки.
-- Файли оновлень у `public/updates/` (інсталятор, `latest.json`) публічні, у них немає секретів.
-
-Де видно версію: у веб-версії й у Windows-застосунку: меню налаштувань → «Про застосунок»; у Windows-застосунку також у смузі вікна; у назві файла інсталятора.
+## Signing key (important)
+- The key pair is kept **outside the project**: `%USERPROFILE%\.tauri\mynote.key` (private), `.pub` and `.pass`.
+- **Do not lose or share the private key and password.** Without them no update can be released that installed apps will accept. Keep a backup.
+- Files in `public/updates/` are public and contain no secrets.
