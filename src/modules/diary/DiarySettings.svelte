@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { confirmBox } from '../../core/ask.svelte'
   import { tt } from '../../core/i18n'
   import { HUES, hueFor } from '../../core/hues'
   import { app, menuAt } from '../../core/store.svelte'
@@ -47,8 +48,8 @@
   function pickColor(e: MouseEvent & { currentTarget: HTMLElement }, id: string, current: string) {
     menuAt(e.currentTarget, [{ swatches: HUES.map((h) => h.light), current, onSwatch: (hex) => recolorGroup(id, hex) }])
   }
-  function remove(id: string, n: string) {
-    if (confirm(tt('Видалити групу «{n}»? Події лишаться, але втратять колір групи.', { n }))) removeGroup(id)
+  async function remove(id: string, n: string) {
+    if (await confirmBox(tt('Видалити групу «{n}»? Події лишаться, але втратять колір групи.', { n }), { ok: tt('Видалити'), danger: true })) removeGroup(id)
   }
 </script>
 

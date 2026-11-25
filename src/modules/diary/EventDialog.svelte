@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { confirmBox, promptBox } from '../../core/ask.svelte'
   import { tt, LOCALE } from '../../core/i18n'
   import { tick, untrack } from 'svelte'
   import { ensureNotifyPermission } from '../../core/reminders'
@@ -84,8 +85,8 @@
   const linked = $derived(ev.noteId ? app.notes.find((n) => n.id === ev.noteId && n.deletedAt === null) : undefined)
   const kindLabel = $derived(KINDS.find((k) => k.key === ev.kind)?.label ?? tt('Подія'))
 
-  function newGroup() {
-    const name = prompt(tt('Назва нової групи (наприклад, «Навчання»):'))
+  async function newGroup() {
+    const name = await promptBox(tt('Назва нової групи (наприклад, «Навчання»):'))
     if (!name?.trim()) return
     const g = addGroup(name, HUES[glist.length % HUES.length].light)
     if (g) ev.group = g.id
@@ -145,8 +146,14 @@
     diaryUi.event = { ...st, view: true }
   }
 
-  function remove() {
-    if (st?.noteId && !st.isNew && confirm(tt('Видалити «{title}»?{n}', { title: ev.title, n: ev.repeat ? tt(' Разом з усіма повторами.') : '' }))) removeEvent(st.noteId, ev.id)
+  async function remove() {
+    const noteId = st?.noteId
+    const id = ev.id
+    if (noteId && !st?.isNew) {
+      // Скасували: вікно події лишається відкритим
+      if (!(await confirmBox(tt('Видалити «{title}»?{n}', { title: ev.title, n: ev.repeat ? tt(' Разом з усіма повторами.') : '' }), { ok: tt('Видалити'), danger: true }))) return
+      removeEvent(noteId, id)
+    }
     close()
   }
 

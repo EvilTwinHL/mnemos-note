@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { confirmBox } from '../core/ask.svelte'
   import { tt } from '../core/i18n'
   import type { Editor } from '@tiptap/core'
   import { onMount, tick } from 'svelte'
@@ -72,7 +73,7 @@
     const target = findNoteByTitle(title)
     if (target) return openNote(target.id)
     const here = app.notes.find((n) => n.id === id)
-    if (confirm(tt('Нотатки «{title}» ще немає. Створити?', { title }))) openNote(createNote({ title, collectionId: here?.collectionId }).id)
+    void confirmBox(tt('Нотатки «{title}» ще немає. Створити?', { title }), { ok: tt('Створити') }).then((ok) => ok && openNote(createNote({ title, collectionId: here?.collectionId }).id))
   }
 
   function mountEditor(createEditor: typeof import('../core/tiptap').createEditor): Editor {

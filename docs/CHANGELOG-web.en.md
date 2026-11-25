@@ -1,3 +1,8 @@
+## 0.46.1 «Chronos» · 25.11.2026
+### Fixed
+- Confirmations, name prompts and messages now use the app’s own dialogs instead of system ones (most visible in the Windows app).
+- “Delete” in the event window no longer closes it when you cancel.
+
 ## 0.46.0 «Chronos» · 25.11.2026
 ### Added
 - Diary: mood tracker and habit tracker (turned on in the diary settings).

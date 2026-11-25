@@ -1,4 +1,5 @@
 // Вбудовані команди для командної палітри (Ctrl+K). Модулі додають свої через registry.
+import { alertBox } from './ask.svelte'
 import { openFind } from './editing.svelte'
 import { exportJson, exportNote, exportZip } from './transfer'
 import { importDialog, safely } from './menus'
@@ -39,7 +40,7 @@ export function coreCommands(): Command[] {
       title: tt('Дублювати поточну нотатку'),
       icon: 'copy2',
       run: () => {
-        if (!app.selectedId) return alert(tt('Спершу відкрийте нотатку.'))
+        if (!app.selectedId) return void alertBox(tt('Спершу відкрийте нотатку.'))
         const copy = duplicateNote(app.selectedId)
         if (copy) openNote(copy.id)
       },

@@ -1,6 +1,7 @@
 // Дії над текстом редактора: форматування, буфер обміну, скасування.
 // Редактор показує текст «як у Word» (жирний, чекбокси, списки видно одразу), а в нотатці він
 // зберігається як Markdown: так його легко переносити в інші програми й синхронізувати.
+import { promptBox } from './ask.svelte'
 import type { Editor, JSONContent } from '@tiptap/core'
 import type { EditorApi } from './modules.svelte'
 import { app, createNote, notify } from './store.svelte'
@@ -207,11 +208,11 @@ export const tableDeleteRow = () => run((c) => c.deleteRow())
 export const tableDeleteCol = () => run((c) => c.deleteColumn())
 export const tableDelete = () => run((c) => c.deleteTable())
 
-export function insertLink() {
+export async function insertLink() {
   const e = ed.editor
   if (!e) return
   const prev = (e.getAttributes('link').href as string | undefined) ?? 'https://'
-  const url = prompt(tt('Адреса посилання (порожньо, щоб прибрати):'), prev)
+  const url = await promptBox(tt('Адреса посилання (порожньо, щоб прибрати):'), prev)
   if (url === null) return
   if (!url.trim()) e.chain().focus().extendMarkRange('link').unsetLink().run()
   else e.chain().focus().extendMarkRange('link').setLink({ href: url.trim() }).run()

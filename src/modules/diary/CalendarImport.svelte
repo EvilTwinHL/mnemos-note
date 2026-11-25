@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { confirmBox } from '../../core/ask.svelte'
   import { tt, lang } from '../../core/i18n'
   import { dateTime } from '../../core/format'
   import { HUES, hueFor } from '../../core/hues'
@@ -49,7 +50,7 @@
         <input value={s.name} aria-label={tt('Назва календаря')} onchange={(e) => patchCalendar(s.id, { name: e.currentTarget.value })} />
         <label class="ck"><input type="checkbox" checked={s.enabled} onchange={(e) => patchCalendar(s.id, { enabled: e.currentTarget.checked })} />{tt('Показувати')}</label>
         <button class="x" aria-label={tt('Оновити')} title={tt('Оновити зараз')} onclick={() => refreshCalendar(s.id)}><Icon name="restore" size={14} /></button>
-        <button class="x" aria-label={tt('Прибрати')} title={tt('Прибрати календар')} onclick={() => confirm(tt('Прибрати календар «{name}» зі щоденника? Сам календар Apple не зміниться.', { name: s.name })) && removeCalendar(s.id)}><Icon name="trash" size={14} /></button>
+        <button class="x" aria-label={tt('Прибрати')} title={tt('Прибрати календар')} onclick={async () => (await confirmBox(tt('Прибрати календар «{name}» зі щоденника? Сам календар Apple не зміниться.', { name: s.name }), { ok: tt('Прибрати'), danger: true })) && removeCalendar(s.id)}><Icon name="trash" size={14} /></button>
       </div>
       {#if isHolidayUrl(s.url)}
         <label class="ck off"><input type="checkbox" checked={s.official === true} onchange={(e) => patchCalendar(s.id, { official: e.currentTarget.checked })} />{tt('Лише державні свята (без неофіційних і релігійних)')}</label>

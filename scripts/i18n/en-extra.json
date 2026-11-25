@@ -139,5 +139,9 @@
 "Видалити звичку {name}":"Delete habit {name}",
 "Нова звичка":"New habit",
 "Огляд тижня (у вигляді «Тиждень»)":"Week in review (in the “Week” view)",
-"Заголовок днів, календарі, трекери й огляд тижня":"Day header, calendars, trackers and week review"
+"Заголовок днів, календарі, трекери й огляд тижня":"Day header, calendars, trackers and week review",
+"Так":"Yes",
+"Зрозуміло":"Got it",
+"Очистити":"Empty",
+"Завантажити":"Download"
 }
