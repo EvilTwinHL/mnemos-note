@@ -1,16 +1,16 @@
 // Справжній PDF-файл для телефонів, де вікна друку немає (застосунок з екрана «Початок» на iPhone).
 // Бібліотека pdfmake зі шрифтом Roboto (є кирилиця) завантажується лише тоді, коли зберігають PDF.
 
-import { emojiFonts, emojiRuns } from './pdf-emoji'
+import { drawEmoji, EmojiSet } from './pdf-emoji'
 
 type Node = Record<string, unknown> | string
 
 /** Ширина тексту на аркуші A4 з нашими полями, у пунктах */
 const WIDTH = 515
 
-// Частини шрифту емодзі, потрібні поточному документу
-let used: Parameters<typeof emojiRuns>[1] = new Set()
-const runs = (s: string, style: Record<string, unknown> = {}): Node[] => emojiRuns(s, used).map((r) => ({ ...style, ...r }))
+// Емодзі поточного документа
+let emoji = new EmojiSet()
+const runs = (s: string, style: Record<string, unknown> = {}): Node[] => emoji.runs(s).map((r) => ({ ...style, ...r, ...(r.color ? { decorationColor: style.color ?? '#000000' } : {}) }))
 
 /** Квадратик чекліста, порожній чи з галочкою */
 const box = (checked: boolean) =>
@@ -103,11 +103,8 @@ async function blocks(root: Element): Promise<Node[]> {
 export async function makePdf(title: string, body: Element): Promise<Blob> {
   const [{ default: pdfMake }, { default: fonts }] = await Promise.all([import('pdfmake/build/pdfmake'), import('pdfmake/build/vfs_fonts')])
   pdfMake.addVirtualFileSystem(fonts)
-  used = new Set()
+  emoji = new EmojiSet()
   const content = [{ text: runs(title), fontSize: 20, bold: true, margin: [0, 0, 0, 12] }, ...(await blocks(body))]
-  const emoji = await emojiFonts(used)
-  pdfMake.addVirtualFileSystem(emoji.files)
-  pdfMake.addFonts(emoji.fonts)
   const doc = {
     pageSize: 'A4',
     pageMargins: [40, 44, 40, 44],
@@ -115,5 +112,13 @@ export async function makePdf(title: string, body: Element): Promise<Blob> {
     defaultStyle: { fontSize: 11, lineHeight: 1.25 },
     content,
   }
-  return await pdfMake.createPdf(doc).getBlob()
+  if (!emoji.images.size) return await pdfMake.createPdf(doc).getBlob()
+  // Клас документа бібліотека не віддає напряму: беремо його з порожнього пробного
+  const probe = await pdfMake.createPdf({ content: '' }).getStream()
+  const restore = drawEmoji(Object.getPrototypeOf(probe), emoji.images)
+  try {
+    return await pdfMake.createPdf(doc).getBlob()
+  } finally {
+    restore()
+  }
 }

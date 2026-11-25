@@ -1,81 +1,94 @@
-// Емодзі в PDF: чорно-білий шрифт Noto Emoji (кольорові шрифти PDF-бібліотека не вміє). Шрифт поділений на
-// частини за діапазонами символів, тому завантажуються лише ті, що справді трапились у нотатці.
-import css from '@fontsource/noto-emoji/400.css?raw'
-
-const urls = import.meta.glob('/node_modules/@fontsource/noto-emoji/files/*-400-normal.woff', { query: '?url', import: 'default', eager: true }) as Record<string, string>
-
-interface Slice {
-  font: string
-  file: string
-  url: string
-  ranges: [number, number][]
-}
-
-const slices: Slice[] = [...css.matchAll(/url\(\.\/files\/(noto-emoji-(\d+)-400-normal)\.woff2\)[\s\S]*?unicode-range:\s*([^;]+);/g)].map(([, base, n, list]) => ({
-  font: `Emoji${n}`,
-  file: `${base}.woff`,
-  url: urls[`/node_modules/@fontsource/noto-emoji/files/${base}.woff`],
-  ranges: list.split(',').map((r) => {
-    const [from, to] = r.trim().slice(2).split('-')
-    return [parseInt(from, 16), parseInt(to ?? from, 16)]
-  }),
-}))
-
-const has = (s: Slice, code: number) => s.ranges.some(([a, b]) => code >= a && code <= b)
+// Кольорові емодзі в PDF. Бібліотека кольорових шрифтів не вміє, тому на місці кожного емодзі лишаємо
+// проміжок завширшки з літеру, а замість літери малюємо картинку із системним емодзі (на iPhone від Apple).
+// Решта тексту лишається текстом: його можна виділяти й шукати.
 
 // Символи нижче U+2000 (©, ®) є в основному шрифті
 const IS_EMOJI = /[\p{Extended_Pictographic}\u{1F1E6}-\u{1F1FF}]|\u{20E3}/u
-const isEmoji = (g: string) => g.codePointAt(0)! > 0x2000 && IS_EMOJI.test(g)
+const isEmoji = (g: string) => g.codePointAt(0)! > 0x2000 ? IS_EMOJI.test(g) : g.includes('\u{20E3}')
+
+const SIZE = 96
+
+function picture(emoji: string): string {
+  const canvas = document.createElement('canvas')
+  canvas.width = canvas.height = SIZE
+  const g = canvas.getContext('2d')!
+  g.font = `${SIZE * 0.82}px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif`
+  g.textAlign = 'center'
+  g.textBaseline = 'middle'
+  g.fillStyle = '#000'
+  g.fillText(emoji, SIZE / 2, SIZE * 0.54)
+  return canvas.toDataURL('image/png')
+}
 
 export interface Run {
   text: string
-  font?: string
+  color?: string
 }
 
-/** Ділить рядок на звичайний текст і емодзі з потрібною частиною шрифту; used збирає ці частини */
-export function emojiRuns(text: string, used: Set<Slice>): Run[] {
-  const out: Run[] = []
-  let plain = ''
-  // Рамка «клавіші» (1️⃣) у шрифті не складається з цифрою: лишаємо саму цифру
-  for (const { segment } of new Intl.Segmenter().segment(text.replace(/\u{FE0F}?\u{20E3}/gu, ''))) {
-    if (!isEmoji(segment)) {
-      plain += segment
-      continue
+/** Емодзі одного документа: кожне різне отримує службовий «колір», за яким його впізнають під час малювання */
+export class EmojiSet {
+  private colors = new Map<string, string>()
+  readonly images = new Map<string, string>()
+
+  private color(emoji: string): string {
+    let color = this.colors.get(emoji)
+    if (!color) {
+      color = '#fd' + this.colors.size.toString(16).padStart(4, '0')
+      this.colors.set(emoji, color)
+      this.images.set(color, picture(emoji))
     }
-    // Варіантний селектор малюється порожнім квадратом, а на вигляд не впливає
-    const glyphs = segment.replace(/\u{FE0F}/gu, '')
-    const codes = [...glyphs].map((c) => c.codePointAt(0)!)
-    // Складене емодзі беремо цілим, якщо одна частина шрифту знає всі його символи, інакше лише перший
-    const whole = slices.find((s) => codes.every((c) => has(s, c)))
-    const slice = whole ?? slices.find((s) => has(s, codes[0]))
-    if (!slice) continue
-    if (plain) out.push({ text: plain })
-    plain = ''
-    used.add(slice)
-    out.push({ text: whole ? glyphs : String.fromCodePoint(codes[0]), font: slice.font })
+    return color
   }
-  if (plain) out.push({ text: plain })
-  return out
+
+  /** Ділить рядок на звичайний текст і місця для емодзі */
+  runs(text: string): Run[] {
+    const out: Run[] = []
+    let plain = ''
+    for (const { segment } of new Intl.Segmenter().segment(text)) {
+      if (!isEmoji(segment)) {
+        plain += segment
+        continue
+      }
+      if (plain) out.push({ text: plain })
+      plain = ''
+      out.push({ text: 'W', color: this.color(segment) })
+    }
+    if (plain) out.push({ text: plain })
+    return out
+  }
 }
 
-const base64 = (buf: ArrayBuffer) => {
-  const bytes = new Uint8Array(buf)
-  let s = ''
-  for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000))
-  return btoa(s)
-}
+type Doc = Record<string, (...args: never[]) => unknown> & { emojiNow?: string }
 
-/** Завантажує потрібні частини шрифту та описує їх для pdfmake */
-export async function emojiFonts(used: Set<Slice>) {
-  const files: Record<string, string> = {}
-  const fonts: Record<string, Record<'normal' | 'bold' | 'italics' | 'bolditalics', string>> = {}
-  await Promise.all(
-    [...used].map(async (s) => {
-      const res = await fetch(s.url)
-      if (!res.ok) throw new Error(String(res.status))
-      files[s.file] = base64(await res.arrayBuffer())
-      fonts[s.font] = { normal: s.file, bold: s.file, italics: s.file, bolditalics: s.file }
-    }),
-  )
-  return { files, fonts }
+/**
+ * Підміняє малювання тексту в документі бібліотеки: коли колір службовий, замість літери ставиться картинка.
+ * Повертає функцію, що повертає все як було.
+ */
+export function drawEmoji(prototype: object, images: Map<string, string>): () => void {
+  const proto = prototype as Doc
+  const own = { fill: Object.getOwnPropertyDescriptor(proto, 'fill'), text: Object.getOwnPropertyDescriptor(proto, 'text') }
+  const { fill, text } = proto as unknown as {
+    fill: (this: Doc, ...a: unknown[]) => unknown
+    text: (this: Doc, ...a: unknown[]) => unknown
+  }
+  Object.assign(proto, {
+    fill(this: Doc, ...args: unknown[]) {
+      this.emojiNow = typeof args[0] === 'string' ? images.get(args[0]) : undefined
+      return fill.apply(this, args)
+    },
+    text(this: Doc, str: string, x: number, y: number, options?: unknown) {
+      if (!this.emojiNow) return text.call(this, str, x, y, options)
+      const d = this as unknown as { widthOfString(s: string): number; image(src: string, x: number, y: number, o: object): unknown }
+      const size = d.widthOfString(str)
+      d.image(this.emojiNow, x, y, { width: size, height: size })
+      return this
+    },
+  })
+  return () => {
+    for (const key of ['fill', 'text'] as const) {
+      const was = own[key]
+      if (was) Object.defineProperty(proto, key, was)
+      else delete (proto as Record<string, unknown>)[key]
+    }
+  }
 }
