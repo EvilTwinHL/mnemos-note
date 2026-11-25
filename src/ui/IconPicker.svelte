@@ -171,8 +171,8 @@
     height: 36px;
     padding: 0 10px;
     border-radius: 8px;
-    border: 1px solid var(--bd);
-    background: var(--fl2);
+    border: 1px solid var(--cbd);
+    background: var(--cfield);
     font-size: 15px;
     font-weight: 600;
   }
@@ -304,12 +304,15 @@
     box-shadow: inset 0 0 0 1.5px var(--ink);
   }
   .more {
+    background: var(--cbtn);
+  }
+  .more {
     display: block;
     margin: 10px auto 0;
     height: 32px;
     padding: 0 16px;
     border-radius: 16px;
-    border: 1px solid var(--bd);
+    border: 1px solid var(--cbd);
     font-size: 13px;
   }
   .none {

@@ -144,8 +144,8 @@
     height: 28px;
     padding: 0 8px;
     border-radius: 7px;
-    border: 1px solid var(--bd);
-    background: var(--fl);
+    border: 1px solid var(--cbd);
+    background: var(--cfield);
     font-size: 13px;
   }
   .sw {
@@ -194,8 +194,8 @@
     height: 28px;
     padding: 0 8px;
     border-radius: 7px;
-    border: 1px solid var(--bd);
-    background: var(--fl);
+    border: 1px solid var(--cbd);
+    background: var(--cfield);
     font-size: 13px;
   }
   .ck.off {
@@ -203,10 +203,13 @@
     color: var(--ink2);
   }
   .bt {
+    background: var(--cbtn);
+  }
+  .bt {
     height: 28px;
     padding: 0 12px;
     border-radius: 7px;
-    border: 1px solid var(--bd);
+    border: 1px solid var(--cbd);
     display: inline-flex;
     align-items: center;
     gap: 4px;

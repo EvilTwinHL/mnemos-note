@@ -95,8 +95,8 @@
   input {
     height: 44px;
     border-radius: 14px;
-    border: 1px solid var(--bd);
-    background: var(--fl2);
+    border: 1px solid var(--cbd);
+    background: var(--cfield);
     padding: 0 14px;
     font-size: 15px;
     font-weight: 400;
@@ -115,7 +115,10 @@
     font-weight: 600;
   }
   .ghost {
-    border: 1px solid var(--bd);
+    background: var(--cbtn);
+  }
+  .ghost {
+    border: 1px solid var(--cbd);
   }
   .pr {
     background: var(--mk);

@@ -199,8 +199,8 @@
     height: 28px;
     padding: 0 8px;
     border-radius: 7px;
-    border: 1px solid var(--bd);
-    background: var(--fl2);
+    border: 1px solid var(--cbd);
+    background: var(--cfield);
     font-size: 13px;
   }
   .sw {
@@ -224,10 +224,13 @@
     color: var(--dg);
   }
   .bt {
+    background: var(--cbtn);
+  }
+  .bt {
     height: 28px;
     padding: 0 10px;
     border-radius: 7px;
-    border: 1px solid var(--bd);
+    border: 1px solid var(--cbd);
     display: inline-flex;
     align-items: center;
     gap: 4px;
@@ -248,8 +251,8 @@
     height: 26px;
     padding: 0 6px;
     border-radius: 7px;
-    border: 1px solid var(--bd);
-    background: var(--fl);
+    border: 1px solid var(--cbd);
+    background: var(--cfield);
     font-size: 13px;
   }
   .ck {

@@ -593,12 +593,15 @@
   .nv:hover {
     background: var(--hv);
   }
+  .td {
+    background: var(--cbtn);
+  }
   .td,
   .add {
     height: 26px;
     padding: 0 10px;
     border-radius: 7px;
-    border: 1px solid var(--bd);
+    border: 1px solid var(--cbd);
     font-size: 12.5px;
     flex: none;
     display: inline-flex;
@@ -1067,15 +1070,18 @@
     height: 30px;
     padding: 0 10px;
     border-radius: 7px;
-    border: 1px solid var(--bd);
-    background: var(--fl2);
+    border: 1px solid var(--cbd);
+    background: var(--cfield);
     font-size: 13px;
+  }
+  .qb {
+    background: var(--cbtn);
   }
   .qb {
     width: 30px;
     height: 30px;
     border-radius: 7px;
-    border: 1px solid var(--bd);
+    border: 1px solid var(--cbd);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -1211,11 +1217,14 @@
     color: var(--ink2);
   }
   .ghost {
+    background: var(--cbtn);
+  }
+  .ghost {
     margin-top: 4px;
     height: 28px;
     padding: 0 12px;
     border-radius: 7px;
-    border: 1px solid var(--bd);
+    border: 1px solid var(--cbd);
     font-size: 12.5px;
     display: inline-flex;
     align-items: center;
@@ -1225,10 +1234,13 @@
     background: var(--hv);
   }
   .cta {
+    background: var(--cbtn);
+  }
+  .cta {
     width: 100%;
     height: 32px;
     border-radius: 8px;
-    border: 1px solid var(--bd);
+    border: 1px solid var(--cbd);
     display: flex;
     align-items: center;
     justify-content: center;

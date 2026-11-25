@@ -105,6 +105,9 @@
       margin-left: 100%;
     }
   }
+  .ghost {
+    background: var(--cbtn);
+  }
   .pr,
   .ghost {
     height: 38px;
@@ -112,7 +115,7 @@
     border-radius: 12px;
     font-weight: 600;
     font-size: 13px;
-    border: 1px solid var(--bd);
+    border: 1px solid var(--cbd);
   }
   .pr {
     background: var(--inv);

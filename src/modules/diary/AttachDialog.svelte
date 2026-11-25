@@ -72,12 +72,15 @@
     justify-content: flex-end;
     gap: 8px;
   }
+  .ghost {
+    background: var(--cbtn);
+  }
   .ghost,
   .ok {
     height: 30px;
     padding: 0 14px;
     border-radius: 8px;
-    border: 1px solid var(--bd);
+    border: 1px solid var(--cbd);
     font-size: 13px;
     font-weight: 500;
   }

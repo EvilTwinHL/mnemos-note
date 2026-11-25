@@ -434,8 +434,8 @@
   input {
     height: 44px;
     border-radius: 14px;
-    border: 1px solid var(--bd);
-    background: var(--fl2);
+    border: 1px solid var(--cbd);
+    background: var(--cfield);
     padding: 0 14px;
     font-size: 15px;
     font-weight: 400;
@@ -506,13 +506,16 @@
     font-size: 12px;
     height: 40px;
   }
+  .ghost {
+    background: var(--cbtn);
+  }
   .pr,
   .ghost {
     height: 44px;
     padding: 0 18px;
     border-radius: 22px;
     font-weight: 600;
-    border: 1px solid var(--bd);
+    border: 1px solid var(--cbd);
     white-space: nowrap;
   }
   .pr {

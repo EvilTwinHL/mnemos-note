@@ -510,8 +510,8 @@
     height: 32px;
     padding: 0 12px;
     border-radius: 8px;
-    border: 1px solid var(--bd);
-    background: var(--fl2);
+    border: 1px solid var(--cbd);
+    background: var(--cfield);
     font-size: 13px;
   }
   .nl {
@@ -595,12 +595,15 @@
     flex-wrap: wrap;
     gap: 6px;
   }
+  .bt {
+    background: var(--cbtn);
+  }
   .seg button,
   .bt {
     height: 38px;
     padding: 0 16px;
     border-radius: 19px;
-    border: 1px solid var(--bd);
+    border: 1px solid var(--cbd);
     display: inline-flex;
     align-items: center;
     gap: 8px;
@@ -666,7 +669,7 @@
     height: 26px;
     border-radius: 13px;
     background: var(--fl2);
-    border: 1px solid var(--bd);
+    border: 1px solid var(--cbd);
     position: relative;
     flex: none;
     margin: 0;
