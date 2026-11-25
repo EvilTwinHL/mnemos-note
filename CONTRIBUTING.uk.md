@@ -37,28 +37,21 @@ npm run dev            # застосунок на http://localhost:5173
 Перед pull request:
 
 ```bash
-npm run check          # перевірка типів (svelte-check + tsc); кілька відомих помилок є, див. issues: нових не додавайте
+npm run check          # перевірка типів (svelte-check + tsc): має бути 0 помилок
+npm test               # тести
 npm run build          # збірка (має проходити)
 ```
 
 ### Тести
 
-Тести — прості скрипти в `worker/test/`. Ті, що не потребують сервера:
+Тести це прості скрипти в `worker/test/`. `npm test` запускає всі, яким не потрібен сервер (злиття, CRDT, шифрування, пароль нотатки, повтори подій, iCalendar, пошук, Markdown, MD5, Web Push); CI на кожен pull request виконує збірку, перевірку типів і ці тести.
 
 ```bash
-npx tsx worker/test/merge-test.ts
-npx tsx worker/test/client-crdt-test.ts
-npx tsx worker/test/e2e-test.ts
-npx tsx worker/test/lock-test.ts
-npx tsx worker/test/repeat-test.ts
-npx tsx worker/test/ics-test.ts
-npx tsx worker/test/search-test.ts
-npx tsx worker/test/md-render-test.ts
-npx tsx worker/test/md5-test.ts
-npx tsx worker/test/webpush-test.ts
+npm test
+npx tsx worker/test/merge-test.ts   # один окремо
 ```
 
-Кожен виводить рядки `ok` і завершується повідомленням про успіх (або падає). Тести, що звертаються до локального сервера (`sync-test.ts`, `profiles-test.mjs`, `auth-test.mjs`), потребують `wrangler dev --local`; як запускаються тести профілів у Windows, видно в `worker/test/run-profiles.ps1`. Додаєте поведінку — додайте тест поряд з наявними.
+Тести, що звертаються до локального сервера (`sync-test.ts`, `profiles-test.mjs`, `auth-test.mjs`), потребують `wrangler dev --local`; як запускаються тести профілів у Windows, видно в `worker/test/run-profiles.ps1`. Додаєте поведінку: додайте тест поряд з наявними (і в список у `scripts/test.mjs`).
 
 ### Власний сервер
 
@@ -90,7 +83,7 @@ npx tsx worker/test/webpush-test.ts
 
 ## Випуски (для супровідника)
 
-Випуски робить супровідник партіями. Тег `vX.Y.Z` запускає збірку інсталяторів Windows і Linux у GitHub Actions. Потрібні секрети репозиторію: `TAURI_SIGNING_PRIVATE_KEY` і `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` (ключ підпису оновлень з `npx tauri signer generate`).
+Випуски робить супровідник партіями, збирає й публікує локально (див. [docs/VERSIONING.md](docs/VERSIONING.md)); релізи на GitHub мають теги `web-X.Y.Z`. Тег `vX.Y.Z` запустив би збірку інсталяторів у GitHub Actions, для якої потрібні секрети `TAURI_SIGNING_PRIVATE_KEY` і `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` (поки не налаштовані).
 
 ## Ліцензія
 

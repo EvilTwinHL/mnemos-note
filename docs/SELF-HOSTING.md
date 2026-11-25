@@ -121,7 +121,7 @@ npm run deploy:sync
 npm run deploy:web
 ```
 
-Read the release notes before updating: occasionally a file in `worker/migrations/` must be applied once.
+Read the release notes before updating: some files in `worker/migrations/` must be applied once, in order (`001-profiles`, `002-push`, `003-e2e`, `004-share-files`), if your database was created before them.
 
 ## Backup
 
@@ -129,7 +129,8 @@ Read the release notes before updating: occasionally a file in `worker/migration
 npx wrangler d1 export mynote --remote --output backup.sql
 ```
 
-Keep the file somewhere safe: it contains all notes in plain text (end-to-end encryption is on the roadmap).
+Keep the file somewhere safe: it contains all notes in plain text, except those of profiles with [end-to-end encryption](ENCRYPTION.md).
+Push reminders are optional, see [PUSH.md](PUSH.md).
 
 ## Limits
 

@@ -36,4 +36,4 @@ Other devices ask for the passphrase (or the recovery key) at their next sync.
 
 ## Self-hosting
 
-Apply `worker/migrations/003-e2e.sql` once (`npx wrangler d1 execute <db> --remote --file=worker/migrations/003-e2e.sql`). To suggest encryption to new profiles set the variable `E2E_DEFAULT` to `1`.
+On a database created earlier apply `worker/migrations/003-e2e.sql` and `004-share-files.sql` once (`npx wrangler d1 execute <db> --remote --file=worker/migrations/003-e2e.sql`) (then the same for `004-share-files.sql`). To suggest encryption to new profiles set the variable `E2E_DEFAULT` to `1`.

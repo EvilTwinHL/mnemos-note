@@ -12,10 +12,10 @@ Write in a fast Markdown editor, keep everything on your own device, and sync th
 ## Features
 
 - **Works offline.** Every device keeps a full local copy; sync happens in the background and merges changes (CRDT).
-- **Rich Markdown editor** (Tiptap): headings, checklists, tables, images, links between notes `[[like this]]`, search and replace, version history.
+- **Rich Markdown editor** (Tiptap): headings, checklists, tables, images, links between notes `[[like this]]`, search and replace, version history, voice recordings, public share links.
 - **Folders, tags, favorites, pinned notes**, global search with filters, graph of links.
 - **Profiles with Google sign-in:** notes, settings, name and photo follow you across devices; data is isolated per profile.
-- **Diary module:** a page per day, events and reminders, repeating events, public holidays by country, read-only import of Apple/Google/any iCalendar feeds.
+- **Diary module:** a page per day, events and reminders, repeating events, public holidays by country, read-only import of Apple/Google/any iCalendar feeds; optional mood and habit trackers, week review, NBU exchange rates, weather forecast and a second city’s time.
 - **Modules:** diary, board, templates and more; switch them on and off.
 - **Private by design:** your server, your database. Optional per-note password encryption.
 - **Installable:** PWA for iPhone/Android/desktop browsers, native app for Windows (Tauri, auto-update).
@@ -48,7 +48,7 @@ Without a server the app works fully offline on one device. To sync devices, run
 
 Please read these before relying on the app:
 
-- **Push reminders can be late.** The server checks reminders on a timer once a minute (the minimum Cloudflare allows), and delivery through Google/Apple adds more. Expect up to a minute or two, not exact-to-the-second.
+- **Push reminders depend on the phone.** The server sends them on the exact second, but delivery through Google/Apple and power saving can add a delay.
 - **The public server has no custom domain yet.** It runs on a `workers.dev` address, and Google's sign-in screen shows a warning because the app is not verified. A custom domain would fix both.
 - **The public server is free but limited:** 50 MB and 5,000 notes per profile. Your own server has no such limits.
 - **End-to-end encryption is optional and has not been independently audited.** It is irreversible once enabled, and if you lose both the passphrase and the recovery key, the data cannot be restored. Share links stay readable by the server.

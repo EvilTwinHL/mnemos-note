@@ -36,4 +36,4 @@ Mnemos Note може шифрувати нотатки на вашому при�
 
 ## Власний сервер
 
-Один раз застосуйте `worker/migrations/003-e2e.sql` (`npx wrangler d1 execute <база> --remote --file=worker/migrations/003-e2e.sql`). Щоб пропонувати шифрування новим профілям, задайте змінну `E2E_DEFAULT` = `1`.
+Один раз застосуйте `worker/migrations/003-e2e.sql` і `004-share-files.sql` (`npx wrangler d1 execute <база> --remote --file=worker/migrations/003-e2e.sql`) (потім так само для `004-share-files.sql`). Щоб пропонувати шифрування новим профілям, задайте змінну `E2E_DEFAULT` = `1`.
