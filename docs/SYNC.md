@@ -1,37 +1,39 @@
-# Синхронізація Mnemos Note
+# Mnemos Note sync
 
-Сервер це Cloudflare Worker з базою D1 (свій або публічний). Кожен пристрій має повну локальну копію й працює офлайн.
+🇺🇦 [Українська версія](SYNC.uk.md)
 
-## Адреси
-| Що | Для всіх | Сервер автора |
+The server is a Cloudflare Worker with a D1 database (your own or the public one). Every device keeps a full local copy and works offline.
+
+## Addresses
+| What | For everyone | The author's server |
 |---|---|---|
-| Веб-версія (PWA) | https://mnemos-note-app.mvoron.workers.dev | https://mynote.mvoron.workers.dev |
-| Сервер синхронізації | https://mnemos-note-sync.mvoron.workers.dev | https://mynote-sync.mvoron.workers.dev |
+| Web app (PWA) | https://mnemos-note-app.mvoron.workers.dev | https://mynote.mvoron.workers.dev |
+| Sync server | https://mnemos-note-sync.mvoron.workers.dev | https://mynote-sync.mvoron.workers.dev |
 
-Свій сервер: [SELF-HOSTING.uk.md](SELF-HOSTING.uk.md).
+Your own server: [SELF-HOSTING.md](SELF-HOSTING.md).
 
-## Профілі та пристрої
-- Вхід через Google ([GOOGLE-SETUP.md](GOOGLE-SETUP.md)). Дані кожного профілю відокремлені; адміністратор керує списком дозволених пошт або відкриває реєстрацію.
-- Кожен пристрій має власний ключ (на сервері лише хеш), його можна відключити. Підключити пристрій можна кодом чи QR: [CONNECT-DEVICE.md](CONNECT-DEVICE.md).
-- Публічний сервер має ліміти на профіль (`QUOTA_MB`, `QUOTA_NOTES`).
+## Profiles and devices
+- Google sign-in ([GOOGLE-SETUP.md](GOOGLE-SETUP.md)). Each profile's data is separate; an administrator keeps the list of allowed e-mails or opens registration.
+- Every device has its own key (the server stores only a hash) and can be disconnected. A device can be added with a code or QR: [CONNECT-DEVICE.md](CONNECT-DEVICE.md).
+- The public server limits each profile (`QUOTA_MB`, `QUOTA_NOTES`).
 
-## Коли синхронізується
-- Під час запуску й повернення у вікно, коли з'явився інтернет.
-- Через 1,5 с після зміни.
-- У відкритому вікні кожні 8 секунд, у фоні раз на хвилину. Тайм-аут запиту 20 с.
+## When it syncs
+- At start, when you return to the window, and when the internet comes back.
+- 1.5 s after a change.
+- Every 8 seconds in an open window, once a minute in the background. Request timeout 20 s.
 
-## Як це працює
-- `POST /sync`: пристрій надсилає змінені нотатки, теки й записи про видалення та отримує все, що змінилось.
-- Тексти нотаток зливаються через CRDT (Yjs): правки з двох пристроїв зберігаються обидві. Решта полів береться з новішої версії. Час «змінено» звіряється з годинником сервера.
-- Видалення поширюється на всі пристрої.
-- Картинки й записи передаються окремо (`/files/put`, `/files/get`). Налаштування профілю: `/profile/sync`.
-- Посилання «Поділитися»: знімок нотатки (`/share/…`).
-- Із наскрізним шифруванням сервер бачить лише шифртекст і не зливає: [ENCRYPTION.uk.md](ENCRYPTION.uk.md).
-- Нагадування при закритому застосунку: [PUSH.md](PUSH.md).
+## How it works
+- `POST /sync`: the device sends changed notes, folders and deletion records and receives everything that changed.
+- Note texts are merged with a CRDT (Yjs): edits from two devices are both kept. Other fields come from the newer version. The “updated” time is checked against the server clock.
+- Deletions reach all devices.
+- Pictures and recordings travel separately (`/files/put`, `/files/get`). Profile settings: `/profile/sync`.
+- A “Share” link is a snapshot of a note (`/share/…`).
+- With end-to-end encryption the server sees only ciphertext and does not merge: [ENCRYPTION.md](ENCRYPTION.md).
+- Reminders while the app is closed: [PUSH.md](PUSH.md).
 
-## Файли
-`worker/src/index.ts` (сервер), `worker/schema.sql` і `worker/migrations/` (база), `src/core/sync.svelte.ts` (клієнт), `src/ui/SyncDialog.svelte` (вікно).
+## Files
+`worker/src/index.ts` (server), `worker/schema.sql` and `worker/migrations/` (database), `src/core/sync.svelte.ts` (client), `src/ui/SyncDialog.svelte` (window).
 
-## Обмеження
-- Нотатка понад ~1,8 МБ не синхронізується (ліміт рядка D1). Файл: картинка до ~1 МБ, запис до 5 хвилин.
-- Безкоштовний тариф Cloudflare: близько 100 000 запитів на день; одне відкрите вікно це близько 10 000.
+## Limits
+- A note over about 1.8 MB is not synced (D1 row limit). Files: a picture up to about 1 MB, a recording up to 5 minutes.
+- Cloudflare free plan: about 100,000 requests a day; one open window is about 10,000.
