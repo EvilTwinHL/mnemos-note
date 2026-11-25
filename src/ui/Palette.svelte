@@ -8,7 +8,8 @@
 
   interface Item {
     key: string
-    group: 'Нотатки' | 'Команди'
+    /** Назва групи вже перекладена */
+    group: string
     icon: string
     label: string
     sub?: string
@@ -32,7 +33,7 @@
       ...registry.tools.map((tl) => ({ id: 'tool-' + tl.id, title: tl.title, icon: tl.icon, kbd: tl.kbd, run: () => { app.tool = tl.id }, tag: tt('Інструмент') as string | undefined })),
     ]
       .filter((c) => match(c.title))
-      .map((c) => ({ key: `c:${c.id}`, group: tt('Команди') as const, icon: c.icon ?? 'module', label: c.title, tag: c.tag, kbd: c.kbd, run: c.run }))
+      .map((c) => ({ key: `c:${c.id}`, group: tt('Команди'), icon: c.icon ?? 'module', label: c.title, tag: c.tag, kbd: c.kbd, run: c.run }))
 
     // Нотатки шукаємо так само, як у списку: слова, #тег, тека:…, є:чекліст, змінено:7д
     const found = query.trim() ? searchNotes(query) : app.notes.filter((n) => n.deletedAt === null)
@@ -41,7 +42,7 @@
       .slice(0, terms.length ? 8 : 3)
       .map((n) => ({
         key: `n:${n.id}`,
-        group: tt('Нотатки') as const,
+        group: tt('Нотатки'),
         icon: 'note',
         label: noteTitle(n),
         sub: collectionPathLabel(n.collectionId),

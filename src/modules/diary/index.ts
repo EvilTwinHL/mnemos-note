@@ -49,7 +49,7 @@ const mod: ModuleDef = {
     ctx.addOverlay({ id: 'diary-event', component: EventDialog })
     ctx.addOverlay({ id: 'diary-pick', component: NotePick })
     ctx.addOverlay({ id: 'diary-attach', component: AttachDialog })
-    ctx.addNoteAction({ id: 'diary-attach', label: tt('Прикріпити до дня…'), icon: 'clip', run: (note) => (diaryUi.attach = note.id) })
+    ctx.addNoteAction({ id: 'diary-attach', label: tt('Прикріпити до дня…'), icon: 'clip', run: (note) => void (diaryUi.attach = note.id) })
     ctx.addSelectionAction({ id: 'diary-event', label: tt('Зробити подією…'), icon: 'calendar', run: (text, note) => eventFromText(text, note) })
     ctx.addToolbarButton({
       id: 'diary-event',
