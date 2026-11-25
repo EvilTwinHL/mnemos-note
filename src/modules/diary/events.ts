@@ -59,6 +59,10 @@ export interface DayMeta {
   /** Нотатки, прикріплені до дня */
   attached: string[]
   header?: DayHeader
+  /** Настрій дня: 1–5 (трекер настрою) */
+  mood?: number
+  /** Звички, виконані цього дня (id зі списку звичок) */
+  habits?: string[]
 }
 
 /** Одне входження події в конкретний день (для повторюваних їх багато) */
@@ -114,6 +118,9 @@ export const dayMeta = (n: Note | undefined): DayMeta => {
     events: Array.isArray(m?.events) ? m!.events! : [],
     attached: Array.isArray(m?.attached) ? m!.attached! : [],
     header: m?.header && typeof m.header === 'object' ? m.header : undefined,
+    // Поля мусять бути тут: зміни пишуться саме з цього об'єкта
+    mood: typeof m?.mood === 'number' ? m.mood : undefined,
+    habits: Array.isArray(m?.habits) ? m.habits : undefined,
   }
 }
 
@@ -170,6 +177,11 @@ function writeMeta(noteId: string, fn: (m: DayMeta) => DayMeta) {
   const next = fn(JSON.parse(JSON.stringify(dayMeta(n))) as DayMeta)
   updateNote(noteId, { meta: { ...n.meta, diary: next } })
 }
+
+export const setMood = (noteId: string, mood: number | undefined) => writeMeta(noteId, (m) => ({ ...m, mood }))
+
+export const toggleHabit = (noteId: string, id: string) =>
+  writeMeta(noteId, (m) => ({ ...m, habits: m.habits?.includes(id) ? m.habits.filter((h) => h !== id) : [...(m.habits ?? []), id] }))
 
 /** Додає подію в сторінку дня (сторінку створює, якщо її ще немає). Повертає подію */
 export function addEvent(day: Date, init: Partial<DiaryEvent> & { title: string }): DiaryEvent {

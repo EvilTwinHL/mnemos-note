@@ -1,7 +1,7 @@
 <script lang="ts">
   import { tt } from '../core/i18n'
   import { dlgx } from './dlgclose'
-  import { registry, setModuleEnabled } from '../core/modules.svelte'
+  import { registry, toggleModule } from '../core/modules.svelte'
   import { app } from '../core/store.svelte'
   import Icon from './Icon.svelte'
 
@@ -33,7 +33,7 @@
         <span class="ds">{m.description}</span>
         <span class="tgs">{#each m.slots as s (s)}<span class="tg">{s}</span>{/each}</span>
       </span>
-      <input type="checkbox" class="sw" role="switch" checked={registry.enabled[m.id]} onchange={(e) => setModuleEnabled(m.id, e.currentTarget.checked)} aria-label={m.name} />
+      <input type="checkbox" class="sw" role="switch" checked={registry.enabled[m.id]} onchange={(e) => toggleModule(m.id, e.currentTarget.checked)} aria-label={m.name} />
     </label>
   {/each}
   <div class="sec">{tt('У ядрі: завжди увімкнено')}</div>

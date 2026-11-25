@@ -169,6 +169,8 @@ export interface ModuleDef {
   core?: boolean
   /** Екран налаштувань модуля: показується в «Налаштування» → «Модулі» під назвою модуля */
   settings?: Component
+  /** Викликається, коли людина сама вмикає модуль (наприклад, щоб запропонувати перше налаштування) */
+  onUserEnable?(): void
   /** За замовчуванням модуль увімкнений (true, якщо не вказано) */
   defaultEnabled?: boolean
   setup(ctx: ModuleContext): void | (() => void)
@@ -317,4 +319,10 @@ export function setModuleEnabled(id: string, enabled: boolean) {
   saveEnabled()
   if (enabled) start(def)
   else stop(id)
+}
+
+/** Перемикач у вікнах «Модулі» та «Налаштування»: на відміну від синхронізації профілю, це дія людини */
+export function toggleModule(id: string, enabled: boolean) {
+  setModuleEnabled(id, enabled)
+  if (enabled) defs.get(id)?.onUserEnable?.()
 }

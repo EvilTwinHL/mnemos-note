@@ -2,7 +2,7 @@
   import { tt, LOCALE, lang, LANGS, setLang } from '../core/i18n'
   import { onMount } from 'svelte'
   import { importDialog, safely } from '../core/menus'
-  import { registry, setModuleEnabled } from '../core/modules.svelte'
+  import { registry, toggleModule } from '../core/modules.svelte'
   import { notifyState, testNotification, type NotifyState } from '../core/reminders'
   import { app, notify, setFont, setNoteFont, setProfile, setRemindUi, setTheme, UI_FONTS } from '../core/store.svelte'
   import { PREF_GROUPS, prefsState, setSyncGroup } from '../core/prefs.svelte'
@@ -33,6 +33,13 @@
   let cur = $state<string>(app.settingsOpen && app.settingsOpen !== 'list' ? app.settingsOpen : 'view')
   let page = $state<'list' | 'detail'>(app.settingsOpen === 'list' ? 'list' : 'detail')
   const close = () => (app.settingsOpen = null)
+  $effect(() => {
+    const to = app.settingsOpen
+    if (to?.startsWith('mod:')) {
+      cur = to
+      page = 'detail'
+    }
+  })
   const optional = $derived(registry.list.filter((m) => !m.core))
   // Підключені (увімкнені) модулі: окремі пункти під «Про застосунок»
   const connected = $derived(optional.filter((m) => registry.enabled[m.id]))
@@ -224,7 +231,7 @@
       <div class="grp">
         <label class="mr">
           <span class="mt"><b>{curMod.name}</b><small>{curMod.description}</small></span>
-          <input type="checkbox" class="sw" role="switch" checked={registry.enabled[curMod.id]} onchange={(e) => setModuleEnabled(curMod.id, e.currentTarget.checked)} aria-label={curMod.name} />
+          <input type="checkbox" class="sw" role="switch" checked={registry.enabled[curMod.id]} onchange={(e) => toggleModule(curMod.id, e.currentTarget.checked)} aria-label={curMod.name} />
         </label>
       </div>
       {#if S && registry.enabled[curMod.id]}
@@ -390,7 +397,7 @@
           <div class="mod">
             <label class="mr">
               <span class="mt"><b>{m.name}</b><small>{m.description}</small></span>
-              <input type="checkbox" class="sw" role="switch" checked={registry.enabled[m.id]} onchange={(e) => setModuleEnabled(m.id, e.currentTarget.checked)} aria-label={m.name} />
+              <input type="checkbox" class="sw" role="switch" checked={registry.enabled[m.id]} onchange={(e) => toggleModule(m.id, e.currentTarget.checked)} aria-label={m.name} />
             </label>
             {#if registry.enabled[m.id]}
               <button class="mset" onclick={() => go('mod:' + m.id)}><Icon name="chev-r" size={13} />{m.settings ? tt('Налаштування модуля') : tt('Про модуль')}</button>

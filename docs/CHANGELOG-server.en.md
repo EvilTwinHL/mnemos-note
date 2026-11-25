@@ -4,7 +4,7 @@ The server version is in `worker/src/index.ts` (`SERVER_VERSION`) and available 
 The server is versioned separately from the web version and the Windows app. Significant releases have a codename (see [VERSIONING.md](VERSIONING.md)).
 Entries before 0.6.0 were restored retrospectively from the development history, so no dates are given.
 
-## 0.11.1 · 25.11.2026
+## 0.11.1 «Logos» · 25.11.2026
 ### Fixed
 - Links from an encrypted profile returned ciphertext instead of images. New address /share/file and table share_files; before updating your own server apply the migration worker/migrations/004-share-files.sql.
 
@@ -25,7 +25,7 @@ Entries before 0.6.0 were restored retrospectively from the development history,
 ### Added
 - Profile deletion: `/profile/delete` erases notes, folders, images, versions, links, devices, push subscriptions and the profile itself on the server.
 
-## 0.8.1 · 24.11.2026
+## 0.8.1 «Hermes» · 24.11.2026
 ### Fixed
 - A public server without a master key (`SYNC_TOKEN`) answered “The server is not set up yet” to every request after Google sign-in. The key is now optional when Google sign-in is configured.
 

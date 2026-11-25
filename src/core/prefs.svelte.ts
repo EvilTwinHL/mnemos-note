@@ -28,7 +28,7 @@ export const PREF_GROUPS: { key: PrefGroup; label: string; hint: string }[] = [
   { key: 'lists', label: tt('Списки'), hint: tt('Сортування, групування підтек, закріплені теги') },
   { key: 'notes', label: tt('Нотатки'), hint: tt('Режим друкарської машинки, чип нагадування й відлік') },
   { key: 'modules', label: tt('Модулі'), hint: tt('Які модулі ввімкнено') },
-  { key: 'diary', label: tt('Щоденник'), hint: tt('Дані в заголовку нових днів') },
+  { key: 'diary', label: tt('Щоденник'), hint: tt('Заголовок днів, календарі, трекери й огляд тижня') },
 ]
 
 const GROUPS_KEY = 'mynote.syncgroups'
