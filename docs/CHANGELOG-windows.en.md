@@ -1,3 +1,6 @@
+## 0.23.6 «Chronos» · 25.11.2026 (web part 0.46.8)
+- Up-to-date changelogs in “About” without a new installer.
+
 ## 0.23.5 «Chronos» · 25.11.2026 (web part 0.46.7)
 - Emptying the trash automatically and saving a note as PDF.
 
