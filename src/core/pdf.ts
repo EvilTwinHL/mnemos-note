@@ -1,22 +1,28 @@
 // Справжній PDF-файл для телефонів, де вікна друку немає (застосунок з екрана «Початок» на iPhone).
 // Бібліотека pdfmake зі шрифтом Roboto (є кирилиця) завантажується лише тоді, коли зберігають PDF.
 
+import { emojiFonts, emojiRuns } from './pdf-emoji'
+
 type Node = Record<string, unknown> | string
 
 /** Ширина тексту на аркуші A4 з нашими полями, у пунктах */
 const WIDTH = 515
 
-// У Roboto немає емодзі: без цього на їхньому місці лишаються порожні квадрати
-const EMOJI = /(?![\u0000- ])[\p{Extended_Pictographic}\u{FE0F}\u{200D}\u{1F1E6}-\u{1F1FF}\u{1F3FB}-\u{1F3FF}]/gu
-const clean = (s: string) => s.replace(EMOJI, '')
+// Частини шрифту емодзі, потрібні поточному документу
+let used: Parameters<typeof emojiRuns>[1] = new Set()
+const runs = (s: string, style: Record<string, unknown> = {}): Node[] => emojiRuns(s, used).map((r) => ({ ...style, ...r }))
+
+/** Квадратик чекліста, порожній чи з галочкою */
+const box = (checked: boolean) =>
+  `<svg width="10" height="10" viewBox="0 0 10 10"><rect x="0.5" y="0.5" width="9" height="9" rx="2" fill="none" stroke="#555555"/>${checked ? '<path d="M2.5 5.2l1.8 1.8L7.6 3.3" fill="none" stroke="#17181c" stroke-width="1.3"/>' : ''}</svg>`
 
 /** Рядковий вміст: жирний, курсив, закреслений, код, посилання, переноси */
 function inline(el: globalThis.Node, style: Record<string, unknown> = {}): Node[] {
   const out: Node[] = []
   for (const child of el.childNodes) {
     if (child.nodeType === 3) {
-      const text = clean(child.textContent ?? '').replace(/\n/g, '')
-      if (text) out.push({ text, ...style })
+      const text = (child.textContent ?? '').replace(/\n/g, '')
+      if (text) out.push(...runs(text, style))
       continue
     }
     if (!(child instanceof HTMLElement)) continue
@@ -67,12 +73,16 @@ async function blocks(root: Element): Promise<Node[]> {
     else if (tag === 'UL' || tag === 'OL') {
       const tasks = el.querySelector(':scope > li.task')
       const items = [...el.children].map((li) => {
-        const box = li.querySelector<HTMLInputElement>(':scope > input[type="checkbox"]')
-        return box ? { text: [{ text: box.checked ? '[x]  ' : '[  ]  ', color: '#555555' }, ...inline(li, box.checked ? { color: '#555555', decoration: 'lineThrough' } : {})] } : text(li)
+        const check = li.querySelector<HTMLInputElement>(':scope > input[type="checkbox"]')
+        if (!check) return text(li)
+        const done = check.checked ? { color: '#555555', decoration: 'lineThrough' } : {}
+        // Пробіл між квадратиком і текстом з HTML зайвий: відступ задають колонки
+        li.querySelector(':scope > span')?.previousSibling?.nodeType === 3 && li.querySelector(':scope > span')!.previousSibling!.remove()
+        return { columns: [{ svg: box(check.checked), width: 10, margin: [0, 1.5, 0, 0] }, { text: inline(li, done), width: '*' }], columnGap: 7 }
       })
       out.push({ [tasks ? 'stack' : tag === 'OL' ? 'ol' : 'ul']: items, margin: [0, 0, 0, 8] })
     } else if (tag === 'BLOCKQUOTE') out.push(text(el, { color: '#555555', italics: true, margin: [14, 0, 0, 8] }))
-    else if (tag === 'PRE') out.push({ table: { widths: ['*'], body: [[{ text: clean(el.textContent ?? ''), preserveLeadingSpaces: true, fontSize: 9.5, fillColor: '#f2f2f2' }]] }, layout: 'noBorders', margin: [0, 0, 0, 8] })
+    else if (tag === 'PRE') out.push({ table: { widths: ['*'], body: [[{ text: runs(el.textContent ?? ''), preserveLeadingSpaces: true, fontSize: 9.5, fillColor: '#f2f2f2' }]] }, layout: 'noBorders', margin: [0, 0, 0, 8] })
     else if (tag === 'HR') out.push({ canvas: [{ type: 'line', x1: 0, y1: 0, x2: WIDTH, y2: 0, lineWidth: 0.5, lineColor: '#999999' }], margin: [0, 6, 0, 10] })
     else if (tag === 'TABLE') {
       const rows = [...el.querySelectorAll('tr')].map((tr) => [...tr.children].map((cell) => text(cell, cell.tagName === 'TH' ? { bold: true } : {})))
@@ -93,12 +103,17 @@ async function blocks(root: Element): Promise<Node[]> {
 export async function makePdf(title: string, body: Element): Promise<Blob> {
   const [{ default: pdfMake }, { default: fonts }] = await Promise.all([import('pdfmake/build/pdfmake'), import('pdfmake/build/vfs_fonts')])
   pdfMake.addVirtualFileSystem(fonts)
+  used = new Set()
+  const content = [{ text: runs(title), fontSize: 20, bold: true, margin: [0, 0, 0, 12] }, ...(await blocks(body))]
+  const emoji = await emojiFonts(used)
+  pdfMake.addVirtualFileSystem(emoji.files)
+  pdfMake.addFonts(emoji.fonts)
   const doc = {
     pageSize: 'A4',
     pageMargins: [40, 44, 40, 44],
     info: { title },
     defaultStyle: { fontSize: 11, lineHeight: 1.25 },
-    content: [{ text: clean(title), fontSize: 20, bold: true, margin: [0, 0, 0, 12] }, ...(await blocks(body))],
+    content,
   }
   return await pdfMake.createPdf(doc).getBlob()
 }

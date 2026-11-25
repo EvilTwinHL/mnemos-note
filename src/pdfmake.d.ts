@@ -2,6 +2,7 @@
 declare module 'pdfmake/build/pdfmake' {
   const pdfMake: {
     addVirtualFileSystem(vfs: unknown): void
+    addFonts(fonts: unknown): void
     createPdf(definition: unknown): { getBlob(): Promise<Blob> }
   }
   export default pdfMake
