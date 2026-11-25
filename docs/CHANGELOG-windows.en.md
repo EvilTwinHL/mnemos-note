@@ -1,3 +1,6 @@
+## 0.23.5 «Chronos» · 25.11.2026 (web part 0.46.7)
+- Emptying the trash automatically and saving a note as PDF.
+
 ## 0.23.4 «Chronos» · 25.11.2026 (web part 0.46.4)
 - More visible input fields and buttons; diary page dates as day/month/year.
 
