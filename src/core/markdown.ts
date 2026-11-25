@@ -58,6 +58,33 @@ function isBlockStart(line: string): boolean {
   return reFence.test(line) || reHeading.test(line) || reHr.test(line) || reQuote.test(line) || reList.test(line)
 }
 
+interface ListItem {
+  indent: number
+  ordered: boolean
+  text: string
+  line: number
+}
+
+/** Список із вкладеністю: пункт із більшим відступом стає підсписком попереднього */
+function renderList(items: ListItem[]): string {
+  let k = 0
+  const level = (indent: number): string => {
+    const tag = items[k].ordered ? 'ol' : 'ul'
+    const li: string[] = []
+    while (k < items.length && items[k].indent >= indent) {
+      const { text, line, indent: own } = items[k++]
+      const t = reTask.exec(text)
+      const body = t ? `<input type="checkbox" data-line="${line}"${t[1] !== ' ' ? ' checked' : ''}> <span>${inline(t[2])}</span>` : inline(text)
+      const nested = k < items.length && items[k].indent > own ? level(items[k].indent) : ''
+      li.push(`<li${t ? ' class="task"' : ''}>${body}${nested}</li>`)
+    }
+    return `<${tag}>${li.join('')}</${tag}>`
+  }
+  let html = ''
+  while (k < items.length) html += level(items[k].indent)
+  return html
+}
+
 /** Номери рядків у чекбоксах (data-line) відповідають рядкам тексту після заміни \r\n на \n */
 export function renderMarkdown(src: string): string {
   const lines = src.replace(/\r\n?/g, '\n').split('\n')
@@ -97,22 +124,13 @@ export function renderMarkdown(src: string): string {
     }
 
     if (reList.test(line)) {
-      const ordered = /^\s*\d+\./.test(line)
-      const items: { text: string; line: number }[] = []
+      const items: ListItem[] = []
       while (i < lines.length && reList.test(lines[i])) {
-        items.push({ text: lines[i].replace(reList, ''), line: i })
+        const indent = /^\s*/.exec(lines[i])![0].replace(/\t/g, '    ').length
+        items.push({ indent, ordered: /^\s*\d+\./.test(lines[i]), text: lines[i].replace(reList, ''), line: i })
         i++
       }
-      const tag = ordered ? 'ol' : 'ul'
-      const li = items
-        .map(({ text, line: idx }) => {
-          const t = reTask.exec(text)
-          if (!t) return `<li>${inline(text)}</li>`
-          const checked = t[1] !== ' ' ? ' checked' : ''
-          return `<li class="task"><input type="checkbox" data-line="${idx}"${checked}> <span>${inline(t[2])}</span></li>`
-        })
-        .join('')
-      out.push(`<${tag}>${li}</${tag}>`)
+      out.push(renderList(items))
       continue
     }
 

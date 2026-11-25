@@ -462,6 +462,21 @@ input:focus-visible,
   min-height: 32px;
 }
 
+/* Підсписок пункту чекліста стає під ним, а не поруч */
+.md li.task {
+  flex-wrap: wrap;
+}
+/* Текст лишається поруч із квадратиком і переноситься під собою */
+.md li.task > span {
+  flex: 1;
+  min-width: 0;
+}
+.md li.task > ul,
+.md li.task > ol {
+  flex-basis: 100%;
+  margin: 0;
+}
+
 .md li.task input {
   appearance: none;
   width: 22px;
@@ -490,7 +505,8 @@ input:focus-visible,
   transform: rotate(-45deg) translate(1px, -1px);
 }
 
-.md li.task:has(input:checked) span {
+/* Лише власний текст пункту: відмічений підпункт не закреслює старший і навпаки */
+.md li.task:has(> input:checked) > span {
   color: var(--ink2);
   text-decoration: line-through;
 }

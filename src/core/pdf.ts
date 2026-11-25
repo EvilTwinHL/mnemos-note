@@ -29,6 +29,8 @@ function inline(el: globalThis.Node, style: Record<string, unknown> = {}): Node[
     const tag = child.tagName
     if (tag === 'BR') out.push({ text: '\n', ...style })
     else if (tag === 'INPUT') continue
+    // Підсписок малюється окремо, під текстом пункту
+    else if (tag === 'UL' || tag === 'OL') continue
     else if (tag === 'IMG') continue
     else if (tag === 'AUDIO') out.push({ text: '[audio]', ...style })
     else {
@@ -64,24 +66,34 @@ async function image(img: HTMLImageElement): Promise<Node | null> {
 
 const text = (el: Element, extra: Record<string, unknown> = {}): Node => ({ text: inline(el), ...extra })
 
+/** Список із підсписками; чекліст без маркерів, бо квадратики малюються самі */
+function list(el: Element, margin: number[]): Node {
+  const tasks = el.querySelector(':scope > li.task')
+  const items = [...el.children].map((li): Node => {
+    const sub = li.querySelector(':scope > ul, :scope > ol')
+    const check = li.querySelector<HTMLInputElement>(':scope > input[type="checkbox"]')
+    let item: Node
+    if (!check) item = text(li)
+    else {
+      const done = check.checked ? { color: '#555555', decoration: 'lineThrough' } : {}
+      // Пробіл між квадратиком і текстом з HTML зайвий: відступ задають колонки
+      const space = li.querySelector(':scope > span')?.previousSibling
+      if (space?.nodeType === 3) space.remove()
+      item = { columns: [{ svg: box(check.checked), width: 10, margin: [0, 1.5, 0, 0] }, { text: inline(li, done), width: '*' }], columnGap: 7 }
+    }
+    return sub ? { stack: [item, list(sub, [tasks ? 17 : 0, 0, 0, 0])] } : item
+  })
+  return { [tasks ? 'stack' : el.tagName === 'OL' ? 'ol' : 'ul']: items, margin }
+}
+
 async function blocks(root: Element): Promise<Node[]> {
   const out: Node[] = []
   for (const el of root.children) {
     const tag = el.tagName
     const heading = /^H([1-6])$/.exec(tag)
     if (heading) out.push(text(el, { fontSize: [18, 15, 13, 12, 11, 11][Number(heading[1]) - 1], bold: true, margin: [0, 8, 0, 4] }))
-    else if (tag === 'UL' || tag === 'OL') {
-      const tasks = el.querySelector(':scope > li.task')
-      const items = [...el.children].map((li) => {
-        const check = li.querySelector<HTMLInputElement>(':scope > input[type="checkbox"]')
-        if (!check) return text(li)
-        const done = check.checked ? { color: '#555555', decoration: 'lineThrough' } : {}
-        // Пробіл між квадратиком і текстом з HTML зайвий: відступ задають колонки
-        li.querySelector(':scope > span')?.previousSibling?.nodeType === 3 && li.querySelector(':scope > span')!.previousSibling!.remove()
-        return { columns: [{ svg: box(check.checked), width: 10, margin: [0, 1.5, 0, 0] }, { text: inline(li, done), width: '*' }], columnGap: 7 }
-      })
-      out.push({ [tasks ? 'stack' : tag === 'OL' ? 'ol' : 'ul']: items, margin: [0, 0, 0, 8] })
-    } else if (tag === 'BLOCKQUOTE') out.push(text(el, { color: '#555555', italics: true, margin: [14, 0, 0, 8] }))
+    else if (tag === 'UL' || tag === 'OL') out.push(list(el, [0, 0, 0, 8]))
+    else if (tag === 'BLOCKQUOTE') out.push(text(el, { color: '#555555', italics: true, margin: [14, 0, 0, 8] }))
     else if (tag === 'PRE') out.push({ table: { widths: ['*'], body: [[{ text: runs(el.textContent ?? ''), preserveLeadingSpaces: true, fontSize: 9.5, fillColor: '#f2f2f2' }]] }, layout: 'noBorders', margin: [0, 0, 0, 8] })
     else if (tag === 'HR') out.push({ canvas: [{ type: 'line', x1: 0, y1: 0, x2: WIDTH, y2: 0, lineWidth: 0.5, lineColor: '#999999' }], margin: [0, 6, 0, 10] })
     else if (tag === 'TABLE') {

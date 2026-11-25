@@ -19,5 +19,12 @@ const plain = stripMarkdown(
 const wanted = 'Т\n\nдо після\n\n☑ A\n☐ B\n\nна Нотатку, сайт (https://a.b) і https://c.d\n\nА\tБ\n1\t2\n\n**x** &amp; ![y](z)'
 const text = plain === wanted
 if (!text) console.log(JSON.stringify(plain))
-console.log(ok && entities && text ? 'markdown ok' : html + '\n' + shown)
-process.exit(ok && entities && text ? 0 : 1)
+// Вкладені списки, зокрема чекліст і мішані
+const nested = renderMarkdown('- а\n  - б\n    - в\n  - г\n- д\n\n1. раз\n   - під\n2. два\n\n- [ ] є\n  - [x] ж')
+const lists =
+  nested.includes('<ul><li>а<ul><li>б<ul><li>в</li></ul></li><li>г</li></ul></li><li>д</li></ul>') &&
+  nested.includes('<ol><li>раз<ul><li>під</li></ul></li><li>два</li></ol>') &&
+  nested.includes('<li class="task"><input type="checkbox" data-line="10"> <span>є</span><ul><li class="task"><input type="checkbox" data-line="11" checked> <span>ж</span></li></ul></li>')
+if (!lists) console.log(nested)
+console.log(ok && entities && text && lists ? 'markdown ok' : html + '\n' + shown)
+process.exit(ok && entities && text && lists ? 0 : 1)

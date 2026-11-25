@@ -1,3 +1,7 @@
+## 0.46.12 «Chronos» · 26.11.2026
+### Fixed
+- Nested lists keep their levels in print, PDF and share links.
+
 ## 0.46.11 «Chronos» · 26.11.2026
 ### Fixed
 - Voice recordings are left out of TXT and Word too.
