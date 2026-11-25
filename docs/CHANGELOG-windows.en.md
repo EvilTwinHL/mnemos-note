@@ -1,3 +1,6 @@
+## 0.23.10 «Chronos» · 26.11.2026 (web part 0.46.12)
+- Nested lists keep their levels in print and PDF.
+
 ## 0.23.9 «Chronos» · 26.11.2026 (web part 0.46.11)
 - TXT and Word without stray markup and placeholders; pictures and real tables in Word.
 
