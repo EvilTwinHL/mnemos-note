@@ -142,8 +142,8 @@
   input {
     height: 44px;
     border-radius: 12px;
-    border: 1px solid var(--bd);
-    background: var(--fl2);
+    border: 1px solid var(--cbd);
+    background: var(--cfield);
     padding: 0 12px;
     font-size: 15px;
     outline: none;
@@ -173,7 +173,10 @@
     font-weight: 600;
   }
   .ghost {
-    border: 1px solid var(--bd);
+    background: var(--cbtn);
+  }
+  .ghost {
+    border: 1px solid var(--cbd);
   }
   .go {
     background: var(--inv);

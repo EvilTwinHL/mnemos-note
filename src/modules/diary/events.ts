@@ -3,6 +3,8 @@
 import { showReminder } from '../../core/reminders'
 import { app, newId, openNote, updateNote } from '../../core/store.svelte'
 import type { Note } from '../../core/types'
+import { showDayTitle } from '../../core/daytitle'
+import type { DayWeather } from './weather.svelte'
 import { diaryEntries, isoDay, openDailyNote } from './daily'
 import { externalFired, externalOccs, markExternalFired } from './external.svelte'
 import { addDays, matches, parseIso, type Repeat } from './repeat'
@@ -47,11 +49,13 @@ export interface DiaryEvent {
   fired?: string[]
 }
 
-/** Дані заголовка дня (час створення, курс НБУ): показуються чипами в рядку властивостей, а не текстом у нотатці */
+/** Дані заголовка дня (час, курс НБУ, погода): показуються чипами в рядку властивостей, а не текстом у нотатці */
 export interface DayHeader {
   time?: string
   usd?: number
   eur?: number
+  weather?: DayWeather
+  weather2?: DayWeather
 }
 
 export interface DayMeta {
@@ -262,7 +266,7 @@ export function monthBook(year: number, month: number): string {
   const ref = (n: Note | undefined) => (n && n.title.trim() ? `[[${n.title.trim()}]]` : '')
   for (const [iso, n] of days) {
     const m = dayMeta(n)
-    out.push(`## ${n.title || iso}`, '')
+    out.push(`## ${showDayTitle(n.title || iso)}`, '')
     for (const ev of m.events) {
       const link = ref(ev.noteId ? app.notes.find((x) => x.id === ev.noteId) : undefined)
       out.push(`- ${ev.start ? ev.start + ' ' : tt('(весь день) ')}${ev.emoji ? ev.emoji + ' ' : ''}${ev.title}${ev.place ? ', ' + ev.place : ''}${link ? ' ' + link : ''}`)

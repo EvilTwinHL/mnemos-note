@@ -1,3 +1,20 @@
+## 0.46.4 «Chronos» · 25.11.2026
+### Fixed
+- Input fields and buttons in settings, dialogs and the diary stand out: their own background and a stronger border.
+- Diary page titles show the date as day/month/year.
+
+## 0.46.3 «Chronos» · 25.11.2026
+### Added
+- Diary: a second city with its current time and weather.
+### Fixed
+- Diary: the month name is no longer cut off; the panel is a bit wider.
+
+## 0.46.2 «Chronos» · 25.11.2026
+### Added
+- Diary: weather forecast for the day (up to 16 days ahead) for a chosen city. Turned on in the diary settings.
+### Fixed
+- Time and NBU rates appear again on day pages that were created in advance.
+
 ## 0.46.1 «Chronos» · 25.11.2026
 ### Fixed
 - Confirmations, name prompts and messages now use the app’s own dialogs instead of system ones (most visible in the Windows app).

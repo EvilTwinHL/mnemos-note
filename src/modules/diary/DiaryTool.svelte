@@ -16,6 +16,9 @@
   import WeekReview from './WeekReview.svelte'
   import { diaryOpts } from './options.svelte'
   import { offerSetup } from './setup'
+  import { sync } from '../../core/sync.svelte'
+  import { ensureHeader } from './header'
+  import { weatherState } from './weather.svelte'
 
   // Щоденник: сторінка на кожен день і календар подій. Три вигляди: День (вузька панель, запис дня поруч),
   // Тиждень і Місяць (на всю ширину, подієві позначки кольорами). Нотатки дня, події й прикріплені нотатки
@@ -111,6 +114,17 @@
     if (!id) return
     untrack(() => {
       app.selectedId = id
+    })
+  })
+
+  // Час, курс і погода відкритої сторінки дня. Із синхронізацією чекаємо на неї, щоб не правити застарілу копію
+  $effect(() => {
+    const id = view === 'day' ? entry?.id : undefined
+    const d = day
+    const ready = !sync.configured || sync.last > 0
+    void weatherState.tick
+    untrack(() => {
+      if (id && ready) void ensureHeader(id, d)
     })
   })
 
@@ -536,12 +550,29 @@
     flex: 1;
     min-width: 0;
     text-align: center;
-    text-transform: capitalize;
     font-size: 14px;
     font-weight: 600;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+  /* Лише перша літера: інакше «2026 р.» стає «2026 Р.» */
+  .ttl::first-letter {
+    text-transform: uppercase;
+  }
+  /* Вузька панель дня: назва місяця зі стрілками окремим рядком, кнопки під ними */
+  .dy:not(.wide) .nav {
+    flex-wrap: wrap;
+    row-gap: 6px;
+  }
+  .dy:not(.wide) .ttl {
+    flex: 0 0 calc(100% - 56px);
+  }
+  .dy:not(.wide) .ttl + .nv ~ .td:first-of-type {
+    margin-left: 0;
+  }
+  .dy:not(.wide) .add {
+    margin-left: auto;
   }
   .dy.wide .ttl {
     flex: none;
@@ -562,12 +593,15 @@
   .nv:hover {
     background: var(--hv);
   }
+  .td {
+    background: var(--cbtn);
+  }
   .td,
   .add {
     height: 26px;
     padding: 0 10px;
     border-radius: 7px;
-    border: 1px solid var(--bd);
+    border: 1px solid var(--cbd);
     font-size: 12.5px;
     flex: none;
     display: inline-flex;
@@ -1036,15 +1070,18 @@
     height: 30px;
     padding: 0 10px;
     border-radius: 7px;
-    border: 1px solid var(--bd);
-    background: var(--fl2);
+    border: 1px solid var(--cbd);
+    background: var(--cfield);
     font-size: 13px;
+  }
+  .qb {
+    background: var(--cbtn);
   }
   .qb {
     width: 30px;
     height: 30px;
     border-radius: 7px;
-    border: 1px solid var(--bd);
+    border: 1px solid var(--cbd);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -1180,11 +1217,14 @@
     color: var(--ink2);
   }
   .ghost {
+    background: var(--cbtn);
+  }
+  .ghost {
     margin-top: 4px;
     height: 28px;
     padding: 0 12px;
     border-radius: 7px;
-    border: 1px solid var(--bd);
+    border: 1px solid var(--cbd);
     font-size: 12.5px;
     display: inline-flex;
     align-items: center;
@@ -1194,10 +1234,13 @@
     background: var(--hv);
   }
   .cta {
+    background: var(--cbtn);
+  }
+  .cta {
     width: 100%;
     height: 32px;
     border-radius: 8px;
-    border: 1px solid var(--bd);
+    border: 1px solid var(--cbd);
     display: flex;
     align-items: center;
     justify-content: center;

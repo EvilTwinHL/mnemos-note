@@ -96,8 +96,8 @@
     min-height: 110px;
     max-height: 50vh;
     border-radius: 14px;
-    border: 1px solid var(--bd);
-    background: var(--fl2);
+    border: 1px solid var(--cbd);
+    background: var(--cfield);
     padding: 12px 14px;
     font: inherit;
     font-size: 16px;
@@ -118,7 +118,10 @@
     font-weight: 600;
   }
   .ghost {
-    border: 1px solid var(--bd);
+    background: var(--cbtn);
+  }
+  .ghost {
+    border: 1px solid var(--cbd);
   }
   .pr {
     background: var(--mk);

@@ -506,7 +506,7 @@
     height: 28px;
     padding: 0 10px;
     border-radius: 7px;
-    border: 1px solid var(--bd);
+    border: 1px solid var(--cbd);
     font-size: 13px;
   }
   .seg button.on {
@@ -534,8 +534,8 @@
     height: 32px;
     padding: 0 8px;
     border-radius: 7px;
-    border: 1px solid var(--bd);
-    background: var(--fl2);
+    border: 1px solid var(--cbd);
+    background: var(--cfield);
     color: var(--ink);
     font-size: 13px;
     min-width: 0;
@@ -543,8 +543,8 @@
   .f textarea {
     padding: 6px 8px;
     border-radius: 7px;
-    border: 1px solid var(--bd);
-    background: var(--fl2);
+    border: 1px solid var(--cbd);
+    background: var(--cfield);
     color: var(--ink);
     font-size: 13px;
     resize: vertical;
@@ -571,10 +571,13 @@
     flex-wrap: wrap;
   }
   .dchip {
+    background: var(--cbtn);
+  }
+  .dchip {
     width: 34px;
     height: 28px;
     border-radius: 7px;
-    border: 1px solid var(--bd);
+    border: 1px solid var(--cbd);
     font-size: 12.5px;
     color: var(--ink);
   }
@@ -589,10 +592,13 @@
     gap: 4px;
   }
   .gb {
+    background: var(--cbtn);
+  }
+  .gb {
     height: 26px;
     padding: 0 10px;
     border-radius: 7px;
-    border: 1px solid var(--bd);
+    border: 1px solid var(--cbd);
     font-size: 12.5px;
     color: var(--ink);
     display: inline-flex;
@@ -727,6 +733,9 @@
   .del:hover {
     background: var(--hv);
   }
+  .ghost {
+    background: var(--cbtn);
+  }
   .ghost,
   .ok {
     height: 28px;
@@ -734,7 +743,7 @@
     border-radius: 7px;
     font-size: 13px;
     font-weight: 500;
-    border: 1px solid var(--bd);
+    border: 1px solid var(--cbd);
     display: inline-flex;
     align-items: center;
     gap: 6px;

@@ -2,7 +2,7 @@
 import { docxToMarkdown, noteToDocx } from './docx'
 import { imageBlob } from './files'
 import { isLockedNote, plainOf } from './lock.svelte'
-import { app, bulkPut, collectionPath, descendantIds, newId, noteTitle } from './store.svelte'
+import { app, bulkPut, collectionPath, descendantIds, newId, rawTitle } from './store.svelte'
 import { INBOX_ID, type Collection, type Note } from './types'
 import { makeZip, type ZipFile } from './zip'
 
@@ -125,13 +125,13 @@ export async function exportNote(id: string, fmt: ExportFormat) {
     // З картинками Markdown-файл разом з папкою assets зручніше зберегти архівом
     const files: ZipFile[] = []
     const text = await withAssets(n.text, files, new Set(), 0)
-    files.unshift({ name: tt('Нотатка/{safeName}.md', { safeName: safeName(noteTitle(n)) }), data: new TextEncoder().encode(noteToMarkdown({ ...n, text })), date: new Date(n.updated) })
+    files.unshift({ name: tt('Нотатка/{safeName}.md', { safeName: safeName(rawTitle(n)) }), data: new TextEncoder().encode(noteToMarkdown({ ...n, text })), date: new Date(n.updated) })
     for (const f of files) if (f.name.startsWith('assets/')) f.name = tt('Нотатка/') + f.name
     download(makeZip(files), `.zip`)
     return
   }
   const bytes = await noteBytes(n, fmt)
-  download(new Blob([bytes as BlobPart], { type: MIME[fmt] }), `${safeName(noteTitle(n))}.${fmt}`)
+  download(new Blob([bytes as BlobPart], { type: MIME[fmt] }), `${safeName(rawTitle(n))}.${fmt}`)
 }
 
 /** Зберігає довільний шматок тексту (наприклад, виділене) окремим файлом */
@@ -155,7 +155,7 @@ export async function exportText(text: string, fmt: ExportFormat, title = '') {
   }
   // Для Markdown зберігаємо чистий текст без службової шапки
   const bytes = fmt === 'md' ? new TextEncoder().encode(text + '\n') : await noteBytes(tmp, fmt)
-  download(new Blob([bytes as BlobPart], { type: MIME[fmt] }), `${safeName(noteTitle(tmp))}.${fmt}`)
+  download(new Blob([bytes as BlobPart], { type: MIME[fmt] }), `${safeName(rawTitle(tmp))}.${fmt}`)
 }
 
 /** ZIP з нотатками; з collectionId — лише ця тека разом із вкладеними */
@@ -171,7 +171,7 @@ export async function exportZip(fmt: ExportFormat, collectionId?: string) {
     if (isLockedNote(n0) && plainOf(n0.id) === undefined) continue
     const n = isLockedNote(n0) ? { ...n0, text: plainOf(n0.id) ?? '' } : n0
     const folder = collectionPath(n.collectionId).map((c) => safeName(c.name)).join('/') || tt('Без теки')
-    const base = safeName(noteTitle(n))
+    const base = safeName(rawTitle(n))
     let path = `${folder}/${base}.${fmt}`
     for (let i = 2; used.has(path.toLowerCase()); i++) path = `${folder}/${base} (${i}).${fmt}`
     used.add(path.toLowerCase())

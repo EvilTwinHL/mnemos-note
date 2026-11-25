@@ -143,7 +143,7 @@
     height: 18px;
     border-radius: 9px;
     background: var(--fl2);
-    border: 1px solid var(--bd);
+    border: 1px solid var(--cbd);
     position: relative;
     flex: none;
     margin: 0;
@@ -227,15 +227,18 @@
     height: 30px;
     padding: 0 10px;
     border-radius: 7px;
-    border: 1px solid var(--bd);
-    background: var(--fl2);
+    border: 1px solid var(--cbd);
+    background: var(--cfield);
     font-size: 13px;
+  }
+  .bt {
+    background: var(--cbtn);
   }
   .bt {
     height: 30px;
     padding: 0 12px;
     border-radius: 7px;
-    border: 1px solid var(--bd);
+    border: 1px solid var(--cbd);
     display: inline-flex;
     align-items: center;
     gap: 4px;

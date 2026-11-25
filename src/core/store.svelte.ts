@@ -7,6 +7,7 @@ import * as db from './storage'
 import { hueFor } from './hues'
 import { activeProfileId } from './profiles'
 import { DGROUPS_ID, INBOX_ID, isLocalOnly, isSystemCollection, TAGS_ID, TEMPLATES_ID, type Collection, type Note, type View } from './types'
+import { showDayTitle } from './daytitle'
 
 import { tt, LOCALE } from './i18n'
 export type Theme = 'auto' | 'light' | 'dark'
@@ -717,7 +718,7 @@ export function setMeta(noteId: string, moduleId: string, value: unknown) {
 /** Пошук нотатки за назвою (для посилань [[Назва]]) */
 export function findNoteByTitle(title: string): Note | undefined {
   const t = title.trim().toLowerCase()
-  return app.notes.find((n) => n.deletedAt === null && noteTitle(n).toLowerCase() === t)
+  return app.notes.find((n) => n.deletedAt === null && (rawTitle(n).toLowerCase() === t || noteTitle(n).toLowerCase() === t))
 }
 
 export function setNoteCollection(id: string, collectionId: string) {
@@ -903,7 +904,14 @@ export function closeTab(id: string) {
   }
 }
 
+/** Назва для показу: у сторінок щоденника дата виглядає як «25.11.2026, середа» */
 export function noteTitle(n: Note): string {
+  const t = rawTitle(n)
+  return n.meta?.diary ? showDayTitle(t) : t
+}
+
+/** Назва, як вона збережена: за нею сортуємо, шукаємо посилання й називаємо файли */
+export function rawTitle(n: Note): string {
   if (n.title.trim()) return n.title.trim()
   const first = n.text.split('\n').find((l) => l.trim())
   return first ? first.replace(/^#+\s*/, '').trim().slice(0, 100) : tt('Без назви')
@@ -1066,7 +1074,7 @@ export function visibleNotes(): Note[] {
   const diary = v.kind === 'all' && !filtered ? diaryIds() : null
   const cmp =
     app.sort === 'title'
-      ? (a: Note, b: Note) => noteTitle(a).localeCompare(noteTitle(b), LOCALE)
+      ? (a: Note, b: Note) => rawTitle(a).localeCompare(rawTitle(b), LOCALE)
       : app.sort === 'created'
         ? (a: Note, b: Note) => b.created - a.created
         : (a: Note, b: Note) => b.updated - a.updated

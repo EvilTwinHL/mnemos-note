@@ -11,6 +11,7 @@
   import { touchPref } from '../../core/prefs.svelte'
   import { loadHeaderOpts, saveHeaderOpts } from './header'
   import { onDestroy } from 'svelte'
+  import { searchCity, type City } from './weather.svelte'
   import { addHabit, diaryOpts, removeHabit, renameHabit, setOption } from './options.svelte'
 
   const welcome = diaryUi.welcome
@@ -35,10 +36,27 @@
     setYearPages(on)
     if (on) void ensureYearPages()
   }
-  const setOpt = (k: 'time' | 'rates', v: boolean) => {
-    opts = { ...opts, [k]: v }
-    saveHeaderOpts(opts)
+  function save(patch: Partial<ReturnType<typeof loadHeaderOpts>>) {
+    opts = { ...opts, ...patch }
+    saveHeaderOpts($state.snapshot(opts))
     touchPref('settings.diaryHeader')
+  }
+  const setOpt = (k: 'time' | 'rates' | 'weather' | 'second', v: boolean) => save({ [k]: v })
+
+  type Slot = 'city' | 'city2'
+  const search = $state<Record<Slot, { query: string; found: City[]; note: string }>>({ city: { query: '', found: [], note: '' }, city2: { query: '', found: [], note: '' } })
+  async function findCity(slot: Slot) {
+    const s = search[slot]
+    if (s.query.trim().length < 2) return
+    s.note = tt('Шукаємо…')
+    s.found = []
+    const res = await searchCity(s.query)
+    s.found = res ?? []
+    s.note = !res ? tt('Не вдалося знайти місто: перевірте інтернет') : res.length ? '' : tt('Такого міста не знайдено')
+  }
+  function chooseCity(slot: Slot, city: City) {
+    save({ [slot]: $state.snapshot(city) })
+    search[slot] = { query: '', found: [], note: '' }
   }
   function add() {
     if (!name.trim()) return
@@ -52,6 +70,19 @@
     if (await confirmBox(tt('Видалити групу «{n}»? Події лишаться, але втратять колір групи.', { n }), { ok: tt('Видалити'), danger: true })) removeGroup(id)
   }
 </script>
+
+{#snippet cityPick(slot: Slot, label: string)}
+  {@const city = opts[slot]}
+  <p class="hint">{city ? tt('Місто: {city}', { city: [city.name, city.region].filter(Boolean).join(', ') }) : tt('Оберіть місто, щоб бачити погоду.')}</p>
+  <div class="gr add">
+    <input bind:value={search[slot].query} placeholder={label} aria-label={label} onkeydown={(e) => e.key === 'Enter' && findCity(slot)} />
+    <button class="bt" onclick={() => findCity(slot)} disabled={search[slot].query.trim().length < 2}>{tt('Знайти')}</button>
+  </div>
+  {#if search[slot].note}<p class="hint">{search[slot].note}</p>{/if}
+  {#each search[slot].found as c (c.lat + ',' + c.lon)}
+    <button class="bt city" onclick={() => chooseCity(slot, c)}>{c.name}<small>{c.region}</small></button>
+  {/each}
+{/snippet}
 
 <div class="ds">
   {#if welcome}
@@ -112,8 +143,19 @@
   <section class="blk">
   <h5>{tt('Заголовок нових днів')}</h5>
   <p class="hint">{tt('Дані показуються чипами в рядку властивостей сторінки дня, у текст нотатки вони не потрапляють.')}</p>
-  <label class="ck"><input type="checkbox" checked={opts.time} onchange={(e) => setOpt('time', e.currentTarget.checked)} />{tt('Час створення сторінки')}</label>
+  <label class="ck"><input type="checkbox" checked={opts.time} onchange={(e) => setOpt('time', e.currentTarget.checked)} />{tt('Час, коли сторінку створено або вперше відкрито')}</label>
   <label class="ck"><input type="checkbox" checked={opts.rates} onchange={(e) => setOpt('rates', e.currentTarget.checked)} />{tt('Курс НБУ: USD і EUR (потрібен інтернет)')}</label>
+  <label class="ck"><input type="checkbox" checked={opts.weather} onchange={(e) => setOpt('weather', e.currentTarget.checked)} />{tt('Прогноз погоди (потрібен інтернет)')}</label>
+  {#if opts.weather}
+    {@render cityPick('city', tt('Назва міста'))}
+  {/if}
+  <label class="ck"><input type="checkbox" checked={opts.second} onchange={(e) => setOpt('second', e.currentTarget.checked)} />{tt('Друге місто: його час і погода')}</label>
+  {#if opts.second}
+    {@render cityPick('city2', tt('Назва другого міста'))}
+  {/if}
+  {#if opts.weather || opts.second}
+    <p class="hint">{tt('Прогноз на 16 днів уперед від')} <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a>. {tt('Сервіс отримує лише назву й координати обраного міста.')}</p>
+  {/if}
   </section>
 
   {#if !welcome}<CalendarImport />{/if}
@@ -157,8 +199,8 @@
     height: 28px;
     padding: 0 8px;
     border-radius: 7px;
-    border: 1px solid var(--bd);
-    background: var(--fl2);
+    border: 1px solid var(--cbd);
+    background: var(--cfield);
     font-size: 13px;
   }
   .sw {
@@ -182,14 +224,25 @@
     color: var(--dg);
   }
   .bt {
+    background: var(--cbtn);
+  }
+  .bt {
     height: 28px;
     padding: 0 10px;
     border-radius: 7px;
-    border: 1px solid var(--bd);
+    border: 1px solid var(--cbd);
     display: inline-flex;
     align-items: center;
     gap: 4px;
     font-size: 13px;
+  }
+  .city {
+    justify-content: flex-start;
+    gap: 8px;
+    min-height: 28px;
+  }
+  .city small {
+    color: var(--ink2);
   }
   .bt:disabled {
     opacity: 0.4;
@@ -198,8 +251,8 @@
     height: 26px;
     padding: 0 6px;
     border-radius: 7px;
-    border: 1px solid var(--bd);
-    background: var(--fl);
+    border: 1px solid var(--cbd);
+    background: var(--cfield);
     font-size: 13px;
   }
   .ck {

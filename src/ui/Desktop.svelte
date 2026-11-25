@@ -53,7 +53,7 @@
     --w-side: 240px;
     --w-list: 320px;
     --w-det: 300px;
-    --w-tool: 340px;
+    --w-tool: 360px;
     --w-drawer: 480px;
     height: 100%;
     display: grid;
@@ -66,7 +66,7 @@
       --w-side: 208px;
       --w-list: 264px;
       --w-det: 264px;
-      --w-tool: 300px;
+      --w-tool: 320px;
       --w-drawer: 380px;
       gap: 6px;
       padding: 6px;

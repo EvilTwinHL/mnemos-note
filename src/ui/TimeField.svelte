@@ -61,8 +61,8 @@
     padding: 0 8px;
     text-align: center;
     border-radius: 7px;
-    border: 1px solid var(--bd);
-    background: var(--fl2);
+    border: 1px solid var(--cbd);
+    background: var(--cfield);
     color: var(--ink);
     font-size: 13px;
     font-variant-numeric: tabular-nums;

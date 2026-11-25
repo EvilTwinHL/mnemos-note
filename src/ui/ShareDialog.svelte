@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { showDayTitle } from '../core/daytitle'
   import { tt } from '../core/i18n'
   import { dlgx } from './dlgclose'
   import { dateTime } from '../core/format'
@@ -23,7 +24,7 @@
     busy = true
     error = ''
     try {
-      const s = await createShare(note.id, note.title, note.text, ttl === 'none' ? null : Number(ttl))
+      const s = await createShare(note.id, note.meta?.diary ? showDayTitle(note.title) : note.title, note.text, ttl === 'none' ? null : Number(ttl))
       updateNote(note.id, { meta: { ...note.meta, share: s } })
     } catch (e) {
       error = e instanceof Error ? e.message : String(e)
@@ -156,8 +157,8 @@
   select {
     height: 44px;
     border-radius: 14px;
-    border: 1px solid var(--bd);
-    background: var(--fl2);
+    border: 1px solid var(--cbd);
+    background: var(--cfield);
     padding: 0 14px;
     font-size: 15px;
     font-weight: 400;
@@ -182,7 +183,10 @@
     font-weight: 600;
   }
   .ghost {
-    border: 1px solid var(--bd);
+    background: var(--cbtn);
+  }
+  .ghost {
+    border: 1px solid var(--cbd);
   }
   .ghost.danger {
     color: var(--dg);

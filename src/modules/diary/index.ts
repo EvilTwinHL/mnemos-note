@@ -16,7 +16,8 @@ import EventDialog from './EventDialog.svelte'
 import { checkEventReminders, eventPushItems, dayMeta, draftFromText, eventsForNote, parseIso, repairDiary, type DiaryEvent } from './events'
 import { applySubs, external, startExternal, type CalSub } from './external.svelte'
 import { colorOfEvent, groups, seedGroups } from './groups'
-import { loadHeaderOpts, ratesChip, saveHeaderOpts, timeChip } from './header'
+import { dayWeather, loadHeaderOpts, ratesChip, saveHeaderOpts, timeChip } from './header'
+import { secondChip, weatherChip, weatherState } from './weather.svelte'
 import NoteEvents from './NoteEvents.svelte'
 import NotePick from './NotePick.svelte'
 import { diaryUi, viewEvent } from './ui.svelte'
@@ -59,10 +60,23 @@ const mod: ModuleDef = {
         if (note) eventFromText(editor.selection(), note)
       },
     })
-    // Час і курс у заголовку сторінки дня: чипи поряд з текою й датою зміни
+    // Час, курс і погода в заголовку сторінки дня: чипи поряд з текою й датою зміни
     ctx.addChip({
       id: 'diary-header',
-      items: (n) => [timeChip(dayMeta(n).header), ratesChip(dayMeta(n).header)].filter((t): t is string => !!t).map((text) => ({ text })),
+      items: (n) => {
+        if (!n.meta?.diary) return []
+        const header = dayMeta(n).header
+        const chips: { text: string; title?: string }[] = [timeChip(header), ratesChip(header)].filter((t): t is string => !!t).map((text) => ({ text }))
+        void weatherState.tick // налаштування заголовка змінились
+        const iso = n.title.slice(0, 10)
+        const today = isoDay(new Date())
+        const weather = weatherChip(dayWeather(header, iso, today))
+        if (weather) chips.push(weather)
+        const o = loadHeaderOpts()
+        const second = secondChip(o.second ? o.city2 : undefined, dayWeather(header, iso, today, 'weather2'), iso === today)
+        if (second) chips.push(second)
+        return chips
+      },
     })
     // Час події поряд з текою й тегами: «пн, 24 лист. 15:30» (клік відкриває подію); на сторінці дня подій у чипах немає
     ctx.addChip({

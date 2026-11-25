@@ -206,7 +206,10 @@
     font-weight: 600;
   }
   .ghost {
-    border: 1px solid var(--bd);
+    background: var(--cbtn);
+  }
+  .ghost {
+    border: 1px solid var(--cbd);
   }
   .pr {
     background: var(--mk);

@@ -88,10 +88,13 @@
     padding: 10px 12px 0;
   }
   .cancel {
+    background: var(--cbtn);
+  }
+  .cancel {
     height: 40px;
     padding: 0 18px;
     border-radius: 20px;
-    border: 1px solid var(--bd);
+    border: 1px solid var(--cbd);
     font-weight: 600;
   }
 
