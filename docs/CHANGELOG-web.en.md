@@ -1,3 +1,7 @@
+## 0.46.6 «Chronos» · 25.11.2026
+### Fixed
+- On iPhone the app added to the Home Screen now has an icon. For an already added one, remove it and add it again.
+
 ## 0.46.5 «Chronos» · 25.11.2026
 ### Fixed
 - Push reminders could stop arriving if the browser lost the subscription: it is now recreated when the app is opened.
