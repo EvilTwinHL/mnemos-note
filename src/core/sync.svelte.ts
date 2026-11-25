@@ -894,10 +894,21 @@ export interface ShareInfo {
   at: number
 }
 
+/** Зашифрований профіль: посилання відкрите, тож картинки й записи нотатки надсилаються для нього у відкритому вигляді */
+async function uploadShareFiles(cfg: Config, token: string, text: string) {
+  const ids = [...new Set([...text.matchAll(/\(mn:([A-Za-z0-9_-]{6,64})\)/g)].map((m) => m[1]))].slice(0, 20)
+  for (const id of ids) {
+    const blob = (await db.getOne<StoredFile>('files', id))?.blob ?? (await fetchRemoteFile(id))?.blob
+    if (!blob) continue
+    await api(cfg.url, '/share/file', { token: cfg.token, body: { token, id, mime: blob.type, data: toB64(new Uint8Array(await blob.arrayBuffer())) } })
+  }
+}
+
 /** Створює (чи оновлює) посилання для читання зі знімком нотатки; ttlDays: null без обмеження */
 export async function createShare(noteId: string, title: string, text: string, ttlDays: number | null): Promise<ShareInfo> {
   const cfg = requireCfg()
-  const res = await api<{ token: string; expires: number | null }>(cfg.url, '/share/create', { token: cfg.token, body: { noteId, title, text, ttlDays } })
+  const res = await api<{ token: string; expires: number | null; needFiles?: boolean }>(cfg.url, '/share/create', { token: cfg.token, body: { noteId, title, text, ttlDays } })
+  if (res.needFiles) await uploadShareFiles(cfg, res.token, text)
   return { token: res.token, expires: res.expires, at: Date.now() }
 }
 

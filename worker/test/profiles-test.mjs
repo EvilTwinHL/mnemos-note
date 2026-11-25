@@ -268,6 +268,16 @@ try {
   check('зашифрована картинка приймається', encFile.status === 200)
   const bobTok = erin
   check('зашифрований файл не приймається у відкритому профілі', (await call('/files/put', { id: 'encfile002', mime: 'application/x-mnemos-enc', data: 'aXY=' }, bobTok)).status === 415)
+  const link = await call('/share/create', { noteId: 'enc-1', title: 'T', text: 'a ![](mn:plainfile1) b ![](mn:encfile001)', ttlDays: 1 }, dave)
+  check('зашифрований профіль просить копії файлів для посилання', link.status === 200 && link.data.needFiles === true, JSON.stringify(link.data))
+  const copy = await call('/share/file', { token: link.data.token, id: 'encfile001', mime: 'audio/webm', data: 'aGVsbG8=' }, dave)
+  const alien = await call('/share/file', { token: link.data.token, id: 'other-file', mime: 'image/png', data: 'aGVsbG8=' }, dave)
+  const stranger = await call('/share/file', { token: link.data.token, id: 'encfile001', mime: 'image/png', data: 'aGVsbG8=' }, bobTok)
+  check('копія приймається лише власникові й лише для згаданого файлу', copy.status === 200 && alien.status === 400 && stranger.status === 400, [copy.status, alien.status, stranger.status].join(' '))
+  const opened = await call('/share/get', { token: link.data.token })
+  check('посилання віддає відкриту копію, а не шифртекст', opened.data.images?.encfile001?.mime === 'audio/webm' && Object.values(opened.data.images).every((f) => f.mime !== 'application/x-mnemos-enc'), JSON.stringify(opened.data.images))
+  await call('/share/revoke', { noteId: 'enc-1' }, dave)
+  check('вимкнене посилання не відкривається', (await call('/share/get', { token: link.data.token })).status === 404)
   check('версії на сервері вимкнені (403)', (await call('/versions/save', { noteId: 'enc-1', title: 'x', text: 'y' }, dave)).status === 403)
 
   // Шифрована тека з тим самим часом змін замінює відкриту (інакше очищення видалило б її зовсім)

@@ -11,7 +11,7 @@ Mnemos Note can encrypt your notes on your device so that the sync server stores
 | Images and their type | Sizes of the encrypted records |
 | Diary events, because they live inside notes | The time of a note reminder (not its text) |
 
-Profile settings (theme, font, name, photo) are synced separately and are **not** encrypted. A “Share” link is a public copy you create on purpose, so it is readable by anyone who has the link.
+Profile settings (theme, font, name, photo) are synced separately and are **not** encrypted. A “Share” link is a public copy you create on purpose, so it is readable by anyone who has the link. That includes the note’s images and voice recordings: unencrypted copies are stored for the link until you turn it off, update it or it expires.
 
 ## How it works
 

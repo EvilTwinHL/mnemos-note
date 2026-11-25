@@ -15,7 +15,7 @@ import { AuthError, googleEnabled, verifyGoogleIdToken, type GoogleEnv, type Goo
 import { clampStamp, mergeNote, stamp, type Entity } from './merge'
 
 /** Версія сервера й опис змін: docs/CHANGELOG-server.md. Змінюйте разом із журналом. */
-const SERVER_VERSION = '0.11.0'
+const SERVER_VERSION = '0.11.1'
 const SERVER_NAME = 'Mnemos Note sync'
 
 import { sendPush, type VapidKeys } from './webpush'
@@ -267,6 +267,7 @@ async function storeNotes(db: Env['DB'], owner: string, items: Entity[], now: nu
         // Нотатку захистили паролем: старі відкриті знімки й посилання для читання більше не мають лишатися
         stmts.push(
           db.prepare('DELETE FROM note_versions WHERE owner = ?1 AND note_id = ?2').bind(owner, item.id),
+          db.prepare('DELETE FROM share_files WHERE token IN (SELECT token FROM shares WHERE owner = ?1 AND note_id = ?2)').bind(owner, item.id),
           db.prepare('DELETE FROM shares WHERE owner = ?1 AND note_id = ?2').bind(owner, item.id),
         )
       } else if (before !== after && (before || s.data.title) && !before.startsWith(LOCK_PREFIX)) {
@@ -323,7 +324,7 @@ async function overQuota(env: Env, owner: string): Promise<boolean> {
   const maxNotes = Number(env.QUOTA_NOTES || 0)
   if (!mb && !maxNotes) return false
   const r = await env.DB.prepare(
-    'SELECT (SELECT COUNT(*) FROM notes WHERE owner = ?1) + (SELECT COUNT(DISTINCT id) FROM note_log WHERE owner = ?1) AS n, (SELECT COALESCE(SUM(LENGTH(data)), 0) FROM notes WHERE owner = ?1) + (SELECT COALESCE(SUM(LENGTH(blob)), 0) FROM note_log WHERE owner = ?1) AS b, (SELECT COALESCE(SUM(size), 0) FROM files WHERE owner = ?1) AS f',
+    'SELECT (SELECT COUNT(*) FROM notes WHERE owner = ?1) + (SELECT COUNT(DISTINCT id) FROM note_log WHERE owner = ?1) AS n, (SELECT COALESCE(SUM(LENGTH(data)), 0) FROM notes WHERE owner = ?1) + (SELECT COALESCE(SUM(LENGTH(blob)), 0) FROM note_log WHERE owner = ?1) AS b, (SELECT COALESCE(SUM(size), 0) FROM files WHERE owner = ?1) + (SELECT COALESCE(SUM(LENGTH(data) * 3 / 4), 0) FROM share_files WHERE owner = ?1) AS f',
   )
     .bind(owner)
     .first()
@@ -551,16 +552,37 @@ async function shareCreate(req: Request, env: Env, owner: string): Promise<Respo
   const expires = typeof ttlDays === 'number' && ttlDays > 0 ? now + Math.min(ttlDays, 365) * 86_400_000 : null
   const token = randomToken(18)
   await env.DB.batch([
+    dropShareFiles(env, owner, noteId),
     env.DB.prepare('DELETE FROM shares WHERE owner = ?1 AND note_id = ?2').bind(owner, noteId),
     env.DB.prepare('INSERT INTO shares (token, owner, note_id, title, text, created, expires) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)').bind(token, owner, noteId, String(title ?? ''), text, now, expires),
   ])
-  return json({ token, expires })
+  // Зашифрований профіль: сервер не може прочитати файли, тож застосунок надішле їхні відкриті копії для посилання
+  return json({ token, expires, needFiles: await hasKeybag(env, owner) })
+}
+
+const SHARE_MIME = /^(image\/(webp|jpeg|png|gif)|audio\/(webm|ogg|mp4))$/
+const SHARE_MAX_FILES = 20
+const sharedIds = (text: string) => [...new Set([...text.matchAll(/\(mn:([A-Za-z0-9_-]{6,64})\)/g)].map((m) => m[1]))].slice(0, SHARE_MAX_FILES)
+const dropShareFiles = (env: Env, owner: string, noteId: string) =>
+  env.DB.prepare('DELETE FROM share_files WHERE token IN (SELECT token FROM shares WHERE owner = ?1 AND note_id = ?2)').bind(owner, noteId)
+
+/** Відкрита копія одного файлу для власного посилання: лише того, що згаданий у тексті знімка */
+async function shareFile(req: Request, env: Env, owner: string): Promise<Response> {
+  const { token, id, mime, data } = (await req.json().catch(() => ({}))) as { token?: string; id?: string; mime?: string; data?: string }
+  if (typeof token !== 'string' || typeof id !== 'string' || !FILE_ID.test(id) || typeof mime !== 'string' || typeof data !== 'string') return json({ error: 'Некоректний файл' }, 400)
+  if (!SHARE_MIME.test(mime)) return json({ error: 'Підтримуються лише зображення й аудіозаписи' }, 415)
+  if (data.length > MAX_FILE_B64) return json({ error: 'Файл завеликий' }, 413)
+  const row = await env.DB.prepare('SELECT text FROM shares WHERE token = ?1 AND owner = ?2').bind(token, owner).first()
+  if (!row || !sharedIds(String(row.text)).includes(id)) return json({ error: 'Некоректний запит' }, 400)
+  if (await overQuota(env, owner)) return json({ error: 'Перевищено ліміт обсягу профілю' }, 413)
+  await env.DB.prepare('INSERT OR REPLACE INTO share_files (token, id, owner, mime, data) VALUES (?1, ?2, ?3, ?4, ?5)').bind(token, id, owner, mime, data).run()
+  return json({ ok: true })
 }
 
 async function shareRevoke(req: Request, env: Env, owner: string): Promise<Response> {
   const { noteId } = (await req.json().catch(() => ({}))) as { noteId?: string }
   if (typeof noteId !== 'string' || !noteId) return json({ error: 'Некоректний запит' }, 400)
-  await env.DB.prepare('DELETE FROM shares WHERE owner = ?1 AND note_id = ?2').bind(owner, noteId).run()
+  await env.DB.batch([dropShareFiles(env, owner, noteId), env.DB.prepare('DELETE FROM shares WHERE owner = ?1 AND note_id = ?2').bind(owner, noteId)])
   return json({ ok: true })
 }
 
@@ -571,13 +593,15 @@ async function shareGet(req: Request, env: Env): Promise<Response> {
   const row = await env.DB.prepare('SELECT owner, title, text, created, expires FROM shares WHERE token = ?1').bind(token).first()
   if (!row) return json({ error: 'Посилання недійсне або вимкнене' }, 404)
   if (row.expires && Number(row.expires) < Date.now()) {
-    await env.DB.prepare('DELETE FROM shares WHERE token = ?1').bind(token).run()
+    await env.DB.batch([env.DB.prepare('DELETE FROM share_files WHERE token = ?1').bind(token), env.DB.prepare('DELETE FROM shares WHERE token = ?1').bind(token)])
     return json({ error: 'Термін дії посилання минув' }, 410)
   }
   const images: Record<string, { mime: string; data: string }> = {}
-  const ids = [...new Set([...String(row.text).matchAll(/\(mn:([A-Za-z0-9_-]{6,64})\)/g)].map((m) => m[1]))].slice(0, 20)
-  for (const id of ids) {
-    const f = await env.DB.prepare('SELECT mime, data FROM files WHERE owner = ?1 AND id = ?2').bind(row.owner, id).first()
+  for (const id of sharedIds(String(row.text))) {
+    // Спершу копія, надіслана для посилання; інакше звичайний файл профілю (шифртекст читачеві не віддаємо)
+    const f =
+      (await env.DB.prepare('SELECT mime, data FROM share_files WHERE token = ?1 AND id = ?2').bind(token, id).first()) ??
+      (await env.DB.prepare('SELECT mime, data FROM files WHERE owner = ?1 AND id = ?2 AND mime != ?3').bind(row.owner, id, ENC_MIME).first())
     if (f) images[id] = { mime: String(f.mime), data: String(f.data) }
   }
   return json({ title: row.title, text: row.text, created: row.created, expires: row.expires, images })
@@ -924,7 +948,7 @@ async function profileDelete(req: Request, env: Env, owner: string): Promise<Res
   if (owner === 'legacy') return json({ error: 'Цей пристрій підключено без профілю' }, 400)
   const exists = await env.DB.prepare('SELECT 1 AS x FROM users WHERE id = ?1').bind(owner).first()
   if (!exists) return json({ error: 'Профіль не знайдено' }, 404)
-  const tables = ['notes', 'collections', 'tombstones', 'files', 'note_versions', 'shares', 'devices', 'pair_codes', 'push_subs', 'reminders', 'note_log', 'keybag']
+  const tables = ['notes', 'collections', 'tombstones', 'files', 'note_versions', 'shares', 'devices', 'pair_codes', 'push_subs', 'reminders', 'note_log', 'keybag', 'share_files']
   await env.DB.batch([...tables.map((t) => env.DB.prepare('DELETE FROM ' + t + ' WHERE owner = ?1').bind(owner)), env.DB.prepare('DELETE FROM users WHERE id = ?1').bind(owner)])
   return json({ ok: true })
 }
@@ -1050,7 +1074,7 @@ export default {
 
       const known = [
         '/sync', '/pair/create', '/devices', '/devices/revoke', '/versions', '/versions/get', '/versions/save', '/files/put', '/files/get',
-        '/share/create', '/share/revoke', '/me', '/profile/sync', '/ics/fetch', '/push/subscribe', '/push/unsubscribe', '/push/events', '/e2e/keybag', '/e2e/enable', '/e2e/purge', '/profile/delete',
+        '/share/create', '/share/file', '/share/revoke', '/me', '/profile/sync', '/ics/fetch', '/push/subscribe', '/push/unsubscribe', '/push/events', '/e2e/keybag', '/e2e/enable', '/e2e/purge', '/profile/delete',
         '/admin/state', '/admin/allow', '/admin/unallow', '/admin/open', '/admin/role',
       ]
       if (!known.includes(path)) return json({ error: 'Не знайдено' }, 404)
@@ -1065,6 +1089,7 @@ export default {
       if (path === '/versions/get' && req.method === 'POST') return await getVersion(req, env, owner)
       if (path === '/versions/save' && req.method === 'POST') return await saveVersion(req, env, owner)
       if (path === '/share/create' && req.method === 'POST') return await shareCreate(req, env, owner)
+      if (path === '/share/file' && req.method === 'POST') return await shareFile(req, env, owner)
       if (path === '/share/revoke' && req.method === 'POST') return await shareRevoke(req, env, owner)
       if (path === '/files/put' && req.method === 'POST') return await putFile(req, env, owner)
       if (path === '/files/get' && req.method === 'POST') return await getFile(req, env, owner)

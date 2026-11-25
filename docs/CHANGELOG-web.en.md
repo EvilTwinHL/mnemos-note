@@ -7,7 +7,11 @@
 - Server errors are shown in the selected language.
 - Each push notification has its own tag, so two at once no longer replace each other.
 
-## 0.45.0 · 25.11.2026
+## 0.45.1 «Echo» · 25.11.2026
+### Fixed
+- A “Share” link from an encrypted profile now shows the note’s images and voice recordings (readable copies are uploaded for the link). Links created earlier need to be updated.
+
+## 0.45.0 «Echo» · 25.11.2026
 ### Added
 - Voice recordings in notes: a microphone button in the editor and a player right in the text. Audio is compressed while recording (about 180 KB a minute), up to 5 minutes per recording; it works offline, syncs and is encrypted the same way as images.
 
