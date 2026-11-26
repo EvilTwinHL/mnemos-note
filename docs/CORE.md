@@ -23,7 +23,8 @@ What goes into the core: things that (1) change the data format or sync, (2) are
 
 ## Search and navigation
 - Local search over title, text, tags and source with filters (`#tag`, `тека:…` folder, `є:чекліст` has checklist, `змінено:7д` changed in 7 days).
-- Command palette Ctrl+K: jump to a note and run any command, including module commands.
+- Command palette Ctrl+K: jump to a note and run any command, grouped into sections, including module commands.
+- Keyboard shortcuts are listed in the app (`src/core/shortcuts.ts`); Ctrl+S saves and syncs.
 
 ## Storage, sync, protection
 - IndexedDB (`storage.ts`, schema version 2), works offline. Deletions are recorded as tombstones for sync.

@@ -1,3 +1,6 @@
+## 0.23.11 «Chronos» · 26.11.2026 (web part 0.46.13)
+- Keyboard shortcuts window, Ctrl+S saves without the export window, sections in the command palette.
+
 ## 0.23.10 «Chronos» · 26.11.2026 (web part 0.46.12)
 - Nested lists keep their levels in print and PDF.
 

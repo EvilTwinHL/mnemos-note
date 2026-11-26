@@ -127,7 +127,7 @@ export function fragmentToNote() {
   notify(tt('Створено нову нотатку'))
 }
 
-/** Підменю «Зберегти як…» для виділеного фрагмента */
+/** Підменю «Експортувати як…» для виділеного фрагмента */
 export function fragmentSaveItems(): MenuItem[] {
   return [
     { label: tt('Нова нотатка з фрагмента'), icon: 'note', run: fragmentToNote },
@@ -139,16 +139,15 @@ export function fragmentSaveItems(): MenuItem[] {
   ]
 }
 
-/** Меню «Зберегти ▾» (ПК) */
+/** Меню «Експорт ▾» (ПК) */
 export function saveMenuItems(note: Note | undefined): MenuItem[] {
   const items: MenuItem[] = []
   if (note) {
     items.push({ head: true, label: tt('Нотатка') })
-    FORMATS.forEach((f, i) =>
+    FORMATS.forEach((f) =>
       items.push({
         label: f.label,
         icon: 'save',
-        kbd: i === 0 ? 'Ctrl+S' : undefined,
         run: () => safely(() => exportNote(note.id, f.fmt)),
       }),
     )
@@ -180,7 +179,7 @@ export function selectionExtraItems(note: Note | undefined): MenuItem[] {
         { label: 'Markdown', icon: 'code', run: copyAsMarkdown },
       ],
     },
-    { label: tt('Зберегти як…'), icon: 'save', children: fragmentSaveItems() },
+    { label: tt('Експортувати як…'), icon: 'save', children: fragmentSaveItems() },
   ]
   if (note && registry.selectionActions.length) {
     const piece = () => {
@@ -239,7 +238,7 @@ export function selectionMenuItems(note: Note | undefined): MenuItem[] {
     { label: tt('Таблиця'), icon: 'table', children: tableItems() },
     { sep: true },
     { label: tt('Знайти й замінити…'), icon: 'search', kbd: 'Ctrl+F', run: () => openFind(false) },
-    { label: tt('Зберегти як…'), icon: 'save', children: fragmentSaveItems() },
+    { label: tt('Експортувати як…'), icon: 'save', children: fragmentSaveItems() },
   ]
   // Дії модулів над виділеним текстом (наприклад, «Зробити подією…» у щоденнику)
   if (note && registry.selectionActions.length) {
@@ -375,7 +374,7 @@ export function noteMenuItems(note: Note): MenuItem[] {
         { label: 'Markdown', icon: 'code', run: () => copyNoteText(note.text, tt('як Markdown')) },
       ],
     },
-    { label: tt('Зберегти як…'), icon: 'save', children: [...FORMATS.map((f) => ({ label: f.label, icon: 'save', run: () => safely(() => exportNote(note.id, f.fmt)) })), pdfItem(note.id)] },
+    { label: tt('Експортувати як…'), icon: 'save', children: [...FORMATS.map((f) => ({ label: f.label, icon: 'save', run: () => safely(() => exportNote(note.id, f.fmt)) })), pdfItem(note.id)] },
     { sep: true },
     { head: true, label: tt('Вигляд і пошук') },
     { label: tt('Знайти й замінити…'), icon: 'search', kbd: 'Ctrl+F', run: () => openFind(false) },
@@ -496,7 +495,7 @@ export function collectionMenuItems(col: Collection): MenuItem[] {
     },
     { label: tt('Редагувати теку…'), icon: 'pencil', run: () => (app.iconPicker = col.id) },
   ]
-  items.push({ label: tt('Зберегти теку як…'), icon: 'save', children: formatItems((fmt) => exportZip(fmt, col.id)) })
+  items.push({ label: tt('Експортувати теку…'), icon: 'save', children: formatItems((fmt) => exportZip(fmt, col.id)) })
   if (col.id !== TEMPLATES_ID) for (const a of registry.collectionActions) items.push({ label: a.label, icon: a.icon ?? 'module', run: () => safely(() => a.run(col)) })
   if (!isSystemCollection(col.id)) {
     items.push(
@@ -609,6 +608,8 @@ export function profileMenuItems(): MenuItem[] {
           if (await confirmBox(tt('Вийти з профілю? Нотатки профілю лишаться на цьому пристрої й знову підтягнуться, коли ви увійдете.'), { ok: tt('Вийти') })) await signOut()
         } }
       : { label: tt('Увійти через Google…'), icon: 'restore', run: () => void (app.syncOpen = true) },
+    // Довідка клавіш потрібна там, де є клавіатура
+    ...(app.phone ? [] : [{ label: tt('Гарячі клавіші'), icon: 'list', run: () => void (app.keysOpen = true) }]),
     { label: tt('Про застосунок'), icon: 'info', run: () => void (app.settingsOpen = 'about') },
   ]
   return items

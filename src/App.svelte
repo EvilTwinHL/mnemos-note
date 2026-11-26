@@ -1,7 +1,8 @@
 <script lang="ts">
+  import { notify } from './core/store.svelte'
+  import { syncNow } from './core/sync.svelte'
   import { tt } from './core/i18n'
   import { onMount } from 'svelte'
-  import { safely } from './core/menus'
   import {
     app,
     createNote,
@@ -11,10 +12,10 @@
     retrySave,
     updateNote,
   } from './core/store.svelte'
-  import { exportNote } from './core/transfer'
   import { registerBuiltinModules } from './modules'
   import { registry } from './core/modules.svelte'
   import AboutDialog from './ui/AboutDialog.svelte'
+  import ShortcutsDialog from './ui/ShortcutsDialog.svelte'
   import ContextMenu from './ui/ContextMenu.svelte'
   import Desktop from './ui/Desktop.svelte'
   import EmojiPopover from './ui/EmojiPopover.svelte'
@@ -130,7 +131,10 @@
         app.modulesOpen = true
       } else if (mod && !e.shiftKey && k === 's') {
         e.preventDefault()
-        if (app.selectedId) safely(() => exportNote(app.selectedId!, 'md'))
+        // Нотатки зберігаються самі; Ctrl+S лише одразу дописує набране й запускає синхронізацію
+        flushPending()
+        void syncNow()
+        notify(tt('Збережено'))
       }
     }
     const onHide = () => {
@@ -177,6 +181,7 @@
     {#if app.modulesOpen}<ModulesDialog />{/if}
     {#if app.syncOpen}<SyncDialog />{/if}
     {#if app.aboutOpen}<AboutDialog />{/if}
+    {#if app.keysOpen}<ShortcutsDialog />{/if}
     {#if app.versionsFor}<VersionsDialog />{/if}
     {#if app.shareFor}<ShareDialog />{/if}
     {#if app.remindFor}<ReminderDialog />{/if}

@@ -1,3 +1,12 @@
+## 0.46.13 «Chronos» · 26.11.2026
+### Added
+- A “Keyboard shortcuts” window grouped by topic (profile menu and palette).
+### Changed
+- Ctrl+S saves and syncs instead of downloading a file. The “Save” button above a note is now called “Export”.
+- Palette (Ctrl+K) commands are split into sections.
+### Fixed
+- Ctrl+Shift+B makes a quote, not bold text.
+
 ## 0.46.12 «Chronos» · 26.11.2026
 ### Fixed
 - Nested lists keep their levels in print, PDF and share links.

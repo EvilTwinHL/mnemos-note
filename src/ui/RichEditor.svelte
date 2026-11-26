@@ -107,7 +107,7 @@
             openFind(k === 'h')
           } else if (k === 'e') inlineCode()
           else if (k === 'x' && e.shiftKey) strike()
-          else if (k === 'b') bold()
+          else if (k === 'b' && !e.shiftKey) bold() // із Shift це цитата редактора
           else if (k === 'i') italic()
           else return false
           return true

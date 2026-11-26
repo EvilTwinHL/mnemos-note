@@ -69,7 +69,7 @@
       <button class="bi" aria-label={tt('Вставити')} onpointerdown={keep} onclick={() => act(pasteClipboard)}><Icon name="paste" size={20} /></button>
       <span class="sep"></span>
       <button class="bi t" aria-label={tt('Копіювати як…')} onpointerdown={keep} onclick={() => (page = 'copy')}>{tt('Як…')}</button>
-      <button class="bi ac" aria-label={tt('Зберегти як…')} onpointerdown={keep} onclick={() => (page = 'save')}>
+      <button class="bi ac" aria-label={tt('Експортувати як…')} onpointerdown={keep} onclick={() => (page = 'save')}>
         <Icon name="save" size={20} /><Icon name="chev-r" size={14} />
       </button>
     {:else if page === 'copy'}
