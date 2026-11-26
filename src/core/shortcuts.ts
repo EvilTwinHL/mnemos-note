@@ -22,6 +22,7 @@ export function shortcutGroups(diary: boolean): ShortcutGroup[] {
         ['Alt+Shift+N', tt('Швидка нотатка')],
         ...(isTauri ? ([['Ctrl+Alt+N', tt('Нова нотатка з будь-якого місця Windows')]] as [string, string][]) : []),
         ['Ctrl+,', tt('Модулі')],
+        [tt('Ctrl+клік, Shift+клік'), tt('Вибрати кілька нотаток у списку')],
         ['Esc', tt('Закрити вікно чи меню, вийти з режиму без відволікань')],
       ],
     },

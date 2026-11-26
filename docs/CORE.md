@@ -22,6 +22,7 @@ What goes into the core: things that (1) change the data format or sync, (2) are
 - Pictures (compressed to about 1 MB) and voice recordings (up to 5 minutes): the text holds a link `![…](mn:ID)`, the files are stored separately.
 
 ## Search and navigation
+- Several notes can be selected (Ctrl/Shift+click) and moved, tagged, archived or trashed together. A search can be saved as a smart folder.
 - Local search over title, text, tags and source with filters (`#tag`, `тека:…` folder, `є:чекліст` has checklist, `змінено:7д` changed in 7 days).
 - Command palette Ctrl+K: jump to a note and run any command, grouped into sections, including module commands.
 - Keyboard shortcuts are listed in the app (`src/core/shortcuts.ts`); Ctrl+S saves and syncs.
@@ -40,4 +41,4 @@ What goes into the core: things that (1) change the data format or sync, (2) are
 - Theme, fonts, language (Ukrainian, English), notifications, data, modules. Profile settings sync.
 
 ## Not there yet
-- Selecting several notes, saved searches, attaching arbitrary files.
+- Attaching arbitrary files.

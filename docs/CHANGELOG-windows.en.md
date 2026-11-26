@@ -1,3 +1,6 @@
+## 0.23.15 «Chronos» · 26.11.2026 (web part 0.46.17)
+- Selecting several notes and acting on them.
+
 ## 0.23.14 «Chronos» · 26.11.2026 (web part 0.46.16)
 - Automatic copies of notes with restoring.
 

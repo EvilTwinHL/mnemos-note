@@ -76,6 +76,7 @@ import { importAny } from './importers'
 import { isLockedNote, isUnlocked, relockNote, removeLock } from './lock.svelte'
 import { exportJson, exportNote, exportText, exportZip, stripMarkdown, type ExportFormat } from './transfer'
 import { pdfByFile, printNote } from './print'
+import { startSelection } from './selection.svelte'
 import { INBOX_ID, isSystemCollection, TEMPLATES_ID, type Collection, type Note } from './types'
 
 import { tt } from './i18n'
@@ -558,6 +559,7 @@ export function listMenuItems(): MenuItem[] {
     icon: app.sort === s.key ? 'tick' : 'sort',
     run: () => setSort(s.key),
   }))
+  items.push({ sep: true }, { label: tt('Вибрати кілька'), icon: 'tick', run: () => startSelection() })
   const here = app.view.kind === 'collection' && app.view.id !== TEMPLATES_ID ? app.view.id : null
   const sources = newSourceItems(here)
   if (sources.length) items.push({ sep: true }, ...sources)

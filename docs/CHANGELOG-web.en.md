@@ -1,3 +1,7 @@
+## 0.46.17 «Chronos» · 26.11.2026
+### Added
+- Selecting several notes (Ctrl+click, Shift+click; on a phone “Select” in the note menu): folder, tag, archive, trash.
+
 ## 0.46.16 «Chronos» · 26.11.2026
 ### Added
 - Automatic daily copies of notes on the device, with restoring of chosen notes: Settings → Data.

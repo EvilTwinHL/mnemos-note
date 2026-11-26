@@ -29,6 +29,8 @@
   import Icon from './Icon.svelte'
   import TagStrip from './TagStrip.svelte'
   import { longpress } from './longpress'
+  import SelectBar from './SelectBar.svelte'
+  import { selectClick, selection, startSelection } from '../core/selection.svelte'
 
   const notes = $derived(visibleNotes())
   const crumbs = $derived(viewCrumbs())
@@ -58,6 +60,7 @@
     return out
   })
   const pickSub = (id: string) => (app.subFilter = app.subFilter === id ? null : id)
+  const rowMenu = (n: Note) => [{ label: tt('Вибрати'), icon: 'tick', run: () => startSelection(n.id) }, { sep: true }, ...noteMenuItems(n)]
   /** Позначка про заплановане нагадування */
   const remindText = (n: (typeof notes)[number]) => {
     const r = remindOf(n)
@@ -95,14 +98,16 @@
     </div>
   {/if}
   {#snippet row(n: Note, base?: string)}
-    <div class="tl" class:on={app.selectedId === n.id} class:rem={!!remindOf(n) && !remindOf(n)?.fired}>
+    <div class="tl" class:on={app.selectedId === n.id && !selection.on} class:picked={selection.ids.includes(n.id)} class:rem={!!remindOf(n) && !remindOf(n)?.fired}>
       <button
         class="open"
-        use:longpress={(x, y) => openMenu({ x, y, items: noteMenuItems(n) })}
-        onclick={() => openNote(n.id)}
+        data-note={n.id}
+        aria-pressed={selection.on ? selection.ids.includes(n.id) : undefined}
+        use:longpress={(x, y) => openMenu({ x, y, items: rowMenu(n) })}
+        onclick={(e) => selectClick(e, n.id) || openNote(n.id)}
         oncontextmenu={(e) => {
           e.preventDefault()
-          openMenu({ x: e.clientX, y: e.clientY, items: noteMenuItems(n) })
+          openMenu({ x: e.clientX, y: e.clientY, items: rowMenu(n) })
         }}
       >
         <b>{#if n.pinned}<Icon name="pin" size={13} />{/if}{#if n.fav}<Icon name="star" size={13} />{/if}{#if n.icon}<CollIcon col={{ icon: n.icon }} size={16} gap />{/if}{noteTitle(n)}</b>
@@ -121,7 +126,7 @@
       {/if}
     </div>
   {/snippet}
-  <div class="rows">
+  <div class="rows" data-notes>
     {#if showFolders}
       {#each subs as s (s.id)}
         {@const col = app.collections.find((c) => c.id === s.id)}
@@ -156,9 +161,17 @@
       {/each}
     {/if}
   </div>  {#if !isTrash}<TagStrip />{/if}
+  <SelectBar visible={notes.map((n) => n.id)} />
 </section>
 
 <style>
+  .tl.picked {
+    background: var(--hv);
+    box-shadow: inset 3px 0 0 #2f7bf6;
+  }
+  .open {
+    user-select: none;
+  }
   .lc {
     display: flex;
     flex-direction: column;
