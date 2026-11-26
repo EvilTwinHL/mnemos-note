@@ -1,9 +1,10 @@
-## 0.23.18 «Chronos» · 26.11.2026 (web part 0.46.20)
-The whole Chronos release (0.23.0–0.23.18). Everything new in the web part is listed in its changelog.
+## 0.23.19 «Chronos» · 26.11.2026 (web part 0.46.21)
+The whole Chronos release (0.23.0–0.23.19). Everything new in the web part is listed in its changelog.
 - A “Save as” window when saving files.
 - Up-to-date changelogs in “About” without a new installer.
 - Confirmations and prompts in the app’s own windows, without the system “tauri.localhost says”.
 - Automatic copies, selecting several notes, PDF export, keyboard shortcuts, new diary features.
+- Attaching any file to a note (up to 1 MB).
 
 ## 0.22.0 «Logos» · 25.11.2026 (web part 0.45.1)
 - Voice recordings in notes, end-to-end encryption, quick note and other changes from web 0.42–0.45.

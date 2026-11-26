@@ -15,7 +15,7 @@ import { AuthError, googleEnabled, verifyGoogleIdToken, type GoogleEnv, type Goo
 import { clampStamp, mergeNote, stamp, type Entity } from './merge'
 
 /** Версія сервера й опис змін: docs/CHANGELOG-server.md. Змінюйте разом із журналом. */
-const SERVER_VERSION = '0.11.3'
+const SERVER_VERSION = '0.11.4'
 const SERVER_NAME = 'Mnemos Note sync'
 
 import { sendPush, type VapidKeys } from './webpush'
@@ -517,7 +517,8 @@ async function e2ePurge(env: Env, owner: string): Promise<Response> {
 
 const ENC_MIME = 'application/x-mnemos-enc'
 
-// Картинки й аудіозаписи: клієнт стискає їх до ~1 МБ і надсилає як base64 у JSON
+// Картинки, аудіозаписи та прикріплені файли: до ~1 МБ, надсилаються як base64 у JSON.
+// Довільні файли приймаються лише як «набір байтів» і віддаються тільки своєму профілю (за посиланням їх немає)
 const MAX_FILE_B64 = 1_500_000
 const FILE_ID = /^[A-Za-z0-9_-]{6,64}$/
 
@@ -527,7 +528,7 @@ async function putFile(req: Request, env: Env, owner: string): Promise<Response>
   // Профіль із шифруванням тримає лише зашифровані файли (тип файлу теж всередині шифртексту), і вони замінюють відкриті
   const encrypted = await hasKeybag(env, owner)
   if (encrypted !== (mime === ENC_MIME)) return json({ error: encrypted ? 'Профіль зашифровано: оновіть застосунок і введіть фразу шифрування' : 'Підтримуються лише зображення й аудіозаписи' }, encrypted ? 409 : 415)
-  if (!encrypted && !/^(image\/(webp|jpeg|png|gif)|audio\/(webm|ogg|mp4))$/.test(mime)) return json({ error: 'Підтримуються лише зображення й аудіозаписи' }, 415)
+  if (!encrypted && !/^(image\/(webp|jpeg|png|gif)|audio\/(webm|ogg|mp4)|application\/octet-stream)$/.test(mime)) return json({ error: 'Такий тип файлу не підтримується' }, 415)
   if (data.length > MAX_FILE_B64) return json({ error: 'Файл завеликий' }, 413)
   if (await overQuota(env, owner)) return json({ error: 'Перевищено ліміт обсягу профілю' }, 413)
   await env.DB.prepare(`${encrypted ? 'INSERT OR REPLACE' : 'INSERT OR IGNORE'} INTO files (owner, id, mime, size, data, created) VALUES (?1, ?2, ?3, ?4, ?5, ?6)`)
@@ -601,7 +602,7 @@ async function shareGet(req: Request, env: Env): Promise<Response> {
     // Спершу копія, надіслана для посилання; інакше звичайний файл профілю (шифртекст читачеві не віддаємо)
     const f =
       (await env.DB.prepare('SELECT mime, data FROM share_files WHERE token = ?1 AND id = ?2').bind(token, id).first()) ??
-      (await env.DB.prepare('SELECT mime, data FROM files WHERE owner = ?1 AND id = ?2 AND mime != ?3').bind(row.owner, id, ENC_MIME).first())
+      (await env.DB.prepare("SELECT mime, data FROM files WHERE owner = ?1 AND id = ?2 AND mime != ?3 AND mime != 'application/octet-stream'").bind(row.owner, id, ENC_MIME).first())
     if (f) images[id] = { mime: String(f.mime), data: String(f.data) }
   }
   return json({ title: row.title, text: row.text, created: row.created, expires: row.expires, images })

@@ -252,5 +252,14 @@
 "Вибрати":"Select",
 "Вибрати кілька":"Select several",
 "Ctrl+клік, Shift+клік":"Ctrl+click, Shift+click",
-"Вибрати кілька нотаток у списку":"Select several notes in the list"
+"Вибрати кілька нотаток у списку":"Select several notes in the list",
+"Прикріпити файл":"Attach file",
+"Прикріпити файл (до 1 МБ)":"Attach a file (up to 1 MB)",
+"Прикріпити файл…":"Attach file…",
+"Файл…":"File…",
+"Файл завеликий: можна до 1 МБ":"The file is too large: up to 1 MB",
+"Не вдалося прикріпити файл":"Could not attach the file",
+"Файл ще не доїхав на цей пристрій: потрібна синхронізація":"The file has not reached this device yet: it needs sync",
+"Такий тип файлу не підтримується":"This file type is not supported",
+"Створюється знімок нотатки «{n}» для читання за посиланням. Входити не треба, редагувати чужі не зможуть. Картинки показуються теж, прикріплені файли не передаються.":"A read-only snapshot of the note “{n}” is created, readable by link. No sign-in needed, others cannot edit it. Pictures are shown too; attached files are not included."
 }

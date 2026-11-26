@@ -4,8 +4,9 @@
 //  • Obsidian: папка з .md (вкладені папки стають теками, ![[картинка]] і [[посилання|псевдонім]] переносяться);
 //  • Notion: експорт «Markdown & CSV» (.zip): імена без службових кодів, картинки з архіву;
 //  • Apple Notes та будь-що інше: експорт у .html, .md чи .txt.
+import { attachName, isAttachAlt } from './attach'
 import { docxToMarkdown } from './docx'
-import { saveImage } from './files'
+import { saveAttachment, saveImage } from './files'
 import { htmlToMarkdown } from './html2md'
 import { md5 } from './md5'
 import { bulkPut, createCollection, newId } from './store.svelte'
@@ -61,8 +62,11 @@ class Images {
   private byPath = new Map<string, Entry>()
   private byName = new Map<string, Entry>()
 
+  private all = new Map<string, Entry>()
+
   constructor(entries: Entry[]) {
     for (const e of entries) {
+      this.all.set(e.path.toLowerCase(), e)
       if (!IMAGE.test(e.path)) continue
       this.byPath.set(e.path.toLowerCase(), e)
       this.byName.set(base(e.path).toLowerCase(), e)
@@ -85,6 +89,28 @@ class Images {
       else if (p && p !== '.') norm.push(p)
     }
     return this.byPath.get(norm.join('/').toLowerCase()) ?? this.byPath.get(r.toLowerCase()) ?? this.byName.get(base(r).toLowerCase())
+  }
+
+  /** Файл, прикріплений до нотатки, за шляхом відносно неї */
+  findFile(ref: string, from: string): Entry | undefined {
+    const parts: string[] = []
+    for (const p of [...dir(from), ...ref.replace(/^\.\//, '').split('/')]) {
+      if (p === '..') parts.pop()
+      else if (p && p !== '.') parts.push(p)
+    }
+    return this.all.get(parts.join('/').toLowerCase())
+  }
+
+  async storeFile(entry: Entry): Promise<string | null> {
+    if (this.cache.has(entry.path)) return this.cache.get(entry.path) ?? null
+    let id: string | null = null
+    try {
+      id = `mn:${await saveAttachment(await entry.read())}`
+    } catch {
+      id = null
+    }
+    this.cache.set(entry.path, id)
+    return id
   }
 
   async store(entry: Entry): Promise<string | null> {
@@ -151,6 +177,13 @@ async function convertMarkdown(body: string, path: string, images: Images): Prom
   const md = [...text.matchAll(/!\[([^\]]*)\]\(([^)\s]+)(?:\s+"[^"]*")?\)/g)]
   for (const m of md) {
     if (/^(https?:|data:|mn:)/i.test(m[2])) continue
+    if (isAttachAlt(m[1])) {
+      const file = images.findFile(m[2], path)
+      const id = file ? await images.storeFile(file) : null
+      // Файлу в архіві немає чи він завеликий: лишаємо хоча б його назву
+      text = text.replace(m[0], () => (id ? `![${m[1]}](${id})` : attachName(m[1])))
+      continue
+    }
     const entry = images.find(m[2], path)
     const id = entry ? await images.store(entry) : null
     text = text.replace(m[0], id ? `![${m[1]}](${id})` : '')
@@ -273,7 +306,18 @@ export async function importAny(files: File[], target: string): Promise<ImportRe
   // Нотатки Keep лежать у папці «Keep»: вони потрапляють в окрему теку
   const keepCol = () => collectionFor(['Google Keep'], target, colCache)
 
+  // Прикріплені файли з архіву Mnemos Note не є окремими нотатками, навіть якщо це .txt, .html чи .json
+  const attached = new Set<Entry>()
   for (const e of entries) {
+    if (!/\.(md|markdown)$/i.test(e.path)) continue
+    for (const m of (await (await e.read()).text()).matchAll(/!\[(📎[^\]]*)\]\(([^)\s]+)\)/g)) {
+      const file = images.findFile(m[2], e.path)
+      if (file) attached.add(file)
+    }
+  }
+
+  for (const e of entries) {
+    if (attached.has(e)) continue
     const name = base(e.path)
     const lower = name.toLowerCase()
     try {

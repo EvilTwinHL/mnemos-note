@@ -19,6 +19,7 @@
     undoEdit,
   } from '../core/editing.svelte'
   import { noteMenuItems, safely, selectionExtraItems } from '../core/menus'
+  import { pickFiles } from '../core/files'
   import { registry } from '../core/modules.svelte'
   import { app, closeNote, collectionPath, menuAt, type MenuItem } from '../core/store.svelte'
   import EditorBody from './EditorBody.svelte'
@@ -55,6 +56,7 @@
         },
       },
     ]
+    if (!readonly) items.push({ label: tt('Прикріпити файл…'), icon: 'clip', run: pickFiles })
     for (const b of overflow) {
       items.push({ label: b.title, icon: b.icon, tag: tt('Модуль'), run: () => safely(() => b.run(getEditorApi())) })
     }

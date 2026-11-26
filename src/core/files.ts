@@ -1,10 +1,12 @@
 // Картинки в нотатках. У тексті вони лежать як ![опис](mn:ІДЕНТИФІКАТОР), а сам файл: на пристрої (IndexedDB)
 // і на сервері синхронізації. Перед збереженням картинка стискається, щоб не забивати місце й швидко синхронізуватись.
+import { ATTACH_MIME, attachAlt, attachExt, attachName, attachType, MAX_ATTACH_BYTES } from './attach'
 import { ed } from './editing.svelte'
 import { app, notify, newId, updateNote } from './store.svelte'
 import * as db from './storage'
 import type { StoredFile } from './storage'
 import { fetchRemoteFile, markFilesDirty } from './sync.svelte'
+import { saveFile } from './save'
 
 import { tt } from './i18n'
 const MAX_SIDE = 1600
@@ -74,6 +76,71 @@ export async function insertAudio(noteId: string, blob: Blob, alt: string) {
   else updateNote(noteId, { text: `${note.text.replace(/\s+$/, '')}\n\n![${alt}](mn:${id})\n` })
 }
 
+/** Зберігає файл як є (без стиснення) й повертає його ідентифікатор */
+export async function saveAttachment(file: Blob, noteId: string | null = null): Promise<string> {
+  if (file.size > MAX_ATTACH_BYTES) throw new Error(tt('Файл завеликий: можна до 1 МБ'))
+  const id = newId()
+  const blob = new Blob([await file.arrayBuffer()], { type: ATTACH_MIME })
+  await db.putMany('files', [{ id, name: '', type: ATTACH_MIME, size: blob.size, noteId, created: Date.now(), blob } satisfies StoredFile])
+  markFilesDirty()
+  return id
+}
+
+/** Прикріплює файли до відкритої нотатки; картинки, як і раніше, вставляються картинками */
+export async function attachFiles(files: Iterable<File>) {
+  const noteId = app.selectedId
+  if (!noteId) return
+  const list = Array.from(files)
+  const pictures = list.filter((f) => isRaster(f.type))
+  if (pictures.length) await insertImages(pictures)
+  for (const f of list) {
+    if (isRaster(f.type)) continue
+    try {
+      const alt = attachAlt(f.name)
+      const id = await saveAttachment(f, noteId)
+      const note = app.notes.find((n) => n.id === noteId)
+      const e = ed.editor
+      if (e && app.selectedId === noteId && e.isEditable) e.chain().focus().setImage({ src: `mn:${id}`, alt }).createParagraphNear().run()
+      // Нотатку встигли закрити: дописуємо в кінець тексту
+      else if (note) updateNote(noteId, { text: `${note.text.replace(/\s+$/, '')}\n\n![${alt}](mn:${id})\n` })
+    } catch (err) {
+      notify(err instanceof Error ? `${f.name}: ${err.message}` : tt('Не вдалося прикріпити файл'))
+    }
+  }
+}
+
+export function pickFiles() {
+  const input = document.createElement('input')
+  input.type = 'file'
+  input.multiple = true
+  input.onchange = () => {
+    if (input.files?.length) void attachFiles(Array.from(input.files))
+  }
+  input.click()
+}
+
+/** Розмір прикріпленого файлу, якщо він уже на цьому пристрої (за потреби забирає із сервера) */
+export async function attachmentSize(src: string): Promise<number | null> {
+  return (await imageBlob(src.slice(3)))?.blob.size ?? null
+}
+
+/** Віддає прикріплений файл: на телефоні через «Поділитися», інакше збереження. У самому застосунку файл не відкривається */
+export async function openAttachment(src: string, alt: string) {
+  const found = src.startsWith('mn:') ? await imageBlob(src.slice(3)) : null
+  if (!found) return notify(tt('Файл ще не доїхав на цей пристрій: потрібна синхронізація'))
+  const name = attachName(alt)
+  const file = new File([found.blob], name, { type: attachType(name) })
+  const phone = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1)
+  if (phone && navigator.canShare?.({ files: [file] })) {
+    try {
+      return await navigator.share({ files: [file] })
+    } catch (e) {
+      if ((e as Error).name === 'AbortError') return
+    }
+  }
+  await saveFile(new Blob([found.blob], { type: ATTACH_MIME }), name.includes('.') ? name : `${name}.${attachExt(name)}`)
+}
+
 /** Адреса й тип файлу з нотатки: за типом видно, картинка це чи звук */
 export async function fileSource(src: string): Promise<{ url: string; type: string } | null> {
   const url = await imageUrl(src)
@@ -105,8 +172,12 @@ export async function imageUrl(src: string): Promise<string | null> {
 /** Файл картинки для експорту: з цього пристрою або із сервера */
 export async function imageBlob(id: string): Promise<{ blob: Blob; ext: string } | null> {
   let blob: Blob | undefined = (await db.getOne<StoredFile>('files', id))?.blob
-  if (!blob) blob = (await fetchRemoteFile(id))?.blob
-  if (!blob) return null
+  if (!blob) {
+    const remote = await fetchRemoteFile(id)
+    if (!remote) return null
+    blob = remote.blob
+    await db.putMany('files', [{ id, name: '', type: remote.mime, size: blob.size, noteId: null, created: Date.now(), blob, synced: true } satisfies StoredFile])
+  }
   const ext = { 'image/webp': 'webp', 'image/jpeg': 'jpg', 'image/png': 'png', 'image/gif': 'gif', 'audio/webm': 'webm', 'audio/ogg': 'ogg', 'audio/mp4': 'm4a' }[blob.type] ?? 'img'
   return { blob, ext }
 }

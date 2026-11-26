@@ -2,7 +2,7 @@
 import { spawnSync } from 'node:child_process'
 import { createRequire } from 'node:module'
 
-const TESTS = ['merge', 'client-crdt', 'e2e', 'lock', 'repeat', 'ics', 'search', 'md-render', 'md5', 'webpush', 'backup']
+const TESTS = ['merge', 'client-crdt', 'e2e', 'lock', 'repeat', 'ics', 'search', 'md-render', 'md5', 'webpush', 'backup', 'attach']
 const tsx = createRequire(import.meta.url).resolve('tsx/cli')
 
 const failed = TESTS.filter((name) => {
