@@ -4,6 +4,10 @@ The server version is in `worker/src/index.ts` (`SERVER_VERSION`) and available 
 The server is versioned separately from the web version and the Windows app. Significant releases have a codename (see [VERSIONING.md](VERSIONING.md)).
 Entries before 0.6.0 were restored retrospectively from the development history, so no dates are given.
 
+## 0.11.4 «Logos» · 26.11.2026
+### Added
+- Attached files of any type are accepted (as plain bytes, up to about 1 MB). Share links do not serve them.
+
 ## 0.11.3 «Logos» · 26.11.2026
 The whole Logos release (0.11.0–0.11.3).
 ### Added

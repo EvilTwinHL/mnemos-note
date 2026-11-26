@@ -4,7 +4,7 @@
   import type { Editor } from '@tiptap/core'
   import { onMount, tick } from 'svelte'
   import { acceptWiki, bold, cleanMarkdown, closeWiki, ed, inlineCode, italic, openFind, refreshOutline, refreshSelection, strike, updateWiki } from '../core/editing.svelte'
-  import { insertImages } from '../core/files'
+  import { attachFiles } from '../core/files'
   import { markersFor } from '../core/markerdata'
   import { registry } from '../core/modules.svelte'
   import { saveBody } from '../core/lock.svelte'
@@ -113,17 +113,17 @@
           return true
         },
         handlePaste: (_view, e) => {
-          const imgs = Array.from(e.clipboardData?.files ?? []).filter((f) => f.type.startsWith('image/'))
-          if (!imgs.length) return false
+          const files = Array.from(e.clipboardData?.files ?? [])
+          if (!files.length) return false
           e.preventDefault()
-          void insertImages(imgs)
+          void attachFiles(files)
           return true
         },
         handleDrop: (_view, e) => {
-          const imgs = Array.from(e.dataTransfer?.files ?? []).filter((f) => f.type.startsWith('image/'))
-          if (!imgs.length) return false
+          const files = Array.from(e.dataTransfer?.files ?? [])
+          if (!files.length) return false
           e.preventDefault()
-          void insertImages(imgs)
+          void attachFiles(files)
           return true
         },
         handleClick: (view, pos, e) => {
@@ -481,6 +481,31 @@
   }
   .rte :global(.pm .mn-audio.ProseMirror-selectednode) {
     outline: 3px solid var(--mk);
+  }
+  .rte :global(.pm .mn-attach) {
+    margin: 0.5em 0;
+    user-select: none;
+  }
+  .rte :global(.pm .mn-attach button) {
+    display: inline-flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 10px;
+    max-width: 100%;
+    padding: 10px 14px;
+    border-radius: 12px;
+    border: 1px solid var(--cbd);
+    background: var(--fl2);
+    font-size: 14px;
+    text-align: left;
+    overflow-wrap: anywhere;
+  }
+  .rte :global(.pm .mn-attach small) {
+    opacity: 0.65;
+  }
+  .rte :global(.pm .mn-attach.ProseMirror-selectednode) {
+    outline: 3px solid var(--mk);
+    border-radius: 12px;
   }
   .rte :global(.pm s) {
     text-decoration: line-through;

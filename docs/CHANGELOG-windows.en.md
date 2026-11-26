@@ -1,3 +1,6 @@
+## 0.23.19 «Chronos» · 26.11.2026 (web part 0.46.21)
+- Attaching any file to a note (up to 1 MB).
+
 ## 0.23.18 «Chronos» · 26.11.2026 (web part 0.46.20)
 The whole Chronos release (0.23.0–0.23.18). Everything new in the web part is listed in its changelog.
 - A “Save as” window when saving files.

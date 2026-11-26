@@ -1,3 +1,8 @@
+## 0.46.21 «Chronos» · 26.11.2026
+### Added
+- Attaching any file to a note (up to 1 MB): the paperclip button, drag and drop or paste; on a phone “More → Attach file…”. Pictures are still inserted as pictures.
+- Attached files sync (needs server 0.11.4) and are included in the Markdown ZIP. They are not in share links, PDF, TXT or Word.
+
 ## 0.46.20 «Chronos» · 26.11.2026
 The whole Chronos release (0.46.0–0.46.20).
 ### Added

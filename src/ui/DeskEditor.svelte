@@ -18,7 +18,7 @@
     strike,
     undoEdit,
   } from '../core/editing.svelte'
-  import { pickImages } from '../core/files'
+  import { pickFiles, pickImages } from '../core/files'
   import { lockItems, noteMenuItems, saveMenuItems, safely } from '../core/menus'
   import { isLockedNote } from '../core/lock.svelte'
   import { registry } from '../core/modules.svelte'
@@ -104,6 +104,7 @@
     <button class="tbb" aria-label={tt('Посилання')} onpointerdown={keep} onclick={insertLink}><Icon name="link" size={17} /></button>
     <button class="tbb" aria-label={tt('Посилання на нотатку (Ctrl+Shift+L)')} title={tt('Посилання на нотатку (Ctrl+Shift+L)')} onpointerdown={keep} onclick={() => (app.linkPicker = true)}><Icon name="linknote" size={17} /></button>
     <button class="tbb" aria-label={tt('Картинка')} onpointerdown={keep} onclick={pickImages}><Icon name="image" size={17} /></button>
+    <button class="tbb" aria-label={tt('Прикріпити файл')} title={tt('Прикріпити файл (до 1 МБ)')} onpointerdown={keep} onclick={pickFiles}><Icon name="clip" size={17} /></button>
     <button class="tbb" aria-label={tt('Аудіозапис')} title={tt('Аудіозапис')} onpointerdown={keep} onclick={() => (app.recordFor = app.selectedId)}><Icon name="mic" size={17} /></button>
     <button class="tbb" aria-label={tt('Таблиця')} onpointerdown={keep} onclick={insertTable}><Icon name="table" size={17} /></button>
     <button class="tbb" aria-label={tt('Смайли')} onpointerdown={keep} onclick={() => (app.emojiOpen = !app.emojiOpen)}><Icon name="smile" size={17} /></button>

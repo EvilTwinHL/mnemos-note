@@ -861,8 +861,8 @@ async function pushFiles(cfg: Config) {
       const status = (e as { status?: number }).status
       // Сервер назавжди відмовив (завеликий чи не картинка): більше не пробуємо
       if (status !== 413 && status !== 415 && status !== 400) return
-      // Старіший сервер ще не приймає звук: запис лишається в черзі до його оновлення
-      if (status === 415 && f.type.startsWith('audio/')) continue
+      // Старіший сервер ще не приймає звук чи файли: вони лишаються в черзі до його оновлення
+      if (status === 415 && (f.type.startsWith('audio/') || f.type === 'application/octet-stream')) continue
     }
     await db.putMany('files', [{ ...f, synced: true }])
   }
@@ -901,7 +901,8 @@ async function uploadShareFiles(cfg: Config, token: string, text: string) {
   const ids = [...new Set([...text.matchAll(/\(mn:([A-Za-z0-9_-]{6,64})\)/g)].map((m) => m[1]))].slice(0, 20)
   for (const id of ids) {
     const blob = (await db.getOne<StoredFile>('files', id))?.blob ?? (await fetchRemoteFile(id))?.blob
-    if (!blob) continue
+    // Прикріплені файли за посиланням не віддаються
+    if (!blob || blob.type === 'application/octet-stream') continue
     await api(cfg.url, '/share/file', { token: cfg.token, body: { token, id, mime: blob.type, data: toB64(new Uint8Array(await blob.arrayBuffer())) } })
   }
 }

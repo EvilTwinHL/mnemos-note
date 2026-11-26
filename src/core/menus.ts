@@ -32,7 +32,7 @@ import {
   selectedOrAll,
   strike,
 } from './editing.svelte'
-import { pickImages } from './files'
+import { pickFiles, pickImages } from './files'
 import { HUES } from './hues'
 import { registry } from './modules.svelte'
 import {
@@ -229,6 +229,7 @@ export function selectionMenuItems(note: Note | undefined): MenuItem[] {
       ],
     },
     { label: tt('Картинка…'), icon: 'image', run: pickImages },
+    { label: tt('Файл…'), icon: 'clip', run: pickFiles },
     {
       label: tt('Аудіозапис…'),
       icon: 'mic',

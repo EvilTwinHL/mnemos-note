@@ -1,4 +1,5 @@
 // Експорт та імпорт: окрема нотатка (.txt, .md, .docx), ZIP усіх нотаток і JSON-копія.
+import { attachExt, attachName, isAttachAlt, isNotPicture } from './attach'
 import { docxToMarkdown, noteToDocx, type DocxPicture } from './docx'
 import { imageBlob } from './files'
 import { isLockedNote, plainOf } from './lock.svelte'
@@ -65,13 +66,15 @@ async function docxPictures(text: string): Promise<Map<string, DocxPicture>> {
 /** Збирає картинки нотатки в files (assets/…) і переписує посилання в тексті; folderDepth: на скільки папок нотатка глибше кореня */
 async function withAssets(text: string, files: ZipFile[], seen: Set<string>, folderDepth: number): Promise<string> {
   let out = text
+  // Прикріплені файли зберігають своє розширення
+  const exts = new Map([...text.matchAll(IMG_REF)].filter((m) => isAttachAlt(m[1])).map((m) => [m[2], attachExt(attachName(m[1]))]))
   for (const id of imageIds(text)) {
     const img = await imageBlob(id)
     if (!img) {
       out = out.split('(mn:' + id + ')').join('(missing)')
       continue
     }
-    const path = `assets/${id}.${img.ext}`
+    const path = `assets/${id}.${exts.get(id) ?? img.ext}`
     if (!seen.has(path)) {
       seen.add(path)
       files.push({ name: path, data: new Uint8Array(await img.blob.arrayBuffer()), date: new Date() })
@@ -107,8 +110,8 @@ async function noteBytes(src: Note, fmt: ExportFormat): Promise<Uint8Array> {
     n = { ...src, text: plain }
   }
   if (fmt === 'docx') {
-    // Картинки вставляються в документ; аудіозаписам у ньому нема місця
-    const text = n.text.replace(IMG_REF, (ref, alt: string) => (alt.startsWith('🎙') ? '' : ref))
+    // Картинки вставляються в документ; аудіозаписам і файлам у ньому нема місця
+    const text = n.text.replace(IMG_REF, (ref, alt: string) => (isNotPicture(alt) ? '' : ref))
     return new Uint8Array(await noteToDocx(n.title, text, new Date(n.updated), await docxPictures(text)).arrayBuffer())
   }
   return new TextEncoder().encode(fmt === 'md' ? noteToMarkdown(n) : noteToTxt(n))

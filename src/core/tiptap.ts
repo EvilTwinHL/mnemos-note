@@ -6,9 +6,26 @@ import { Markdown } from '@tiptap/markdown'
 import { Table, TableCell, TableHeader, TableRow } from '@tiptap/extension-table'
 import StarterKit from '@tiptap/starter-kit'
 import Image from '@tiptap/extension-image'
-import { fileSource } from './files'
+import { attachName, isAttachAlt } from './attach'
+import { attachmentSize, fileSource, openAttachment } from './files'
 import { FindExtension } from './find'
 import { MarkersExtension } from './markers'
+
+/** Прикріплений файл: назва, розмір і кнопка, якою його забирають */
+function attachmentView(dom: HTMLElement, src: string, alt: string) {
+  dom.classList.add('mn-attach')
+  const open = document.createElement('button')
+  open.type = 'button'
+  const name = document.createElement('b')
+  name.textContent = '📎 ' + attachName(alt)
+  const size = document.createElement('small')
+  open.append(name, size)
+  open.addEventListener('click', () => void openAttachment(src, alt))
+  dom.append(open)
+  void attachmentSize(src).then((n) => {
+    if (n !== null) size.textContent = n < 1000 ? `${n} B` : n < 1_000_000 ? `${Math.round(n / 1000)} KB` : `${(n / 1_000_000).toFixed(1)} MB`
+  })
+}
 
 /** Картинка чи аудіозапис: у тексті src виглядає як mn:ІД, а показується із файлу на пристрої чи сервера */
 const NoteImage = Image.extend({
@@ -16,6 +33,16 @@ const NoteImage = Image.extend({
     return ({ node }) => {
       const dom = document.createElement('div')
       dom.className = 'mn-file'
+      const alt = String(node.attrs.alt ?? '')
+      if (isAttachAlt(alt)) {
+        attachmentView(dom, String(node.attrs.src ?? ''), alt)
+        return {
+          dom,
+          update: (n) => n.type.name === 'image' && n.attrs.src === node.attrs.src && n.attrs.alt === alt,
+          stopEvent: (e) => e.target instanceof Element && !!e.target.closest('button'),
+          ignoreMutation: () => true,
+        }
+      }
       const img = document.createElement('img')
       img.alt = String(node.attrs.alt ?? '')
       img.draggable = false

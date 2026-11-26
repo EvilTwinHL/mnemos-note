@@ -20,6 +20,7 @@ What goes into the core: things that (1) change the data format or sync, (2) are
 - Markdown formatted as you type (Tiptap): headings, lists, checklists, tables, quotes, code, links.
 - Internal links `[[Note title]]`, find and replace in a note (Ctrl+F), version history.
 - Pictures (compressed to about 1 MB) and voice recordings (up to 5 minutes): the text holds a link `![…](mn:ID)`, the files are stored separately.
+- Any other file up to 1 MB can be attached (`![📎 name](mn:ID)`). It is saved or shared, never opened inside the app, and is not part of share links, PDF, TXT or Word (`attach.ts`).
 
 ## Search and navigation
 - Several notes can be selected (Ctrl/Shift+click) and moved, tagged, archived or trashed together. A search can be saved as a smart folder.
@@ -41,4 +42,4 @@ What goes into the core: things that (1) change the data format or sync, (2) are
 - Theme, fonts, language (Ukrainian, English), notifications, data, modules. Profile settings sync.
 
 ## Not there yet
-- Attaching arbitrary files.
+- Files larger than 1 MB.
