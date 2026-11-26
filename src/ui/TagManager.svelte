@@ -74,7 +74,7 @@
       </div>
       {#if coloring === node.path}
         <div class="pal" style="padding-left:{12 + depth * 18}px">
-          <button class="sw none" class:on={!tagColor(node.path)} aria-label={tt('Без кольору')} title={tt('Без кольору')} onclick={() => setTagColor(node.path, '')}></button>
+          <button class="sw clear" class:on={!tagColor(node.path)} aria-label={tt('Без кольору')} title={tt('Без кольору')} onclick={() => setTagColor(node.path, '')}></button>
           {#each HUES as h (h.light)}
             <button class="sw" class:on={tagColor(node.path).toLowerCase() === h.light.toLowerCase()} style="background:{app.dark ? h.dark : h.light}" aria-label={h.name} title={h.name} onclick={() => setTagColor(node.path, h.light)}></button>
           {/each}
@@ -206,23 +206,26 @@
   }
   .pal {
     display: flex;
+    flex-wrap: wrap;
     gap: 8px;
     padding: 4px 12px 8px;
   }
   .sw {
+    flex: none;
     width: 24px;
     height: 24px;
+    padding: 0;
     border-radius: 50%;
     border: 2px solid transparent;
   }
   .sw.on {
     border-color: var(--ink);
   }
-  .sw.none {
+  .sw.clear {
     background: var(--fl2);
     border: 1px dashed var(--ink2);
   }
-  .sw.none.on {
+  .sw.clear.on {
     border: 2px solid var(--ink);
   }
   .a {

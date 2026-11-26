@@ -1,3 +1,15 @@
+## 0.23.18 «Chronos» · 26.11.2026 (web part 0.46.20)
+- No frame while Shift+clicking.
+
+## 0.23.17 «Chronos» · 26.11.2026 (web part 0.46.19)
+- No more frame around a note after pressing Shift.
+
+## 0.23.16 «Chronos» · 26.11.2026 (web part 0.46.18)
+- A “Select” button with checkboxes; the tag palette fixed.
+
+## 0.23.15 «Chronos» · 26.11.2026 (web part 0.46.17)
+- Selecting several notes and acting on them.
+
 ## 0.23.14 «Chronos» · 26.11.2026 (web part 0.46.16)
 - Automatic copies of notes with restoring.
 

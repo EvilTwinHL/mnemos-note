@@ -29,6 +29,8 @@
   import Icon from './Icon.svelte'
   import TagStrip from './TagStrip.svelte'
   import { longpress } from './longpress'
+  import SelectBar from './SelectBar.svelte'
+  import { clearSelection, selectClick, selection, startSelection } from '../core/selection.svelte'
 
   const notes = $derived(visibleNotes())
   const crumbs = $derived(viewCrumbs())
@@ -58,6 +60,7 @@
     return out
   })
   const pickSub = (id: string) => (app.subFilter = app.subFilter === id ? null : id)
+  const rowMenu = (n: Note) => [{ label: tt('Вибрати'), icon: 'tick', run: () => startSelection(n.id) }, { sep: true }, ...noteMenuItems(n)]
   /** Позначка про заплановане нагадування */
   const remindText = (n: (typeof notes)[number]) => {
     const r = remindOf(n)
@@ -71,6 +74,7 @@
       <b>{crumbs[crumbs.length - 1]}</b>
       <span class="cnt">{notesWord(notes.length)}</span>
     </div>
+    <button class="ib" class:act={selection.on} aria-pressed={selection.on} aria-label={tt('Вибрати кілька')} title={tt('Вибрати кілька')} onclick={() => (selection.on ? clearSelection() : startSelection())}><Icon name="check" size={16} /></button>
     <button class="ib" onclick={cycleSort} aria-label={tt('Сортування: {sortLabel}', { sortLabel: sortLabel() })} title={tt('Сортування: {sortLabel}', { sortLabel: sortLabel() })}><Icon name="sort" size={16} /></button>
     {#if !isTrash}
       <button class="ib" aria-label={tt('Нова нотатка')} onclick={() => openNote(createNote().id)} oncontextmenu={(e) => (e.preventDefault(), menuAt(e.currentTarget, newNoteMenuItems(app.view.kind === 'collection' ? app.view.id : null), { align: 'right' }))}><Icon name="noteplus" size={17} /></button>
@@ -95,17 +99,25 @@
     </div>
   {/if}
   {#snippet row(n: Note, base?: string)}
-    <div class="tl" class:on={app.selectedId === n.id} class:rem={!!remindOf(n) && !remindOf(n)?.fired}>
+    <div class="tl" class:on={app.selectedId === n.id && !selection.on} class:picked={selection.ids.includes(n.id)} class:rem={!!remindOf(n) && !remindOf(n)?.fired}>
       <button
         class="open"
-        use:longpress={(x, y) => openMenu({ x, y, items: noteMenuItems(n) })}
-        onclick={() => openNote(n.id)}
+        data-note={n.id}
+        aria-pressed={selection.on ? selection.ids.includes(n.id) : undefined}
+        use:longpress={(x, y) => openMenu({ x, y, items: rowMenu(n) })}
+        onmousedown={(e) => {
+          // Миша не ставить фокус на рядок: інакше Shift (зокрема його автоповтор під час кліку) малює рамку.
+          // Клавіатурою (Tab) фокус і обведення працюють як раніше.
+          e.preventDefault()
+          ;(document.activeElement as HTMLElement | null)?.blur?.()
+        }}
+        onclick={(e) => selectClick(e, n.id) || openNote(n.id)}
         oncontextmenu={(e) => {
           e.preventDefault()
-          openMenu({ x: e.clientX, y: e.clientY, items: noteMenuItems(n) })
+          openMenu({ x: e.clientX, y: e.clientY, items: rowMenu(n) })
         }}
       >
-        <b>{#if n.pinned}<Icon name="pin" size={13} />{/if}{#if n.fav}<Icon name="star" size={13} />{/if}{#if n.icon}<CollIcon col={{ icon: n.icon }} size={16} gap />{/if}{noteTitle(n)}</b>
+        <b>{#if selection.on}<span class="box" class:on={selection.ids.includes(n.id)} aria-hidden="true">{#if selection.ids.includes(n.id)}<Icon name="tick" size={11} />{/if}</span>{/if}{#if n.pinned}<Icon name="pin" size={13} />{/if}{#if n.fav}<Icon name="star" size={13} />{/if}{#if n.icon}<CollIcon col={{ icon: n.icon }} size={16} gap />{/if}{noteTitle(n)}</b>
         {#if terms.length && highlightSnippet(n, terms)}
           <small class="hl">{@html highlightSnippet(n, terms)}</small>
         {:else}
@@ -121,7 +133,7 @@
       {/if}
     </div>
   {/snippet}
-  <div class="rows">
+  <div class="rows" class:picking={selection.on} data-notes>
     {#if showFolders}
       {#each subs as s (s.id)}
         {@const col = app.collections.find((c) => c.id === s.id)}
@@ -156,9 +168,41 @@
       {/each}
     {/if}
   </div>  {#if !isTrash}<TagStrip />{/if}
+  <SelectBar visible={notes.map((n) => n.id)} />
 </section>
 
 <style>
+  .tl.picked {
+    background: var(--hv);
+    box-shadow: inset 3px 0 0 #2f7bf6;
+  }
+  .open {
+    user-select: none;
+  }
+  /* Під час виділення рамка фокуса лише заважає: вибране видно за галочкою */
+  .picking .open:focus-visible {
+    outline: none;
+  }
+  .box {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 15px;
+    height: 15px;
+    margin-right: 7px;
+    vertical-align: -2px;
+    border-radius: 4px;
+    border: 1.5px solid var(--ink2);
+  }
+  .box.on {
+    border-color: #2f7bf6;
+    background: #2f7bf6;
+    color: #fff;
+  }
+  .ib.act {
+    background: var(--inv);
+    color: var(--oninv);
+  }
   .lc {
     display: flex;
     flex-direction: column;

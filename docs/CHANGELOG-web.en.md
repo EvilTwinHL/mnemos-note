@@ -1,3 +1,22 @@
+## 0.46.20 «Chronos» · 26.11.2026
+### Fixed
+- The frame around a note while Shift+clicking.
+
+## 0.46.19 «Chronos» · 26.11.2026
+### Fixed
+- Pressing Shift after clicking a note no longer draws a frame around it.
+
+## 0.46.18 «Chronos» · 26.11.2026
+### Fixed
+- Selecting notes: a visible “Select” button and checkboxes, no stray frame.
+- The colour palette in the tag manager.
+
+## 0.46.17 «Chronos» · 26.11.2026
+### Added
+- Selecting several notes (a “Select” button with checkboxes, Ctrl+click, Shift+click): folder, tag, archive, trash.
+### Fixed
+- The colour palette in the tag manager is round again and wraps onto several rows.
+
 ## 0.46.16 «Chronos» · 26.11.2026
 ### Added
 - Automatic daily copies of notes on the device, with restoring of chosen notes: Settings → Data.
