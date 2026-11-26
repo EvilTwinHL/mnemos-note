@@ -15,6 +15,7 @@
   import { registerBuiltinModules } from './modules'
   import { registry } from './core/modules.svelte'
   import AboutDialog from './ui/AboutDialog.svelte'
+  import { toastPlace } from './ui/toastplace'
   import ShortcutsDialog from './ui/ShortcutsDialog.svelte'
   import ContextMenu from './ui/ContextMenu.svelte'
   import Desktop from './ui/Desktop.svelte'
@@ -209,13 +210,17 @@
   <AskDialog />
 
   {#if app.error}
-    <div class="toast" role="alert">
-      <Icon name="warn" size={22} />
-      <div>{tt('Не вдалося зберегти. Нотатка лишилась на пристрої.')}</div>
-      <button onclick={retrySave}>{tt('Повторити')}</button>
+    <div class="slot" use:toastPlace>
+      <div class="toast" role="alert">
+        <Icon name="warn" size={22} />
+        <div>{tt('Не вдалося зберегти. Нотатка лишилась на пристрої.')}</div>
+        <button onclick={retrySave}>{tt('Повторити')}</button>
+      </div>
     </div>
   {:else if app.notice}
-    <div class="toast" role="status"><div>{app.notice}</div></div>
+    <div class="slot" use:toastPlace>
+      <div class="toast" role="status"><div>{app.notice}</div></div>
+    </div>
   {/if}
 </div>
 
@@ -227,15 +232,23 @@
   .content.bar {
     top: 32px;
   }
-  .toast {
+  /* Смуга, в якій повідомлення стоїть по центру; точне місце задає toastPlace */
+  .slot {
     position: fixed;
     z-index: 70;
     left: 0;
     right: 0;
-    margin: 0 auto;
     bottom: max(96px, env(safe-area-inset-bottom));
-    width: min(420px, calc(100vw - 32px));
-    padding: 12px 12px 12px 16px;
+    display: flex;
+    justify-content: center;
+    padding: 0 16px;
+    pointer-events: none;
+  }
+  .toast {
+    pointer-events: auto;
+    width: fit-content;
+    max-width: min(420px, 100%);
+    padding: 10px 18px;
     border-radius: 24px;
     background: var(--inv);
     color: var(--oninv);
@@ -246,7 +259,7 @@
     animation: pop 160ms ease-out;
   }
   .toast div {
-    flex: 1;
+    min-width: 0;
     font-size: 13px;
     line-height: 18px;
   }
@@ -259,7 +272,10 @@
     font-weight: 600;
     font-size: 13px;
   }
-  :global(.desk) .toast {
+  .toast[role='alert'] {
+    padding-right: 10px;
+  }
+  :global(.desk) .slot {
     bottom: 32px;
   }
   .skel {

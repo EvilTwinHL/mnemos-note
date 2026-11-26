@@ -1,3 +1,7 @@
+## 0.46.15 «Chronos» · 26.11.2026
+### Fixed
+- The pop-up message is centred in the note window, above the toolbar, and only as wide as its text.
+
 ## 0.46.14 «Chronos» · 26.11.2026
 ### Fixed
 - Diary pages could appear in “All notes” after signing in from a new device. Two diary folders are now merged into one.

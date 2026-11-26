@@ -1,3 +1,6 @@
+## 0.23.13 «Chronos» · 26.11.2026 (web part 0.46.15)
+- The pop-up message no longer covers the toolbar.
+
 ## 0.23.12 «Chronos» · 26.11.2026 (web part 0.46.14)
 - Fixed the duplicate diary folder and diary pages in “All notes”.
 
