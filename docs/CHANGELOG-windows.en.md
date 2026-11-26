@@ -1,3 +1,6 @@
+## 0.23.12 «Chronos» · 26.11.2026 (web part 0.46.14)
+- Fixed the duplicate diary folder and diary pages in “All notes”.
+
 ## 0.23.11 «Chronos» · 26.11.2026 (web part 0.46.13)
 - Keyboard shortcuts window, Ctrl+S saves without the export window, sections in the command palette.
 

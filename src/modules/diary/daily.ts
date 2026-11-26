@@ -1,5 +1,6 @@
 // Записи щоденника: назва запису починається з дати, лежать у теки «Щоденник».
-import { app, createCollection, createNote, restoreNote } from '../../core/store.svelte'
+import { app, createNote, deleteCollection, ensureCollection, restoreNote, setNoteCollection } from '../../core/store.svelte'
+import { hasDayContent } from '../../core/daypage'
 import { INBOX_ID, type Note } from '../../core/types'
 import { ensureHeader } from './header'
 
@@ -22,17 +23,31 @@ export function dailyTitle(d: Date): string {
   return `${isoDay(d)}, ${d.toLocaleDateString(LOCALE, { weekday: 'long' })}`
 }
 
-const diaryCollection = () => app.collections.find((c) => c.parentId === null && c.name === 'Щоденник')
+/** Теки щоденника, найдавніша перша (зазвичай одна) */
+const diaryFolders = () => app.collections.filter((c) => c.parentId === null && c.name === 'Щоденник').sort((a, b) => a.created - b.created)
+const diaryCollection = () => diaryFolders()[0]
+/** Тека зі сталим id: пристрої, що створюють її незалежно, отримують ту саму, а не двійника */
+const newDiaryCollection = () => ensureCollection({ id: 'diary-root', name: 'Щоденник', parentId: null })
+
+/** Зливає зайві теки «Щоденник» у найдавнішу: записи переносяться, порожня тека видаляється */
+export function mergeDiaryFolders() {
+  const [keep, ...extra] = diaryFolders()
+  for (const col of extra) {
+    for (const n of app.notes.filter((n) => n.collectionId === col.id)) setNoteCollection(n.id, keep.id)
+    if (!app.collections.some((c) => c.parentId === col.id)) deleteCollection(col.id)
+  }
+}
 
 /** Записи щоденника за датою: ключ 2026-11-21 (назва запису починається з дати) */
 export function diaryEntries(): Map<string, Note> {
-  const col = diaryCollection()
+  const folders = new Set(diaryFolders().map((c) => c.id))
   const map = new Map<string, Note>()
-  if (!col) return map
+  if (!folders.size) return map
   for (const n of app.notes) {
-    if (n.deletedAt !== null || n.collectionId !== col.id) continue
+    if (n.deletedAt !== null || !folders.has(n.collectionId)) continue
     const m = /^(\d{4}-\d{2}-\d{2})/.exec(n.title)
-    if (m && !map.has(m[1])) map.set(m[1], n)
+    // Дві сторінки одного дня: показуємо ту, на якій щось є
+    if (m && (!map.has(m[1]) || (!hasDayContent(map.get(m[1])!) && hasDayContent(n)))) map.set(m[1], n)
   }
   return map
 }
@@ -52,7 +67,7 @@ export function openDailyNote(d: Date = new Date()): string {
     restoreNote(id)
     return id
   }
-  const col = diaryCollection() ?? createCollection('Щоденник', null)
+  const col = diaryCollection() ?? newDiaryCollection()
   const note = createNote({ id, title: dailyTitle(d), text: fillDate(DIARY_BODY, d), collectionId: col?.id ?? INBOX_ID, meta: emptyDiaryMeta() })
   void ensureHeader(note.id, d)
   return note.id
@@ -91,7 +106,7 @@ export async function ensureYearPages(): Promise<number> {
     if (!todo.length) return 0
     // Сторінка на сьогодні створюється звичайним способом: з часом і курсом у заголовку
     if (isoDay(todo[0]) === isoDay(today)) openDailyNote(todo.shift()!)
-    const col = diaryCollection() ?? createCollection('Щоденник', null)
+    const col = diaryCollection() ?? newDiaryCollection()
     // Порціями, щоб застосунок не підвисав
     for (let i = 0; i < todo.length; i += 30) {
       for (const d of todo.slice(i, i + 30)) {

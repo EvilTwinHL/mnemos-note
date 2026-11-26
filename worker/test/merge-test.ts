@@ -77,5 +77,15 @@ applyText(bd, big + 'кінець')
 const bs = stateOf(bd)
 check(`великий документ (${(big.length / 1024) | 0} КБ тексту, стан ${(bs.length / 1024) | 0} КБ) швидкий`, Date.now() - t0 < 1500, String(Date.now() - t0))
 
+// Двійник сторінки дня: порожня «новіша» не перекриває справжню
+const real: Entity = { id: 'diary-2026-12-02', title: '2026-12-02, середа', text: '', created: 10, updated: 20, collectionId: 'old', meta: { diary: { events: [{ id: 'e' }] } } }
+const blank: Entity = { id: 'diary-2026-12-02', title: '2026-12-02, Wednesday', text: '', created: 500, updated: 600, collectionId: 'new', meta: { diary: { events: [] } } }
+const kept = mergeNote(real, blank)!
+check('порожній двійник не перекриває сторінку з подіями', kept.collectionId === 'old' && kept.updated === 601, JSON.stringify(kept))
+check('справжня сторінка перемагає двійника, що вже на сервері', mergeNote(blank, real)!.collectionId === 'old')
+const emptyOld: Entity = { ...real, meta: { diary: { events: [] } } }
+check('з двох порожніх лишається давніша', mergeNote(blank, emptyOld)!.collectionId === 'old')
+check('звичайна правка тієї самої сторінки проходить', mergeNote(real, { ...real, updated: 900, meta: { diary: { events: [] } } })!.updated === 900)
+
 console.log(failed ? `\nПровалено: ${failed}` : '\nУсе гаразд')
 process.exit(failed ? 1 : 0)

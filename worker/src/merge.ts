@@ -1,5 +1,6 @@
 // Злиття нотатки на сервері. Чиста функція без бази, тому її легко перевірити тестом.
 import { mergeStates } from '../../src/core/crdt-core'
+import { pickTwin } from '../../src/core/daypage'
 
 export interface Entity {
   id: string
@@ -21,6 +22,9 @@ export const stamp = (e: Entity): number => Number(e.updated ?? e.created ?? 0)
  * береться з новішої. Якщо хоч в одній немає (старий застосунок), діє «остання зміна перемагає».
  */
 export function mergeNote(stored: Entity, incoming: Entity): Entity | null {
+  // Двійник сторінки дня: лишаємо справжню й записуємо її наново, щоб пристрій із двійником отримав її назад
+  const twin = pickTwin(stored, incoming)
+  if (twin) return { ...twin, updated: Math.max(stamp(stored), stamp(incoming)) + 1 }
   if (stored.ystate && incoming.ystate) {
     let merged: { state: string; text: string }
     try {
