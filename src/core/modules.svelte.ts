@@ -15,6 +15,8 @@ export interface EditorApi {
   readonly el: HTMLElement | undefined
 }
 
+export type CommandSection = 'create' | 'note' | 'go' | 'files' | 'app' | 'modules'
+
 export interface Command {
   id: string
   title: string
@@ -22,6 +24,8 @@ export interface Command {
   icon?: string
   /** Підказка про гарячу клавішу */
   kbd?: string
+  /** Секція в палітрі; без значення команда модуля йде в «Модулі» */
+  section?: CommandSection
   run: () => void | Promise<void>
 }
 

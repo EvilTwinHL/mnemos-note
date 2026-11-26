@@ -2,7 +2,7 @@
   import { tt } from '../core/i18n'
   import { onMount } from 'svelte'
   import { coreCommands } from '../core/commands'
-  import { registry } from '../core/modules.svelte'
+  import { registry, type CommandSection } from '../core/modules.svelte'
   import { app, collectionPathLabel, noteTitle, openNote, searchNotes } from '../core/store.svelte'
   import Icon from './Icon.svelte'
 
@@ -18,6 +18,17 @@
     run: () => void | Promise<void>
   }
 
+  // Секції команд у тому порядку, в якому їх показуємо
+  const SECTIONS: [CommandSection, string][] = [
+    ['create', tt('Створити')],
+    ['note', tt('Нотатка')],
+    ['go', tt('Перейти')],
+    ['files', tt('Експорт та імпорт')],
+    ['app', tt('Вигляд і застосунок')],
+    ['modules', tt('Модулі')],
+  ]
+  const rank = (s: CommandSection) => SECTIONS.findIndex(([id]) => id === s)
+
   let query = $state('')
   let index = $state(0)
   let input = $state<HTMLInputElement>()
@@ -27,13 +38,15 @@
     const match = (s: string) => terms.every((t) => s.toLowerCase().includes(t))
 
     const commands: Item[] = [
-      ...coreCommands().map((c) => ({ ...c, tag: undefined as string | undefined })),
-      ...registry.commands.map((c) => ({ ...c, tag: tt('Модуль') as string | undefined })),
-      ...registry.newNoteSources.map((s) => ({ id: 'new-' + s.id, title: s.label, icon: s.icon, kbd: s.kbd, run: () => s.run({ parentId: app.view.kind === 'collection' ? app.view.id : null }), tag: undefined as string | undefined })),
-      ...registry.tools.map((tl) => ({ id: 'tool-' + tl.id, title: tl.title, icon: tl.icon, kbd: tl.kbd, run: () => { app.tool = tl.id }, tag: tt('Інструмент') as string | undefined })),
+      ...coreCommands().map((c) => ({ ...c, section: c.section ?? ('app' as CommandSection), tag: undefined as string | undefined })),
+      ...registry.commands.map((c) => ({ ...c, section: c.section ?? ('modules' as CommandSection), tag: tt('Модуль') as string | undefined })),
+      ...registry.newNoteSources.map((s) => ({ section: 'create' as CommandSection, id: 'new-' + s.id, title: s.label, icon: s.icon, kbd: s.kbd, run: () => s.run({ parentId: app.view.kind === 'collection' ? app.view.id : null }), tag: undefined as string | undefined })),
+      ...registry.tools.map((tl) => ({ section: 'go' as CommandSection, id: 'tool-' + tl.id, title: tl.title, icon: tl.icon, kbd: tl.kbd, run: () => { app.tool = tl.id }, tag: tt('Інструмент') as string | undefined })),
     ]
-      .filter((c) => match(c.title))
-      .map((c) => ({ key: `c:${c.id}`, group: tt('Команди'), icon: c.icon ?? 'module', label: c.title, tag: c.tag, kbd: c.kbd, run: c.run }))
+      // Пошук знаходить і за назвою секції («експорт», «перейти»)
+      .filter((c) => match(`${c.title} ${SECTIONS[rank(c.section)][1]}`))
+      .sort((a, b) => rank(a.section) - rank(b.section))
+      .map((c) => ({ key: `c:${c.id}`, group: SECTIONS[rank(c.section)][1], icon: c.icon ?? 'module', label: c.title, tag: c.tag, kbd: c.kbd, run: c.run }))
 
     // Нотатки шукаємо так само, як у списку: слова, #тег, тека:…, є:чекліст, змінено:7д
     const found = query.trim() ? searchNotes(query) : app.notes.filter((n) => n.deletedAt === null)

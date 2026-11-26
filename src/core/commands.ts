@@ -19,16 +19,16 @@ import {
 import { tt } from './i18n'
 export function coreCommands(): Command[] {
   return [
-    { id: 'new-note', title: tt('Нова нотатка'), icon: 'plus', kbd: 'Alt+N', run: () => openNote(createNote().id) },
-    { id: 'quick-capture', title: tt('Швидка нотатка'), icon: 'plus', kbd: 'Alt+Shift+N', run: () => { app.captureOpen = true } },
-    { id: 'tool-graph', title: tt('Граф зв\'язків між нотатками'), icon: 'graph', run: () => { app.tool = 'graph' } },
-    { id: 'link-note', title: tt('Вставити посилання на нотатку [[…]]'), icon: 'linknote', kbd: 'Ctrl+Shift+L', run: () => { app.linkPicker = true } },
-    { id: 'tags', title: tt('Теги: керування'), icon: 'tagicon', run: () => { app.tagsOpen = true } },
-    { id: 'find-in-note', title: tt('Знайти й замінити в нотатці'), icon: 'search', kbd: 'Ctrl+F', run: () => openFind(false) },
-    { id: 'focus-mode', title: tt('Режим без відволікань'), icon: 'focus', run: () => ((app.focus = true), notify(tt('Esc, щоб вийти з режиму без відволікань'))) },
-    { id: 'typewriter', title: tt('Друкарська машинка: курсор посередині екрана'), icon: 'outline', run: toggleTypewriter },
+    { id: 'new-note', section: 'create' as const, title: tt('Нова нотатка'), icon: 'plus', kbd: 'Alt+N', run: () => openNote(createNote().id) },
+    { id: 'quick-capture', section: 'create' as const, title: tt('Швидка нотатка'), icon: 'plus', kbd: 'Alt+Shift+N', run: () => { app.captureOpen = true } },
+    { id: 'tool-graph', section: 'go' as const, title: tt('Граф зв\'язків між нотатками'), icon: 'graph', run: () => { app.tool = 'graph' } },
+    { id: 'link-note', section: 'note' as const, title: tt('Вставити посилання на нотатку [[…]]'), icon: 'linknote', kbd: 'Ctrl+Shift+L', run: () => { app.linkPicker = true } },
+    { id: 'tags', section: 'go' as const, title: tt('Теги: керування'), icon: 'tagicon', run: () => { app.tagsOpen = true } },
+    { id: 'find-in-note', section: 'note' as const, title: tt('Знайти й замінити в нотатці'), icon: 'search', kbd: 'Ctrl+F', run: () => openFind(false) },
+    { id: 'focus-mode', section: 'app' as const, title: tt('Режим без відволікань'), icon: 'focus', run: () => ((app.focus = true), notify(tt('Esc, щоб вийти з режиму без відволікань'))) },
+    { id: 'typewriter', section: 'app' as const, title: tt('Друкарська машинка: курсор посередині екрана'), icon: 'outline', run: toggleTypewriter },
     {
-      id: 'new-collection',
+      id: 'new-collection', section: 'create' as const,
       title: tt('Нова тека…'),
       icon: 'folder',
       run: () => {
@@ -36,7 +36,7 @@ export function coreCommands(): Command[] {
       },
     },
     {
-      id: 'duplicate',
+      id: 'duplicate', section: 'note' as const,
       title: tt('Дублювати поточну нотатку'),
       icon: 'copy2',
       run: () => {
@@ -47,31 +47,32 @@ export function coreCommands(): Command[] {
     },
     ...(['md', 'docx', 'txt'] as const).map((fmt) => ({
       id: `save-note-${fmt}`,
-      title: tt('Зберегти нотатку як .{fmt}', { fmt }),
+      section: 'files' as const,
+      title: tt('Експортувати нотатку в .{fmt}', { fmt }),
       icon: 'save',
-      kbd: fmt === 'md' ? 'Ctrl+S' : undefined,
       run: () =>
         safely(async () => {
           if (!app.selectedId) throw new Error(tt('Спершу відкрийте нотатку.'))
           await exportNote(app.selectedId, fmt)
         }),
     })),
-    { id: 'go-all', title: tt('Перейти: Усі нотатки'), icon: 'note', run: () => setView({ kind: 'all' }) },
-    { id: 'go-fav', title: tt('Перейти: Улюблені'), icon: 'star', run: () => setView({ kind: 'fav' }) },
-    { id: 'go-archive', title: tt('Перейти: Архів'), icon: 'archive', run: () => setView({ kind: 'archive' }) },
-    { id: 'go-trash', title: tt('Перейти: Кошик'), icon: 'trash', run: () => setView({ kind: 'trash' }) },
+    { id: 'go-all', section: 'go' as const, title: tt('Перейти: Усі нотатки'), icon: 'note', run: () => setView({ kind: 'all' }) },
+    { id: 'go-fav', section: 'go' as const, title: tt('Перейти: Улюблені'), icon: 'star', run: () => setView({ kind: 'fav' }) },
+    { id: 'go-archive', section: 'go' as const, title: tt('Перейти: Архів'), icon: 'archive', run: () => setView({ kind: 'archive' }) },
+    { id: 'go-trash', section: 'go' as const, title: tt('Перейти: Кошик'), icon: 'trash', run: () => setView({ kind: 'trash' }) },
     {
-      id: 'theme',
+      id: 'theme', section: 'app' as const,
       title: tt('Змінити тему (авто, світла, темна)'),
       icon: 'sliders',
       run: () => setTheme(app.theme === 'auto' ? 'light' : app.theme === 'light' ? 'dark' : 'auto'),
     },
-    { id: 'export-all', title: tt('Експорт усіх нотаток (Word, ZIP)'), icon: 'save', run: () => safely(() => exportZip('docx')) },
-    { id: 'backup', title: tt('Резервна копія (JSON)'), icon: 'archive', run: () => safely(exportJson) },
-    { id: 'import', title: tt('Імпорт файлів…'), icon: 'restore', run: () => importDialog() },
-    { id: 'import-folder', title: tt('Імпорт папки (Obsidian, Notion)…'), icon: 'folder', run: () => importDialog(true) },
+    { id: 'export-all', section: 'files' as const, title: tt('Експорт усіх нотаток (Word, ZIP)'), icon: 'save', run: () => safely(() => exportZip('docx')) },
+    { id: 'backup', section: 'files' as const, title: tt('Резервна копія (JSON)'), icon: 'archive', run: () => safely(exportJson) },
+    { id: 'import', section: 'files' as const, title: tt('Імпорт файлів…'), icon: 'restore', run: () => importDialog() },
+    { id: 'import-folder', section: 'files' as const, title: tt('Імпорт папки (Obsidian, Notion)…'), icon: 'folder', run: () => importDialog(true) },
+    ...(app.phone ? [] : [{ id: 'keys', section: 'app' as const, title: tt('Гарячі клавіші'), icon: 'list', run: () => void (app.keysOpen = true) }]),
     {
-      id: 'about',
+      id: 'about', section: 'app' as const,
       title: tt('Про застосунок і журнал змін'),
       icon: 'info',
       run: () => {
@@ -79,7 +80,7 @@ export function coreCommands(): Command[] {
       },
     },
     {
-      id: 'modules',
+      id: 'modules', section: 'app' as const,
       title: tt('Модулі'),
       icon: 'module',
       kbd: 'Ctrl+,',

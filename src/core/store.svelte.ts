@@ -138,6 +138,8 @@ export const app = $state({
   /** Вікно вибору нотатки для посилання [[…]] */
   linkPicker: false,
   aboutOpen: false,
+  /** Вікно «Гарячі клавіші» */
+  keysOpen: false,
   error: '',
   notice: '',
   /** Вузький екран (телефон): одна панель за раз */

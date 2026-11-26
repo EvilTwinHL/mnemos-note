@@ -133,10 +133,10 @@
           <span class="vr"></span>
         {/if}
         {#if narrow}
-          <button class="rb mk" aria-label={tt('Зберегти')} onclick={(e) => menuAt(e.currentTarget, saveMenuItems(note), { align: 'right' })}><Icon name="save" size={17} /></button>
+          <button class="rb mk" aria-label={tt('Експорт')} title={tt('Експорт')} onclick={(e) => menuAt(e.currentTarget, saveMenuItems(note), { align: 'right' })}><Icon name="save" size={17} /></button>
         {:else}
           <button class="sv" onclick={(e) => menuAt(e.currentTarget, saveMenuItems(note), { align: 'right' })}>
-            <Icon name="save" size={16} /><span class="lbl">{tt('Зберегти')}</span><Icon name="chev-d" size={13} />
+            <Icon name="save" size={16} /><span class="lbl">{tt('Експорт')}</span><Icon name="chev-d" size={13} />
           </button>
         {/if}
         <button class="rb" class:on={app.preview} aria-label={tt('Режим перегляду')} onclick={() => (app.preview = !app.preview)}><Icon name="eye" size={17} /></button>
@@ -180,7 +180,7 @@
     min-height: 0;
     container-type: inline-size;
   }
-  /* Мало місця: «Зберегти» стає значком, вкладки отримують решту ширини */
+  /* Мало місця: «Експорт» стає значком, вкладки отримують решту ширини */
   @container (max-width: 640px) {
     .sv .lbl {
       display: none;
