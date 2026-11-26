@@ -27,6 +27,7 @@ What goes into the core: things that (1) change the data format or sync, (2) are
 - Keyboard shortcuts are listed in the app (`src/core/shortcuts.ts`); Ctrl+S saves and syncs.
 
 ## Storage, sync, protection
+- Automatic daily copies in a separate database (`backup.ts`): 7 days plus 4 weeks, restore chosen notes.
 - IndexedDB (`storage.ts`, schema version 2), works offline. Deletions are recorded as tombstones for sync.
 - Profiles with Google sign-in, CRDT merging, optional end-to-end encryption: [SYNC.md](SYNC.md), [ENCRYPTION.md](ENCRYPTION.md).
 
@@ -39,4 +40,4 @@ What goes into the core: things that (1) change the data format or sync, (2) are
 - Theme, fonts, language (Ukrainian, English), notifications, data, modules. Profile settings sync.
 
 ## Not there yet
-- Automatic backups, selecting several notes, saved searches, attaching arbitrary files.
+- Selecting several notes, saved searches, attaching arbitrary files.

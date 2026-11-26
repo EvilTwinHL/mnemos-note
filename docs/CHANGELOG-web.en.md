@@ -1,3 +1,7 @@
+## 0.46.16 «Chronos» · 26.11.2026
+### Added
+- Automatic daily copies of notes on the device, with restoring of chosen notes: Settings → Data.
+
 ## 0.46.15 «Chronos» · 26.11.2026
 ### Fixed
 - The pop-up message is centred in the note window, above the toolbar, and only as wide as its text.

@@ -8,6 +8,7 @@
   import { app, notify, setFont, setNoteFont, setProfile, setRemindUi, setTheme, UI_FONTS } from '../core/store.svelte'
   import { PREF_GROUPS, prefsState, setSyncGroup } from '../core/prefs.svelte'
   import { e2e } from '../core/e2e.svelte'
+  import Backups from './Backups.svelte'
   import { cleanTrash, expiredTrash, setTrashDays, trash, TRASH_OPTIONS } from '../core/trash.svelte'
   import { touchPref } from '../core/prefs.svelte'
   import { account, deleteAccount, disablePush, enablePush, pushActive, pushSupported, signOut, sync } from '../core/sync.svelte'
@@ -328,6 +329,7 @@
         </div>
       </div>
     {:else if cur === 'data'}
+      <Backups />
       <div class="grp">
         <span class="lb">{tt('Очищення кошика')}</span>
         <div class="seg">

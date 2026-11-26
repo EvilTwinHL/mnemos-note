@@ -1,3 +1,6 @@
+## 0.23.14 «Chronos» · 26.11.2026 (web part 0.46.16)
+- Automatic copies of notes with restoring.
+
 ## 0.23.13 «Chronos» · 26.11.2026 (web part 0.46.15)
 - The pop-up message no longer covers the toolbar.
 
