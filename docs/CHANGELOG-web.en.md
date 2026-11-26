@@ -1,3 +1,7 @@
+## 0.46.19 «Chronos» · 26.11.2026
+### Fixed
+- Pressing Shift after clicking a note no longer draws a frame around it.
+
 ## 0.46.18 «Chronos» · 26.11.2026
 ### Fixed
 - Selecting notes: a visible “Select” button and checkboxes, no stray frame.

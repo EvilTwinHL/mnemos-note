@@ -1,3 +1,6 @@
+## 0.23.17 «Chronos» · 26.11.2026 (web part 0.46.19)
+- No more frame around a note after pressing Shift.
+
 ## 0.23.16 «Chronos» · 26.11.2026 (web part 0.46.18)
 - A “Select” button with checkboxes; the tag palette fixed.
 
