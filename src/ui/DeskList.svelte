@@ -105,11 +105,13 @@
         data-note={n.id}
         aria-pressed={selection.on ? selection.ids.includes(n.id) : undefined}
         use:longpress={(x, y) => openMenu({ x, y, items: rowMenu(n) })}
-        onclick={(e) => {
-          // Після кліку мишею фокус на рядку не лишаємо: інакше натискання Shift малює навколо нього рамку
-          if (e.detail) e.currentTarget.blur()
-          if (!selectClick(e, n.id)) openNote(n.id)
+        onmousedown={(e) => {
+          // Миша не ставить фокус на рядок: інакше Shift (зокрема його автоповтор під час кліку) малює рамку.
+          // Клавіатурою (Tab) фокус і обведення працюють як раніше.
+          e.preventDefault()
+          ;(document.activeElement as HTMLElement | null)?.blur?.()
         }}
+        onclick={(e) => selectClick(e, n.id) || openNote(n.id)}
         oncontextmenu={(e) => {
           e.preventDefault()
           openMenu({ x: e.clientX, y: e.clientY, items: rowMenu(n) })

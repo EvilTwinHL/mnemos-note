@@ -1,3 +1,6 @@
+## 0.23.18 «Chronos» · 26.11.2026 (web part 0.46.20)
+- No frame while Shift+clicking.
+
 ## 0.23.17 «Chronos» · 26.11.2026 (web part 0.46.19)
 - No more frame around a note after pressing Shift.
 

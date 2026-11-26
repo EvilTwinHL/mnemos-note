@@ -1,3 +1,7 @@
+## 0.46.20 «Chronos» · 26.11.2026
+### Fixed
+- The frame around a note while Shift+clicking.
+
 ## 0.46.19 «Chronos» · 26.11.2026
 ### Fixed
 - Pressing Shift after clicking a note no longer draws a frame around it.
