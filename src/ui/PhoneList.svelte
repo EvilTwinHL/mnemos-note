@@ -34,7 +34,7 @@
   import { longpress } from './longpress'
   import SwipeRow from './SwipeRow.svelte'
   import SelectBar from './SelectBar.svelte'
-  import { selection, startSelection, toggleSelected } from '../core/selection.svelte'
+  import { clearSelection, selection, startSelection, toggleSelected } from '../core/selection.svelte'
 
   const notes = $derived(visibleNotes())
   const pinned = $derived(notes.filter((n) => n.pinned))
@@ -110,6 +110,7 @@
     {/each}
     <button class="cp" aria-label={tt('Усі теги')} onclick={() => (app.tagMenu = true)}><Icon name="tagicon" size={16} />{tt('Теги')}</button>
     <button class="cp" onclick={cycleSort}><Icon name="sort" size={16} />{sortLabel()}</button>
+    <button class="cp" class:on={selection.on} aria-pressed={selection.on} onclick={() => (selection.on ? clearSelection() : startSelection())}><Icon name="check" size={16} />{tt('Вибрати')}</button>
   </div>
 
   <div class="sc">
@@ -139,7 +140,7 @@
       <SwipeRow>
         <button class="card" class:picked={selection.ids.includes(n.id)} aria-pressed={selection.on ? selection.ids.includes(n.id) : undefined} class:rem={!!remindOf(n) && !remindOf(n)?.fired} use:longpress={(x, y) => openMenu({ x, y, items: rowMenu(n) })} onclick={() => (selection.on ? toggleSelected(n.id) : openNote(n.id))} oncontextmenu={(e) => { e.preventDefault(); openMenu({ x: e.clientX, y: e.clientY, items: rowMenu(n) }) }}>
           <span class="ct">
-            {#if n.pinned}<Icon name="pin" size={16} />{/if}{#if n.fav}<Icon name="star" size={16} />{/if}
+            {#if selection.on}<span class="box" class:on={selection.ids.includes(n.id)} aria-hidden="true">{#if selection.ids.includes(n.id)}<Icon name="tick" size={13} />{/if}</span>{/if}{#if n.pinned}<Icon name="pin" size={16} />{/if}{#if n.fav}<Icon name="star" size={16} />{/if}
             {#if n.icon}<CollIcon col={{ icon: n.icon }} size={18} gap />{/if}<span>{noteTitle(n)}</span>
           </span>
           {#if terms.length && highlightSnippet(n, terms)}
@@ -185,6 +186,26 @@
 <SelectBar visible={notes.map((n) => n.id)} />
 
 <style>
+  .box {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 20px;
+    margin-right: 8px;
+    vertical-align: -4px;
+    border-radius: 6px;
+    border: 1.5px solid var(--ink2);
+  }
+  .box.on {
+    border-color: #2f7bf6;
+    background: #2f7bf6;
+    color: #fff;
+  }
+  .card:focus-visible {
+    outline: none;
+  }
   .card.picked {
     border-color: #2f7bf6;
     box-shadow: 0 0 0 1px #2f7bf6;

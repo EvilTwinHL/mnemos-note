@@ -1,6 +1,13 @@
+## 0.46.18 «Chronos» · 26.11.2026
+### Fixed
+- Selecting notes: a visible “Select” button and checkboxes, no stray frame.
+- The colour palette in the tag manager.
+
 ## 0.46.17 «Chronos» · 26.11.2026
 ### Added
-- Selecting several notes (Ctrl+click, Shift+click; on a phone “Select” in the note menu): folder, tag, archive, trash.
+- Selecting several notes (a “Select” button with checkboxes, Ctrl+click, Shift+click): folder, tag, archive, trash.
+### Fixed
+- The colour palette in the tag manager is round again and wraps onto several rows.
 
 ## 0.46.16 «Chronos» · 26.11.2026
 ### Added
