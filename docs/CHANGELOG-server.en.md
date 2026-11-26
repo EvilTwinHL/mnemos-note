@@ -5,12 +5,9 @@ The server is versioned separately from the web version and the Windows app. Sig
 Entries before 0.6.0 were restored retrospectively from the development history, so no dates are given.
 
 ## 0.11.4 «Logos» · 26.11.2026
+The whole Logos release (0.11.0–0.11.4).
 ### Added
-- Attached files of any type are accepted (as plain bytes, up to about 1 MB). Share links do not serve them.
-
-## 0.11.3 «Logos» · 26.11.2026
-The whole Logos release (0.11.0–0.11.3).
-### Added
+- Attached files of any type (as plain bytes, up to about 1 MB); share links do not serve them.
 - The server accepts audio recordings (webm, ogg, mp4) along with images.
 ### Fixed
 - Push reminders arrive on time instead of up to a minute late.
