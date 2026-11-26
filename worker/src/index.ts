@@ -15,7 +15,7 @@ import { AuthError, googleEnabled, verifyGoogleIdToken, type GoogleEnv, type Goo
 import { clampStamp, mergeNote, stamp, type Entity } from './merge'
 
 /** Версія сервера й опис змін: docs/CHANGELOG-server.md. Змінюйте разом із журналом. */
-const SERVER_VERSION = '0.11.2'
+const SERVER_VERSION = '0.11.3'
 const SERVER_NAME = 'Mnemos Note sync'
 
 import { sendPush, type VapidKeys } from './webpush'

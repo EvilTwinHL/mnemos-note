@@ -9,7 +9,7 @@ import { app, notify } from '../../core/store.svelte'
 import { sync, syncEventPushes } from '../../core/sync.svelte'
 import type { Note } from '../../core/types'
 import AttachDialog from './AttachDialog.svelte'
-import { diaryEntries, ensureYearPages, isoDay } from './daily'
+import { diaryEntries, ensureYearPages, isoDay, mergeDiaryFolders } from './daily'
 import DiarySettings from './DiarySettings.svelte'
 import DiaryTool from './DiaryTool.svelte'
 import EventDialog from './EventDialog.svelte'
@@ -133,11 +133,16 @@ const mod: ModuleDef = {
         setTimeout(() => fillPages(tries + 1), 3000)
         return
       }
+      mergeDiaryFolders()
       void ensureYearPages()
     }
     ctx.on('app:ready', () => setTimeout(() => fillPages(), 4000))
     if (app.ready) setTimeout(() => fillPages(), 4000)
-    const onVisible = () => document.visibilityState === 'visible' && void ensureYearPages()
+    const onVisible = () => {
+      if (document.visibilityState !== 'visible') return
+      if (!sync.configured || sync.last) mergeDiaryFolders()
+      void ensureYearPages()
+    }
     document.addEventListener('visibilitychange', onVisible)
     // Стартові групи подій створюються, щойно застосунок готовий
     ctx.on('app:ready', () => {

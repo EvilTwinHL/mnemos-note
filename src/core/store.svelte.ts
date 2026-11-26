@@ -7,6 +7,7 @@ import * as db from './storage'
 import { hueFor } from './hues'
 import { activeProfileId } from './profiles'
 import { DGROUPS_ID, INBOX_ID, isLocalOnly, isSystemCollection, TAGS_ID, TEMPLATES_ID, type Collection, type Note, type View } from './types'
+import { pickTwin } from './daypage'
 import { showDayTitle } from './daytitle'
 import { plainChars } from './markdown'
 
@@ -427,8 +428,8 @@ export const DIARY_NAME = 'Щоденник'
 /** Тека записів щоденника (id), якщо щоденник ввімкнено: її нотатки не потрапляють в «Усі нотатки» */
 function diaryIds(): Set<string> {
   if (!app.hideDiary) return new Set()
-  const col = app.collections.find((c) => c.parentId === null && c.name === DIARY_NAME)
-  return col ? new Set(descendantIds(col.id)) : new Set()
+  // Тек може тимчасово бути дві (створені різними пристроями), доки модуль їх не зіллє
+  return new Set(app.collections.filter((c) => c.parentId === null && c.name === DIARY_NAME).flatMap((c) => descendantIds(c.id)))
 }
 
 /** Тека та всі її нащадки (id) */
@@ -1195,9 +1196,18 @@ export async function mergeRemote(remote: RemoteChanges, localTombstones: Map<st
     if (t !== undefined && t >= r.updated) continue
     const local = notesById.get(r.id)
     if (local && isLocalOnly(local)) continue // нотатка лише на цьому пристрої: сервер її не змінює
+    const twin = local && pickTwin(local, r)
     if (!local) {
       app.notes.push(r)
       putNotes.push(r)
+    } else if (twin) {
+      // Двійник сторінки дня (див. daypage.ts): справжню лишаємо й надсилаємо знову, чужою порожньою не перекриваємо
+      if (twin === local) local.updated = Math.max(nowStamp(), r.updated + 1)
+      else {
+        forget(local.id)
+        replaceInPlace(local, r)
+      }
+      putNotes.push(local)
     } else if (r.ystate) {
       // Текст зливається: правки з обох боків зберігаються. Решта полів (назва, теги…) за «новішим»
       const before = local.text

@@ -1,3 +1,13 @@
+## 0.46.15 «Chronos» · 26.11.2026
+### Fixed
+- The pop-up message is centred in the note window, above the toolbar, and only as wide as its text.
+
+## 0.46.14 «Chronos» · 26.11.2026
+### Fixed
+- Diary pages could appear in “All notes” after signing in from a new device. Two diary folders are now merged into one.
+- Blank pages from a new device no longer overwrite pages with your entries and events.
+- The weekday in a page title is shown in the app’s language.
+
 ## 0.46.13 «Chronos» · 26.11.2026
 ### Added
 - A “Keyboard shortcuts” window grouped by topic (profile menu and palette).

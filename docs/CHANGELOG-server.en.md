@@ -4,6 +4,10 @@ The server version is in `worker/src/index.ts` (`SERVER_VERSION`) and available 
 The server is versioned separately from the web version and the Windows app. Significant releases have a codename (see [VERSIONING.md](VERSIONING.md)).
 Entries before 0.6.0 were restored retrospectively from the development history, so no dates are given.
 
+## 0.11.3 «Logos» · 26.11.2026
+### Fixed
+- A blank duplicate of a diary page from a new device no longer overwrites the real page.
+
 ## 0.11.2 «Logos» · 25.11.2026
 ### Fixed
 - Push reminders no longer arrive up to a minute late: the server also picks up the ones due before its next run and waits for the exact second.
