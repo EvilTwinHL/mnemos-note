@@ -79,6 +79,9 @@ A **major** release changes the second number. It takes a name from the list bel
 
 Not every fix goes straight to the public.
 
+## Condensing the changelog
+Small entries are not piled up: once a series with one name is public, its entries are merged into a single one under the latest version (“The whole … release”, then Added, Changed, Fixed). Bugs that appeared and were fixed inside the series are not listed. Details stay in the git history.
+
 ## Entry format
 ```
 ## 0.9.0 · 18.11.2026

@@ -1,114 +1,26 @@
 ## 0.46.20 «Chronos» · 26.11.2026
-### Fixed
-- The frame around a note while Shift+clicking.
-
-## 0.46.19 «Chronos» · 26.11.2026
-### Fixed
-- Pressing Shift after clicking a note no longer draws a frame around it.
-
-## 0.46.18 «Chronos» · 26.11.2026
-### Fixed
-- Selecting notes: a visible “Select” button and checkboxes, no stray frame.
-- The colour palette in the tag manager.
-
-## 0.46.17 «Chronos» · 26.11.2026
+The whole Chronos release (0.46.0–0.46.20).
 ### Added
-- Selecting several notes (a “Select” button with checkboxes, Ctrl+click, Shift+click): folder, tag, archive, trash.
-### Fixed
-- The colour palette in the tag manager is round again and wraps onto several rows.
-
-## 0.46.16 «Chronos» · 26.11.2026
-### Added
-- Automatic daily copies of notes on the device, with restoring of chosen notes: Settings → Data.
-
-## 0.46.15 «Chronos» · 26.11.2026
-### Fixed
-- The pop-up message is centred in the note window, above the toolbar, and only as wide as its text.
-
-## 0.46.14 «Chronos» · 26.11.2026
-### Fixed
-- Diary pages could appear in “All notes” after signing in from a new device. Two diary folders are now merged into one.
-- Blank pages from a new device no longer overwrite pages with your entries and events.
-- The weekday in a page title is shown in the app’s language.
-
-## 0.46.13 «Chronos» · 26.11.2026
-### Added
-- A “Keyboard shortcuts” window grouped by topic (profile menu and palette).
+- Automatic copies of notes on the device, with restoring of chosen notes (Settings → Data).
+- Selecting several notes: move to a folder, add a tag, archive or delete together.
+- Emptying the trash automatically after 7, 30 or 90 days (off by default).
+- Saving a note as PDF: through printing on a computer, as a file with the Share menu on a phone.
+- A “Keyboard shortcuts” window.
+- Diary: mood and habit trackers, week review, weather forecast, a second city with its time; settings on first opening.
+- Deleting a folder: the folder only, or with its contents.
 ### Changed
-- Ctrl+S saves and syncs instead of downloading a file. The “Save” button above a note is now called “Export”.
-- Palette (Ctrl+K) commands are split into sections.
+- Ctrl+S saves and syncs instead of downloading a file; the button above a note is called “Export”.
+- Command palette (Ctrl+K) commands are split into sections.
+- Fields and buttons are more visible; confirmations use the app’s own windows.
+- Pop-up messages sit above the toolbar without covering it.
+- TXT and Word without stray markers; Word has pictures, tables and nested lists. Voice recordings are left out of PDF, print, TXT and Word.
+- Windows: saving opens “Save as”; changelogs update without a new installer.
 ### Fixed
-- Ctrl+Shift+B makes a quote, not bold text.
-
-## 0.46.12 «Chronos» · 26.11.2026
-### Fixed
-- Nested lists keep their levels in print, PDF and share links.
-
-## 0.46.11 «Chronos» · 26.11.2026
-### Fixed
-- Voice recordings are left out of TXT and Word too.
-- TXT: no picture placeholders, [[…]] brackets or table markup; code is kept unchanged.
-- Word: the note’s pictures, real tables, a horizontal rule, nested lists, no [[…]] brackets.
-
-## 0.46.10 «Chronos» · 26.11.2026
-### Fixed
-- Windows: saving a file opens the “Save as” window to choose the place and name.
-- The ZIP of a note with pictures is named after the note.
-
-## 0.46.9 «Chronos» · 25.11.2026
-### Fixed
-- PDF on a phone: a file is now created and the Share menu opens (before, nothing happened). Checklists have boxes; emoji are in colour.
-- PDF, print, share links, TXT and Word no longer show stray “&amp;nbsp;”, “&amp;lt;” and the like.
-- Voice recordings are left out of the PDF and print.
-
-## 0.46.8 «Chronos» · 25.11.2026
-### Fixed
-- “About” in the Windows app shows up-to-date changelogs even without a new installer (internet required).
-
-## 0.46.7 «Chronos» · 25.11.2026
-### Added
-- Emptying the trash automatically after 7, 30 or 90 days (off by default), in Settings → Data.
-- A note can be saved as PDF: “Save as… → PDF (via print)”.
-
-## 0.46.6 «Chronos» · 25.11.2026
-### Fixed
-- On iPhone the app added to the Home Screen now has an icon. For an already added one, remove it and add it again.
-
-## 0.46.5 «Chronos» · 25.11.2026
-### Fixed
-- Push reminders could stop arriving if the browser lost the subscription: it is now recreated when the app is opened.
-
-## 0.46.4 «Chronos» · 25.11.2026
-### Fixed
-- Input fields and buttons in settings, dialogs and the diary stand out: their own background and a stronger border.
-- Diary page titles show the date as day/month/year.
-
-## 0.46.3 «Chronos» · 25.11.2026
-### Added
-- Diary: a second city with its current time and weather.
-### Fixed
-- Diary: the month name is no longer cut off; the panel is a bit wider.
-
-## 0.46.2 «Chronos» · 25.11.2026
-### Added
-- Diary: weather forecast for the day (up to 16 days ahead) for a chosen city. Turned on in the diary settings.
-### Fixed
-- Time and NBU rates appear again on day pages that were created in advance.
-
-## 0.46.1 «Chronos» · 25.11.2026
-### Fixed
-- Confirmations, name prompts and messages now use the app’s own dialogs instead of system ones (most visible in the Windows app).
-- “Delete” in the event window no longer closes it when you cancel.
-### Added
-- Deleting a folder: choose the folder only (contents move up) or the folder with its contents (notes go to the trash).
-
-## 0.46.0 «Chronos» · 25.11.2026
-### Added
-- Diary: mood tracker and habit tracker (turned on in the diary settings).
-- Diary: week in review (done, not done, new notes), also optional.
-- The first time the diary is opened or enabled, its settings open: calendars, holidays, optional features.
-### Fixed
-- Diary on a phone: navigation buttons no longer go off screen in the “Week” and “Month” views.
+- Diary: time and rates on pages created in advance; two diary folders after signing in from a new device; blank pages no longer overwrite your entries.
+- Diary: month name and page date; buttons no longer go off screen on a phone.
+- Nested lists in print, PDF and share links.
+- Push reminders after a lost subscription; the app icon on iPhone (an already added one must be added again).
+- Ctrl+Shift+B makes a quote; the tag colour palette.
 
 ## 0.45.1 «Logos» · 25.11.2026
 ### Fixed

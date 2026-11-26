@@ -1,60 +1,9 @@
 ## 0.23.18 «Chronos» · 26.11.2026 (web part 0.46.20)
-- No frame while Shift+clicking.
-
-## 0.23.17 «Chronos» · 26.11.2026 (web part 0.46.19)
-- No more frame around a note after pressing Shift.
-
-## 0.23.16 «Chronos» · 26.11.2026 (web part 0.46.18)
-- A “Select” button with checkboxes; the tag palette fixed.
-
-## 0.23.15 «Chronos» · 26.11.2026 (web part 0.46.17)
-- Selecting several notes and acting on them.
-
-## 0.23.14 «Chronos» · 26.11.2026 (web part 0.46.16)
-- Automatic copies of notes with restoring.
-
-## 0.23.13 «Chronos» · 26.11.2026 (web part 0.46.15)
-- The pop-up message no longer covers the toolbar.
-
-## 0.23.12 «Chronos» · 26.11.2026 (web part 0.46.14)
-- Fixed the duplicate diary folder and diary pages in “All notes”.
-
-## 0.23.11 «Chronos» · 26.11.2026 (web part 0.46.13)
-- Keyboard shortcuts window, Ctrl+S saves without the export window, sections in the command palette.
-
-## 0.23.10 «Chronos» · 26.11.2026 (web part 0.46.12)
-- Nested lists keep their levels in print and PDF.
-
-## 0.23.9 «Chronos» · 26.11.2026 (web part 0.46.11)
-- TXT and Word without stray markup and placeholders; pictures and real tables in Word.
-
-## 0.23.8 «Chronos» · 26.11.2026 (web part 0.46.10)
-- Saving a file opens the “Save as” window to choose the place and name.
-
-## 0.23.7 «Chronos» · 26.11.2026 (web part 0.46.9)
-- Print, PDF, TXT and Word without stray service characters; voice recordings are left out of print.
-
-## 0.23.6 «Chronos» · 25.11.2026 (web part 0.46.8)
+The whole Chronos release (0.23.0–0.23.18). Everything new in the web part is listed in its changelog.
+- A “Save as” window when saving files.
 - Up-to-date changelogs in “About” without a new installer.
-
-## 0.23.5 «Chronos» · 25.11.2026 (web part 0.46.7)
-- Emptying the trash automatically and saving a note as PDF.
-
-## 0.23.4 «Chronos» · 25.11.2026 (web part 0.46.4)
-- More visible input fields and buttons; diary page dates as day/month/year.
-
-## 0.23.3 «Chronos» · 25.11.2026 (web part 0.46.3)
-- Diary: a second city with its time and weather; the month name is no longer cut off.
-
-## 0.23.2 «Chronos» · 25.11.2026 (web part 0.46.2)
-- Diary: weather forecast for a chosen city; time and rates on day pages fixed.
-
-## 0.23.1 «Chronos» · 25.11.2026 (web part 0.46.1)
-- Confirmations and prompts use the app’s own dialogs, without the system “tauri.localhost says”.
-- A separate option to delete a folder together with its contents.
-
-## 0.23.0 «Chronos» · 25.11.2026 (web part 0.46.0)
-- Diary: mood and habit trackers, week in review, settings on first opening.
+- Confirmations and prompts in the app’s own windows, without the system “tauri.localhost says”.
+- Automatic copies, selecting several notes, PDF export, keyboard shortcuts, new diary features.
 
 ## 0.22.0 «Logos» · 25.11.2026 (web part 0.45.1)
 - Voice recordings in notes, end-to-end encryption, quick note and other changes from web 0.42–0.45.
