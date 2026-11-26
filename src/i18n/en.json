@@ -1296,5 +1296,21 @@
  "Щоденник на сьогодні": "Today in the diary",
  "Зберегти подію чи швидку нотатку": "Save an event or a quick note",
  "Скасувати останню дію": "Undo",
- "Заголовок у тексті (рівні 1–3)": "Heading (levels 1–3)"
+ "Заголовок у тексті (рівні 1–3)": "Heading (levels 1–3)",
+ "вручну": "manual",
+ "перед відновленням": "before restoring",
+ "Копію зроблено": "Copy made",
+ "Відновити нотатки ({n})? Теперішній їх вміст заміниться тим, що в копії. Перед цим буде зроблено ще одну копію.": "Restore notes ({n})? Their current content will be replaced with the copy’s. Another copy is made first.",
+ "Відновлено нотаток: {n}": "Notes restored: {n}",
+ "Автоматичні копії": "Automatic copies",
+ "Раз на день застосунок зберігає копію нотаток на цьому пристрої: 7 останніх днів і ще 4 тижні. Картинки й записи в копію не входять.": "Once a day the app saves a copy of your notes on this device: the last 7 days plus 4 more weeks. Pictures and recordings are not included.",
+ "нотаток: {n}": "notes: {n}",
+ "Переглянути": "View",
+ "зараз видалена": "now deleted",
+ "змінена": "changed",
+ "Усе з цієї копії є й зараз без змін.": "Everything in this copy is still here unchanged.",
+ "Обрати видалені": "Select deleted",
+ "Відновити обрані": "Restore selected",
+ "Копій ще немає: перша з’явиться невдовзі після запуску.": "No copies yet: the first one appears shortly after start.",
+ "Зробити копію зараз": "Make a copy now"
 }

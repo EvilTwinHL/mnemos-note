@@ -46,6 +46,7 @@
   import UpdateBanner from './ui/UpdateBanner.svelte'
   import { startReminders } from './core/reminders'
   import { startTrashCleanup } from './core/trash.svelte'
+  import { startBackups } from './core/backup'
   import { startUpdateChecks } from './core/updater.svelte'
   import { startWebUpdateChecks } from './core/webupdate.svelte'
 
@@ -70,6 +71,7 @@
     void Promise.resolve(init()).then(launchCapture)
     const stopReminders = startReminders()
     const stopTrash = startTrashCleanup()
+    const stopBackups = startBackups()
     // Швидка нотатка: Ctrl+Alt+N у Windows (глобальне сполучення) піднімає вікно й створює нову нотатку
     let unlistenQuick: (() => void) | undefined
     if (isTauri) {
@@ -152,6 +154,7 @@
       clearTimeout(warm)
       stopReminders()
       stopTrash()
+      stopBackups()
       unlistenQuick?.()
       stopUpdates()
       stopWebUpdates()
