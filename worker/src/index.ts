@@ -14,10 +14,11 @@
 import { AuthError, googleEnabled, verifyGoogleIdToken, type GoogleEnv, type GoogleUser } from './google'
 import { clampStamp, mergeNote, stamp, type Entity } from './merge'
 import { defaultLimits, full, kindOfMime, withOverrides, type Kind, type Limits, type Used } from './limits'
+import { tooMany } from './ai'
 import { aiCreateCode, aiCreateKey, aiHide, aiLog, aiPublic, aiRevoke, aiSaveConfig, aiState, type AiDeps } from './ai'
 
 /** Версія сервера й опис змін: docs/CHANGELOG-server.md. Змінюйте разом із журналом. */
-const SERVER_VERSION = '0.12.2'
+const SERVER_VERSION = '0.12.3'
 const SERVER_NAME = 'Mnemos Note sync'
 
 import { sendPush, type VapidKeys } from './webpush'
@@ -331,11 +332,31 @@ const upsert = (table: 'notes' | 'collections') =>
    WHERE excluded.updated > ${table}.updated
       OR (json_extract(${table}.data, '$.enc') IS NULL AND json_extract(excluded.data, '$.enc') IS NOT NULL)`
 
+/** Історія версій профілю не росте без межі: разом не більше за ліміт нотаток, найстаріші прибираються */
+async function pruneVersions(env: Env, owner: string): Promise<void> {
+  const mb = (await limitsOf(env)).notes
+  if (!mb) return
+  await env.DB.prepare(
+    'DELETE FROM note_versions WHERE owner = ?1 AND id IN (SELECT id FROM (SELECT id, SUM(len) OVER (ORDER BY saved DESC, id DESC) AS total FROM note_versions WHERE owner = ?1) WHERE total > ?2)',
+  )
+    .bind(owner, mb * 1_000_000)
+    .run()
+}
+
+/** Чи вмістяться нові нотатки й теки: повний профіль не приймає нічого, а один запит не може перевищити ліміт удвічі */
+async function notesRefused(env: Env, owner: string, incomingBytes: number): Promise<boolean> {
+  const limits = await limitsOf(env)
+  const total = Number(env.QUOTA_MB || 0)
+  if (!total && !limits.notes && !limits.count) return false
+  const used = await usedBy(env, owner)
+  return full('notes', used, limits, total) || (limits.notes > 0 && used.notes + incomingBytes > limits.notes * 2_000_000)
+}
+
 /** Скільки займає профіль, за видами; копії для посилань рахуються до свого виду */
 async function usedBy(env: Env, owner: string): Promise<Used> {
   const [notes, files] = await Promise.all([
     env.DB.prepare(
-      'SELECT (SELECT COUNT(*) FROM notes WHERE owner = ?1) + (SELECT COUNT(DISTINCT id) FROM note_log WHERE owner = ?1) AS n, (SELECT COALESCE(SUM(LENGTH(data)), 0) FROM notes WHERE owner = ?1) + (SELECT COALESCE(SUM(LENGTH(blob)), 0) FROM note_log WHERE owner = ?1) AS b',
+      'SELECT (SELECT COUNT(*) FROM notes WHERE owner = ?1) + (SELECT COUNT(DISTINCT id) FROM note_log WHERE owner = ?1) AS n, (SELECT COALESCE(SUM(LENGTH(data)), 0) FROM notes WHERE owner = ?1) + (SELECT COALESCE(SUM(LENGTH(blob)), 0) FROM note_log WHERE owner = ?1) + (SELECT COALESCE(SUM(LENGTH(data)), 0) FROM collections WHERE owner = ?1) + (SELECT COALESCE(SUM(LENGTH(text)), 0) FROM shares WHERE owner = ?1) AS b',
     )
       .bind(owner)
       .first(),
@@ -437,7 +458,7 @@ async function handleSync(req: Request, env: Env, owner: string): Promise<Respon
 
   // Ліміт профілю: нові й змінені нотатки не приймаються, видалення й читання працюють
   const incoming = (body.notes?.length ?? 0) + (body.collections?.length ?? 0)
-  const outOfSpace = incoming > 0 && (await overQuota(env, owner, 'notes'))
+  const outOfSpace = incoming > 0 && (await notesRefused(env, owner, JSON.stringify([body.notes ?? [], body.collections ?? []]).length))
   if (outOfSpace) {
     skipped += incoming
     body = { ...body, notes: [], collections: [] }
@@ -446,7 +467,7 @@ async function handleSync(req: Request, env: Env, owner: string): Promise<Respon
   skipped += encrypted ? await storeNoteLog(db, owner, (body.notes ?? []) as unknown as LogEntry[], now) : await storeNotes(db, owner, body.notes ?? [], now)
 
   for (const raw of body.collections ?? []) {
-    if (!raw || typeof raw.id !== 'string' || !raw.id) continue
+    if (!raw || typeof raw.id !== 'string' || !raw.id || raw.id.length > 80) continue
     const item = clampStamp(raw, now)
     const data = JSON.stringify(item)
     if (data.length > MAX_ROW) {
@@ -457,7 +478,7 @@ async function handleSync(req: Request, env: Env, owner: string): Promise<Respon
   }
 
   for (const t of body.tombstones ?? []) {
-    if (!t || typeof t.id !== 'string' || typeof t.at !== 'number') continue
+    if (!t || typeof t.id !== 'string' || !t.id || t.id.length > 80 || typeof t.at !== 'number' || !['note', 'collection', 'file'].includes(t.kind)) continue
     statements.push(
       db
         .prepare(
@@ -478,6 +499,8 @@ async function handleSync(req: Request, env: Env, owner: string): Promise<Respon
   for (let i = 0; i < statements.length; i += CHUNK) {
     await db.batch(statements.slice(i, i + CHUNK))
   }
+
+  if (body.notes?.length) await pruneVersions(env, owner)
 
   if (Array.isArray(body.localOnly) && body.localOnly.length) {
     // Сервер без таблиць конектора (міграцію ще не застосовано) синхронізує далі
@@ -640,14 +663,17 @@ async function getFile(req: Request, env: Env, owner: string): Promise<Response>
 // Посилання для читання: знімок нотатки за довгим випадковим кодом (його не підібрати), з терміном дії
 async function shareCreate(req: Request, env: Env, owner: string): Promise<Response> {
   const { noteId, title, text, ttlDays } = (await req.json().catch(() => ({}))) as { noteId?: string; title?: string; text?: string; ttlDays?: number | null }
-  if (typeof noteId !== 'string' || !noteId || typeof text !== 'string' || text.length > MAX_ROW) return json({ error: 'Некоректний запит' }, 400)
+  if (typeof noteId !== 'string' || !noteId || noteId.length > 80 || typeof text !== 'string' || text.length > MAX_ROW) return json({ error: 'Некоректний запит' }, 400)
   const now = Date.now()
+  const others = await env.DB.prepare('SELECT COUNT(*) AS n FROM shares WHERE owner = ?1 AND note_id != ?2 AND (expires IS NULL OR expires > ?3)').bind(owner, noteId, now).first()
+  if (Number(others?.n ?? 0) >= MAX_SHARES) return json({ error: 'Забагато посилань: вимкніть непотрібні' }, 429)
+  if (await overQuota(env, owner, 'notes')) return json({ error: KIND_FULL.notes }, 413)
   const expires = typeof ttlDays === 'number' && ttlDays > 0 ? now + Math.min(ttlDays, 365) * 86_400_000 : null
   const token = randomToken(18)
   await env.DB.batch([
     dropShareFiles(env, owner, noteId),
     env.DB.prepare('DELETE FROM shares WHERE owner = ?1 AND note_id = ?2').bind(owner, noteId),
-    env.DB.prepare('INSERT INTO shares (token, owner, note_id, title, text, created, expires) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)').bind(token, owner, noteId, String(title ?? ''), text, now, expires),
+    env.DB.prepare('INSERT INTO shares (token, owner, note_id, title, text, created, expires) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)').bind(token, owner, noteId, String(title ?? '').slice(0, 300), text, now, expires),
   ])
   // Зашифрований профіль: сервер не може прочитати файли, тож застосунок надішле їхні відкриті копії для посилання
   return json({ token, expires, needFiles: await hasKeybag(env, owner) })
@@ -655,6 +681,8 @@ async function shareCreate(req: Request, env: Env, owner: string): Promise<Respo
 
 const SHARE_MIME = /^(image\/(webp|jpeg|png|gif)|audio\/(webm|ogg|mp4))$/
 const SHARE_MAX_FILES = 20
+/** Скільки чинних посилань може мати профіль */
+const MAX_SHARES = 200
 const sharedIds = (text: string) => [...new Set([...text.matchAll(/\(mn:([A-Za-z0-9_-]{6,64})\)/g)].map((m) => m[1]))].slice(0, SHARE_MAX_FILES)
 const dropShareFiles = (env: Env, owner: string, noteId: string) =>
   env.DB.prepare('DELETE FROM share_files WHERE token IN (SELECT token FROM shares WHERE owner = ?1 AND note_id = ?2)').bind(owner, noteId)
@@ -715,11 +743,13 @@ async function listVersions(req: Request, env: Env, owner: string): Promise<Resp
 /** Явний знімок поточного вмісту (перед відновленням старої версії), без обмеження за часом */
 async function saveVersion(req: Request, env: Env, owner: string): Promise<Response> {
   const { noteId, title, text } = (await req.json().catch(() => ({}))) as { noteId?: string; title?: string; text?: string }
-  if (typeof noteId !== 'string' || !noteId || typeof text !== 'string' || text.length > MAX_ROW) return json({ error: 'Некоректний запит' }, 400)
+  if (typeof noteId !== 'string' || !noteId || noteId.length > 80 || typeof text !== 'string' || text.length > MAX_ROW) return json({ error: 'Некоректний запит' }, 400)
   if (await hasKeybag(env, owner)) return json({ error: 'Історія версій на сервері вимкнена для зашифрованого профілю' }, 403)
-  await env.DB.prepare('INSERT INTO note_versions (owner, note_id, saved, title, len, preview, text) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)')
-    .bind(owner, noteId, Date.now(), String(title ?? ''), text.length, text.slice(0, 160), text)
-    .run()
+  await env.DB.batch([
+    env.DB.prepare('INSERT INTO note_versions (owner, note_id, saved, title, len, preview, text) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)').bind(owner, noteId, Date.now(), String(title ?? '').slice(0, 300), text.length, text.slice(0, 160), text),
+    env.DB.prepare('DELETE FROM note_versions WHERE owner = ?1 AND note_id = ?2 AND id NOT IN (SELECT id FROM note_versions WHERE owner = ?1 AND note_id = ?2 ORDER BY saved DESC, id DESC LIMIT ?3)').bind(owner, noteId, VERSION_KEEP),
+  ])
+  await pruneVersions(env, owner)
   return json({ ok: true })
 }
 
@@ -752,22 +782,14 @@ async function pairClaim(req: Request, env: Env): Promise<Response> {
     return json({ error: 'Некоректний запит' }, 400)
   }
   const now = Date.now()
-  const limit = await env.DB.prepare("SELECT n, reset FROM rate_limits WHERE key = 'claim'").first()
-  if (limit && Number(limit.reset) > now && Number(limit.n) >= CLAIM_LIMIT) {
+  if (await tooMany(env.DB, req, 'claim', CLAIM_LIMIT, CLAIM_WINDOW, false)) {
     return json({ error: 'Забагато невдалих спроб. Зачекайте кілька хвилин' }, 429)
   }
 
   const code = String(body.code ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '')
   const row = code ? await env.DB.prepare('SELECT code, owner FROM pair_codes WHERE code = ?1 AND expires > ?2').bind(code, now).first() : null
   if (!row) {
-    const fresh = !limit || Number(limit.reset) <= now
-    await env.DB
-      .prepare(
-        `INSERT INTO rate_limits (key, n, reset) VALUES ('claim', 1, ?1)
-         ON CONFLICT(key) DO UPDATE SET n = ${fresh ? '1' : 'n + 1'}, reset = ${fresh ? '?1' : 'reset'}`,
-      )
-      .bind(now + CLAIM_WINDOW)
-      .run()
+    await tooMany(env.DB, req, 'claim', CLAIM_LIMIT, CLAIM_WINDOW, true)
     return json({ error: 'Код недійсний або застарів' }, 400)
   }
 
@@ -797,7 +819,7 @@ async function revokeDevice(req: Request, env: Env, owner: string): Promise<Resp
 // ---------- Вхід через Google ----------
 
 const DEVICE_TTL = 10 * 60 * 1000
-const DEVICE_MAX_PENDING = 20
+const DEVICE_MAX_PENDING = 200
 
 const cleanName = (v: unknown, fallback: string) => String(v ?? '').trim().slice(0, 60) || fallback
 
@@ -850,6 +872,7 @@ async function deviceStart(req: Request, env: Env): Promise<Response> {
   if (!googleEnabled(env)) return json({ error: 'Вхід через Google ще не налаштований на сервері' }, 503)
   const body = (await readBody<{ name?: string }>(req)) ?? {}
   const now = Date.now()
+  if (await tooMany(env.DB, req, 'device', 20, DEVICE_TTL, true)) return json({ error: 'Забагато незавершених входів. Зачекайте кілька хвилин' }, 429)
   await env.DB.prepare('DELETE FROM device_requests WHERE expires < ?1').bind(now).run()
   const pending = await env.DB.prepare('SELECT COUNT(*) AS n FROM device_requests').first()
   if (Number(pending?.n ?? 0) >= DEVICE_MAX_PENDING) return json({ error: 'Забагато незавершених входів. Зачекайте кілька хвилин' }, 429)
@@ -1024,7 +1047,7 @@ async function adminUnallow(req: Request, env: Env): Promise<Response> {
   // Ключі цього профілю перестають діяти: доступ припиняється одразу
   const u = (await env.DB.prepare('SELECT id FROM users WHERE email = ?1').bind(email).first()) as { id: string } | null
   if (u && !isBootstrapAdmin(env, email) && (await configValue(env, 'open_registration')) !== '1') {
-    await env.DB.batch(['devices', 'ai_grants', 'ai_pending'].map((t) => env.DB.prepare('DELETE FROM ' + t + ' WHERE owner = ?1').bind(u.id)))
+    await env.DB.batch(['devices', 'ai_grants', 'ai_pending', 'push_subs', 'share_files', 'shares'].map((t) => env.DB.prepare('DELETE FROM ' + t + ' WHERE owner = ?1').bind(u.id)))
   }
   return adminState(env)
 }
@@ -1056,10 +1079,12 @@ async function pushSubscribe(req: Request, env: Env, owner: string): Promise<Res
   const endpoint = body?.endpoint
   const p256dh = body?.keys?.p256dh
   const auth = body?.keys?.auth
-  if (typeof endpoint !== 'string' || !/^https:\/\//.test(endpoint) || endpoint.length > 600 || typeof p256dh !== 'string' || typeof auth !== 'string') {
+  if (typeof endpoint !== 'string' || !/^https:\/\//.test(endpoint) || endpoint.length > 600 || typeof p256dh !== 'string' || typeof auth !== 'string' || p256dh.length > 200 || auth.length > 100) {
     return json({ error: 'Некоректна підписка' }, 400)
   }
   await env.DB.prepare('INSERT OR REPLACE INTO push_subs (owner, endpoint, p256dh, auth, created) VALUES (?1, ?2, ?3, ?4, ?5)').bind(owner, endpoint, p256dh, auth, Date.now()).run()
+  // Не більше 20 пристроїв на профіль: найстаріші підписки прибираються
+  await env.DB.prepare('DELETE FROM push_subs WHERE owner = ?1 AND endpoint NOT IN (SELECT endpoint FROM push_subs WHERE owner = ?1 ORDER BY created DESC LIMIT 20)').bind(owner).run()
   return json({ ok: true })
 }
 
@@ -1242,7 +1267,8 @@ export default {
       return json({ error: 'Не знайдено' }, 404)
     } catch (e) {
       if (e instanceof AuthError) return json({ error: e.message }, e.status)
-      return json({ error: e instanceof Error ? e.message : 'Помилка сервера' }, 500)
+      console.error(e)
+      return json({ error: 'Помилка сервера' }, 500)
     }
   },
 

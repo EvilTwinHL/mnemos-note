@@ -29,6 +29,7 @@ import { app, flushPending, mergeRemote, notify, setProfile, updateNote, type Re
 import { applyRemotePrefs, markPrefsPushed, onPrefsDirty, pendingPrefs, seedPrefs, startPrefs, type Pref } from './prefs.svelte'
 import { activate, activeProfileId, profileInfo, prefsKeyFor, syncKeyFor, updateInfo, type ProfileInfo } from './profiles'
 import { isLocalOnly, type Collection, type Note } from './types'
+import { confirmBox } from './ask.svelte'
 
 import { tt } from './i18n'
 /** Ключ підключення до сервера: окремий для кожного профілю (для гостя старий загальний) */
@@ -506,7 +507,10 @@ export async function claimPairing(code: string, url = DEFAULT_URL): Promise<voi
   await syncNow()
 }
 
-/** Якщо сторінку відкрито за посиланням підключення (#pair=КОД), підключаємо пристрій автоматично */
+/**
+ * Якщо сторінку відкрито за посиланням підключення (#pair=КОД), пропонуємо підключити пристрій.
+ * Лише після згоди: чуже посилання інакше мовчки відправило б нотатки в чужий профіль.
+ */
 export async function autoPairFromLink(): Promise<void> {
   if (typeof location === 'undefined' || !location.hash.includes('pair=')) return
   const params = new URLSearchParams(location.hash.slice(1))
@@ -515,6 +519,17 @@ export async function autoPairFromLink(): Promise<void> {
   // Код з адресного рядка прибираємо одразу: в історії браузера він не потрібен
   history.replaceState(null, '', location.pathname + location.search)
   if (!code || readConfig()?.token) return
+  let host = server
+  try {
+    host = new URL(server).host
+  } catch {
+    return
+  }
+  const agreed = await confirmBox(
+    tt('Підключити цей пристрій до сервера {host}? Нотатки з цього пристрою надішлються в профіль того, хто створив посилання. Погоджуйтесь, лише якщо ви самі щойно його створили.', { host }),
+    { ok: tt('Підключити'), danger: true },
+  )
+  if (!agreed) return
   try {
     await claimPairing(code, server)
     notify(tt('Пристрій підключено до синхронізації'))
@@ -779,7 +794,25 @@ async function syncPrefsRemote(cfg: Config, force = false): Promise<void> {
 }
 
 /** Веб: обмінює токен Google на профіль і ключ цього пристрою; відкриває базу профілю */
+/** Публічний сервер проєкту: той самий оператор і той самий ідентифікатор входу, що й типовий */
+const OFFICIAL = ['https://mnemos-note-sync.mvoron.workers.dev']
+const plainUrl = (u: string) => u.trim().replace(/\/+$/, '').toLowerCase()
+
+/**
+ * Токен Google можна віддати лише тому, кому він призначений. Чужий сервер міг би попросити той самий
+ * ідентифікатор входу, що й типовий, отримати токен і самому ввійти ним у ваш профіль.
+ */
+async function assertTokenGoesHome(url: string): Promise<void> {
+  const target = plainUrl(url)
+  if (target === plainUrl(DEFAULT_URL) || OFFICIAL.includes(target)) return
+  const [home, other] = await Promise.all([authConfig(DEFAULT_URL), authConfig(url)])
+  if (!home.googleClientId || other.googleClientId === home.googleClientId) {
+    throw new Error(tt('Вхід на сервер {url} звідси заборонений: він просить вхід, призначений для іншого сервера', { url: target }))
+  }
+}
+
 export async function signInWithGoogle(idToken: string, url = DEFAULT_URL): Promise<string> {
+  await assertTokenGoesHome(url)
   const res = await api<LoginResult & { email: string }>(url, '/auth/google', { body: { idToken, name: deviceName() } })
   await adoptLogin(url, res)
   return res.email
@@ -847,6 +880,7 @@ export async function waitBrowserLogin(deviceCode: string, expires: number, url 
 
 /** Веб: підтверджує вхід Windows-застосунку (за коротким кодом із посилання) від імені користувача Google */
 export async function approveBrowserLogin(userCode: string, idToken: string, url = DEFAULT_URL): Promise<void> {
+  await assertTokenGoesHome(url)
   await api(url, '/auth/device/approve', { body: { userCode, idToken } })
 }
 

@@ -1,4 +1,6 @@
-## 0.24.1 «Hyperion» · 27.11.2026 (web part 0.47.1)
+## 0.24.2 «Hyperion» · 27.11.2026 (web part 0.47.2)
+### Security
+- The security fixes of web 0.47.2; only the app’s own scripts run.
 - AI connector, backup with media, server storage and fixes; details in the web changelog.
 
 ## 0.23.19 «Chronos» · 26.11.2026 (web part 0.46.21)
