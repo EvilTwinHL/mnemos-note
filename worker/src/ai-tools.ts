@@ -45,7 +45,7 @@ async function space({ cfg, store }: Ctx) {
   const diary = new Set(list.filter((f) => f.parentId === null && f.name === 'Щоденник').map((f) => f.id))
   const path = (id: string): string => {
     const parts: string[] = []
-    for (let cur = folders.get(id), n = 0; cur && n < 20; cur = cur.parentId ? folders.get(cur.parentId) : undefined, n++) parts.unshift(cur.name)
+    for (let cur = folders.get(id), n = 0; cur && n < 20; cur = cur.parentId ? folders.get(cur.parentId) : undefined, n++) if (folderOpen(cfg, cur.id, folders) || (cfg.rights.diary && diary.has(cur.id))) parts.unshift(cur.name)
     return parts.join(' / ') || (id === INBOX ? 'No folder' : '')
   }
   const open = (n: AiNoteData) => noteOpen(cfg, n, folders, diary)
@@ -63,6 +63,13 @@ const tagList = (v: unknown): string[] =>
 
 /** Вміст картинок, записів і файлів ШІ не отримує: лише позначку, що вони там є */
 const plain = (text: string) => text.replace(/!\[([^\]]*)\]\([^)]*\)/g, (_, alt: string) => `[attachment: ${alt || 'image'}]`)
+
+/**
+ * Текст, який пише ШІ, не повинен сам щось завантажувати з інтернету: інакше чужа «команда» могла б вивести дані
+ * через адресу картинки. Зовнішні картинки стають звичайними посиланнями, теги з вбудованим вмістом показуються текстом.
+ */
+export const harmless = (text: string) =>
+  text.replace(/!\[(?![^\[\]]*\]\(mn:[A-Za-z0-9_-]+\))/g, '[').replace(/<(?=\/?\s*(?:img|image|picture|source|video|audio|track|iframe|frame|object|embed|svg|link|style|meta|base|input)\b)/gi, '&lt;')
 
 const brief = (n: AiNoteData, path: (id: string) => string) => ({
   id: n.id,
@@ -209,7 +216,7 @@ export const TOOLS: Record<string, Tool> = {
       const s = await space(ctx)
       const folder = typeof args.folder === 'string' && args.folder ? args.folder : INBOX
       if (!s.openFolder(folder) || (folder !== INBOX && !s.folders.has(folder))) throw new ToolError('This folder is not shared with the AI. Use list_folders and pass a folder id.')
-      const text = str(args.text, 'text')
+      const text = harmless(str(args.text, 'text'))
       const now = ctx.store.now()
       const note: AiNoteData = {
         id: ctx.store.newId(),
@@ -239,7 +246,7 @@ export const TOOLS: Record<string, Tool> = {
     required: ['id', 'text'],
     async run(ctx, args) {
       const { note } = await visible(ctx, args.id)
-      const text = `${note.text.replace(/\s+$/, '')}\n\n${str(args.text, 'text')}`.replace(/^\n+/, '')
+      const text = `${note.text.replace(/\s+$/, '')}\n\n${harmless(str(args.text, 'text'))}`.replace(/^\n+/, '')
       await change(ctx, note, { text })
       return { updated: note.id }
     },
@@ -259,7 +266,7 @@ export const TOOLS: Record<string, Tool> = {
         const find = str(args.find, 'find')
         const parts = note.text.split(find)
         if (parts.length !== 2) throw new ToolError(parts.length < 2 ? 'The fragment was not found' : 'The fragment occurs more than once; give a longer one')
-        const next = typeof args.replace === 'string' ? args.replace : ''
+        const next = typeof args.replace === 'string' ? harmless(args.replace) : ''
         // Посилання на картинки й файли не можна загубити заміною
         const media = (t: string) => t.match(/\(mn:[A-Za-z0-9_-]+\)/g) ?? []
         if (media(find).some((m) => !next.includes(m))) throw new ToolError('This would remove an attachment from the note; keep it in the new text')

@@ -14,6 +14,8 @@ export interface AiDeps {
   overQuota(owner: string): Promise<boolean>
   storeNote(owner: string, note: AiNoteData, now: number): Promise<number>
   version: string
+  /** Додаткові дозволені адреси повернення (AI_REDIRECTS) */
+  redirects?: string
 }
 
 const ACCESS_TTL = 60 * 60_000
@@ -24,6 +26,8 @@ const MAX_GRANTS = 20
 const MAX_CLIENTS = 2000
 const LOG_KEEP = 1000
 const GUESS_LIMIT = 20
+/** Реєстрацій програм з однієї адреси за годину (Claude й ChatGPT реєструються з кількох спільних адрес) */
+const REGISTER_LIMIT = 60
 const ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'
 const PROTOCOLS = ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05']
 
@@ -238,10 +242,16 @@ async function mcp(req: Request, deps: AiDeps, origin: string): Promise<Response
 // ---------- OAuth: вхід програм без постійного ключа ----------
 
 const LOOPBACK = new Set(['localhost', '127.0.0.1', '[::1]'])
-const HOSTS = ['claude.ai', 'claude.com', 'chatgpt.com', 'gemini.google.com', 'vertexaisearch.cloud.google.com']
+/** Лише сторінки входу відомих програм, а не будь-яка адреса на їхніх сайтах */
+const CALLBACKS: Record<string, RegExp> = {
+  'claude.ai': /^\/api\/mcp\/auth_callback$/,
+  'claude.com': /^\/api\/mcp\/auth_callback$/,
+  'chatgpt.com': /^\/(connector_platform_oauth_redirect|connector\/oauth\/[A-Za-z0-9_-]+)$/,
+  'vertexaisearch.cloud.google.com': /^\/oauth-redirect$/,
+}
 
 /** Повертати вхід можна лише відомим ШІ-програмам або програмі на цьому ж комп'ютері: чужий сайт код не отримає */
-export function redirectAllowed(uri: string): boolean {
+export function redirectAllowed(uri: string, extra = ''): boolean {
   let url: URL
   try {
     url = new URL(uri)
@@ -250,7 +260,10 @@ export function redirectAllowed(uri: string): boolean {
   }
   if (url.hash || url.username || url.password) return false
   if (url.protocol === 'http:') return LOOPBACK.has(url.hostname)
-  return url.protocol === 'https:' && HOSTS.includes(url.hostname)
+  if (url.protocol !== 'https:') return false
+  // AI_REDIRECTS: власні дозволені адреси сервера (через кому), повністю
+  if (extra.split(',').some((a) => a.trim() === uri)) return true
+  return !url.port && !!CALLBACKS[url.hostname]?.test(url.pathname)
 }
 
 /** Програми на комп'ютері щоразу відкривають інший порт */
@@ -273,15 +286,41 @@ const metadata = (origin: string) => ({
   scopes_supported: ['notes'],
 })
 
+/** Не більше max подій за вікно з однієї адреси; true: ліміт вичерпано */
+async function tooMany(db: DB, req: Request, name: string, max: number, windowMs: number, count: boolean): Promise<boolean> {
+  const key = `${name}:${(await hash(req.headers.get('cf-connecting-ip') ?? '')).slice(0, 16)}`
+  const now = Date.now()
+  const row = await db.prepare('SELECT n, reset FROM rate_limits WHERE key = ?1').bind(key).first()
+  const live = !!row && Number(row.reset) > now
+  if (live && Number(row.n) >= max) return true
+  if (count) {
+    await db.batch([
+      db.prepare("DELETE FROM rate_limits WHERE key LIKE 'ai-%' AND reset < ?1").bind(now),
+      db.prepare('INSERT INTO rate_limits (key, n, reset) VALUES (?1, 1, ?2) ON CONFLICT(key) DO UPDATE SET n = n + 1').bind(key, now + windowMs),
+    ])
+  }
+  return false
+}
+
 async function register(req: Request, deps: AiDeps): Promise<Response> {
-  const body = (await req.json().catch(() => null)) as { redirect_uris?: unknown; client_name?: unknown } | null
+  if (await tooMany(deps.db, req, 'ai-reg', REGISTER_LIMIT, 60 * 60_000, true)) return json({ error: 'too_many_requests' }, 429)
+  const text = await req.text()
+  if (text.length > 8_000) return json({ error: 'invalid_client_metadata' }, 400)
+  let parsed: unknown = null
+  try {
+    parsed = JSON.parse(text)
+  } catch {
+    /* нижче відхиляється як запит без адрес */
+  }
+  const body = parsed as { redirect_uris?: unknown; client_name?: unknown } | null
   const redirects = Array.isArray(body?.redirect_uris) ? body.redirect_uris.filter((u): u is string => typeof u === 'string' && u.length <= 500) : []
-  if (!redirects.length || redirects.length > 10 || !redirects.every(redirectAllowed)) return json({ error: 'invalid_redirect_uri' }, 400)
+  if (!redirects.length || redirects.length > 10 || !redirects.every((r) => redirectAllowed(r, deps.redirects))) return json({ error: 'invalid_redirect_uri' }, 400)
   const name = String(body?.client_name ?? 'AI').replace(/\s+/g, ' ').slice(0, 60)
   const id = random(18)
   await deps.db.batch([
     deps.db.prepare('INSERT INTO ai_clients (id, name, redirects, created) VALUES (?1, ?2, ?3, ?4)').bind(id, name, JSON.stringify(redirects), Date.now()),
-    deps.db.prepare('DELETE FROM ai_clients WHERE id NOT IN (SELECT id FROM ai_clients ORDER BY created DESC LIMIT ?1)').bind(MAX_CLIENTS),
+    // Зайві старі реєстрації прибираються, але не ті, якими хтось користується
+    deps.db.prepare('DELETE FROM ai_clients WHERE id NOT IN (SELECT id FROM ai_clients ORDER BY created DESC LIMIT ?1) AND id NOT IN (SELECT client FROM ai_grants WHERE client IS NOT NULL)').bind(MAX_CLIENTS),
   ])
   return json({ client_id: id, client_name: name, redirect_uris: redirects, token_endpoint_auth_method: 'none', grant_types: ['authorization_code', 'refresh_token'], response_types: ['code'] }, 201)
 }
@@ -305,7 +344,7 @@ async function authorize(req: Request, deps: AiDeps, url: URL): Promise<Response
   const q = Object.fromEntries(FIELDS.map((f) => [f, params.get(f) ?? ''])) as Record<(typeof FIELDS)[number], string>
   const client = await deps.db.prepare('SELECT name, redirects FROM ai_clients WHERE id = ?1').bind(q.client_id).first()
   const known = client && (JSON.parse(String(client.redirects)) as string[])
-  if (!known || !redirectAllowed(q.redirect_uri) || !known.some((r) => sameRedirect(r, q.redirect_uri)) || q.response_type !== 'code' || q.code_challenge_method !== 'S256' || !q.code_challenge) {
+  if (!known || !redirectAllowed(q.redirect_uri, deps.redirects) || !known.some((r) => sameRedirect(r, q.redirect_uri)) || q.response_type !== 'code' || q.code_challenge_method !== 'S256' || !q.code_challenge) {
     return page(`<h1>Mnemos Note</h1><p class="e">${t('Запит на вхід некоректний. Почніть підключення знову з вашої ШІ-програми.', 'Invalid sign-in request. Start connecting again from your AI app.')}</p>`, 400)
   }
 
@@ -323,16 +362,11 @@ ${error ? `<p class="e">${error}</p>` : ''}
   if (req.method !== 'POST') return form()
 
   const now = Date.now()
-  const limit = await deps.db.prepare("SELECT n, reset FROM rate_limits WHERE key = 'ai-link'").first()
-  if (limit && Number(limit.reset) > now && Number(limit.n) >= GUESS_LIMIT) return form(t('Забагато невдалих спроб. Зачекайте кілька хвилин.', 'Too many failed attempts. Wait a few minutes.'), 429)
+  if (await tooMany(deps.db, req, 'ai-link', GUESS_LIMIT, LINK_TTL, false)) return form(t('Забагато невдалих спроб. Зачекайте кілька хвилин.', 'Too many failed attempts. Wait a few minutes.'), 429)
   const entered = (params.get('link') ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '')
   const link = await deps.db.prepare("DELETE FROM ai_pending WHERE hash = ?1 AND kind = 'link' AND expires > ?2 RETURNING owner").bind(await hash(entered), now).first()
   if (!link) {
-    const fresh = !limit || Number(limit.reset) <= now
-    await deps.db
-      .prepare("INSERT INTO rate_limits (key, n, reset) VALUES ('ai-link', 1, ?1) ON CONFLICT(key) DO UPDATE SET n = ?2, reset = ?3")
-      .bind(now + LINK_TTL, fresh ? 1 : Number(limit.n) + 1, fresh ? now + LINK_TTL : Number(limit.reset))
-      .run()
+    await tooMany(deps.db, req, 'ai-link', GUESS_LIMIT, LINK_TTL, true)
     return form(t('Код неправильний або вже недійсний.', 'The code is wrong or no longer valid.'), 400)
   }
   const code = random()

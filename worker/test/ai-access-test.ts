@@ -1,4 +1,6 @@
 // Перевірка правил видимості для конектора ШІ. Запуск: npx tsx worker/test/ai-access-test.ts
+import { redirectAllowed } from '../src/ai'
+import { harmless } from '../src/ai-tools'
 import { cleanAiConfig, defaultAiConfig, folderOpen, noteOpen, type AiFolder } from '../../src/core/ai-access'
 
 let failed = 0
@@ -26,6 +28,12 @@ check('дозвіл нотатки переважає', noteOpen({ ...cfg, notes
 check('заборона нотатки переважає', !noteOpen({ ...cfg, notes: { n: false } }, note('work'), folders, diary))
 check('кошик і пароль закриті завжди', !noteOpen({ ...cfg, all: true, notes: { n: true } }, note('work', 'n', 'x', 5), folders, diary) && !noteOpen({ ...cfg, notes: { n: true } }, note('work', 'n', 'mnlock1:abc'), folders, diary))
 check('щоденник лише з правом', !noteOpen({ ...cfg, all: true }, note('dia'), folders, diary) && noteOpen({ ...cfg, rights: { ...cfg.rights, diary: true } }, note('dia'), folders, diary))
+const all = { ...cfg, all: true, folders: {} }
+folders.set('dsub', { id: 'dsub', parentId: 'dia' })
+check('підтека щоденника та перенесена сторінка дня закриті без права', !noteOpen(all, note('dsub'), folders, diary) && !noteOpen(all, note('work', 'diary-2026-11-27'), folders, diary))
+check('текст ШІ нічого не завантажує', harmless('![x](https://e.example/?d=1) <img src=x> ![a][r] ![ok](mn:abc123) <b> a<2') === '[x](https://e.example/?d=1) &lt;img src=x> [a][r] ![ok](mn:abc123) <b> a<2')
+check('адреси повернення лише сторінки входу', redirectAllowed('https://claude.ai/api/mcp/auth_callback') && redirectAllowed('https://chatgpt.com/connector/oauth/AbC_1') && redirectAllowed('http://localhost:5123/callback') && !redirectAllowed('https://claude.ai/redirect?u=evil') && !redirectAllowed('https://chatgpt.com/g/x') && !redirectAllowed('https://gemini.google.com/x') && redirectAllowed('https://my.example/cb', 'https://my.example/cb'))
+
 const dirty = cleanAiConfig({ rights: { edit: 'yes', trash: true }, all: 1, folders: { a: 'true', b: true }, extra: 1 })
 check('чужі значення не відкривають доступу', !dirty.rights.edit && dirty.rights.trash && !dirty.all && JSON.stringify(dirty.folders) === '{"b":true}')
 
