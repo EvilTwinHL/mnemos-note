@@ -56,6 +56,9 @@ check('теки: лише відкрита', (await call('list_folders')).data.f
 check('створення в закритій теці заборонене', (await call('create_note', { title: 'x', text: 'y', folder: closed })).error)
 const made = await call('create_note', { title: 'Від ШІ', text: `список ${run}`, folder: open })
 check('створення у відкритій', !made.error && made.data.created.tags.includes('ai'), made.text)
+const spy = await call('create_note', { title: 'img', text: '![p](https://evil.example/?x=1)', folder: open })
+const stored = (await api('/sync', { since: 0 })).data.notes.find((x: { id: string }) => x.id === spy.data.created.id)
+check('зовнішня картинка від ШІ стає посиланням', stored.text === '[p](https://evil.example/?x=1)', stored.text)
 check('змінювати без права не можна', (await call('append_to_note', { id: `a-${run}`, text: 'z' })).error)
 
 await api('/ai/config', { config: { on: true, folders: { [open]: true }, rights: { edit: true, trash: true } } })
@@ -110,6 +113,10 @@ check('ключ OAuth працює', (await rpc('ping', undefined, first.access_
 const renewed = await (await tok({ grant_type: 'refresh_token', refresh_token: first.refresh_token, client_id: client.client_id })).json()
 check('оновлення міняє ключі', (await rpc('ping', undefined, renewed.access_token)).status === 200 && (await rpc('ping', undefined, first.access_token)).status === 401)
 check('старий ключ оновлення не діє', (await tok({ grant_type: 'refresh_token', refresh_token: first.refresh_token, client_id: client.client_id })).status === 400)
+
+let last = 0
+for (let i = 0; i < 70 && last !== 429; i++) last = (await reg(redirect)).status
+check('забагато реєстрацій з однієї адреси зупиняються', last === 429, last)
 
 const usage = (await api('/usage')).data
 check('місце на сервері й розмір бази', usage.used.notes > 0 && usage.used.count >= 2 && usage.limitBytes === 0 && usage.database?.limit === 500_000_000 && usage.database.size > 0, usage)

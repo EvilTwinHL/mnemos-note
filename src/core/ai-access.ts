@@ -62,12 +62,23 @@ export interface AiNote {
   deletedAt: number | null
 }
 
+/** Сторінка дня (за id) чи будь-що в теці щоденника та її підтеках */
+function isDiary(note: AiNote, folders: Map<string, AiFolder>, diary: Set<string>): boolean {
+  if (/^diary-\d{4}-\d{2}-\d{2}$/.test(note.id)) return true
+  const seen = new Set<string>()
+  for (let cur: string | null = note.collectionId; cur && !seen.has(cur); cur = folders.get(cur)?.parentId ?? null) {
+    if (diary.has(cur)) return true
+    seen.add(cur)
+  }
+  return false
+}
+
 /** Нотатки під паролем і в кошику ШІ не бачить ніколи; сторінки щоденника лише з окремим правом */
 export function noteOpen(cfg: AiConfig, note: AiNote, folders: Map<string, AiFolder>, diary: Set<string>): boolean {
   if (note.deletedAt !== null && note.deletedAt !== undefined) return false
   // Текст під паролем (префікс як у lock-crypto.ts; той модуль тягне переклади, тому сервер його не імпортує)
   if (note.text.startsWith('mnlock1:')) return false
   const own = cfg.notes[note.id]
-  if (diary.has(note.collectionId)) return cfg.rights.diary && own !== false
+  if (isDiary(note, folders, diary)) return cfg.rights.diary && own !== false
   return own ?? folderOpen(cfg, note.collectionId, folders)
 }

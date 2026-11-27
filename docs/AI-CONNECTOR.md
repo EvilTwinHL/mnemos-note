@@ -39,7 +39,10 @@ No folder is open by default.
 
 ## Safety
 - Keys are stored on the server only as hashes. A connection can be revoked at once; turning the connector off stops all of them.
-- Sign-in pages return only to known AI services or to a program on your own computer.
+- Sign-in returns only to the sign-in addresses of Claude, ChatGPT and Gemini Enterprise, or to a program on your own computer. A self-hosted server can add its own full addresses in `AI_REDIRECTS` (comma separated).
+- Text written by the AI cannot make the app load anything from the internet: external pictures become ordinary links.
+- A user removed by the administrator loses AI access too. Sign-in code attempts and program registrations are rate limited per address.
+- Diary pages stay behind the diary right even in subfolders or when moved elsewhere.
 - The activity log shows which program did what (without note texts); it keeps the last 1000 actions and can be downloaded as CSV.
 - **Prompt injection:** text copied from a website or a letter may contain instructions aimed at the AI. Give no more rights than you need.
 

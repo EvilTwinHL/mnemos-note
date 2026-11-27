@@ -17,7 +17,7 @@ import { defaultLimits, full, kindOfMime, withOverrides, type Kind, type Limits,
 import { aiCreateCode, aiCreateKey, aiHide, aiLog, aiPublic, aiRevoke, aiSaveConfig, aiState, type AiDeps } from './ai'
 
 /** Версія сервера й опис змін: docs/CHANGELOG-server.md. Змінюйте разом із журналом. */
-const SERVER_VERSION = '0.12.1'
+const SERVER_VERSION = '0.12.2'
 const SERVER_NAME = 'Mnemos Note sync'
 
 import { sendPush, type VapidKeys } from './webpush'
@@ -36,6 +36,8 @@ interface Env extends GoogleEnv {
   LIMIT_AUDIO_MB?: string
   /** Межа розміру всієї бази (МБ), яку бачить адміністратор: у D1 на безкоштовному тарифі 500 */
   DB_LIMIT_MB?: string
+  /** Конектор ШІ: додаткові дозволені адреси повернення після входу, через кому */
+  AI_REDIRECTS?: string
   /** Web Push: відкритий ключ VAPID і секретний ключ у форматі JWK (див. docs/PUSH.md) */
   VAPID_PUBLIC?: string
   VAPID_PRIVATE?: string
@@ -410,6 +412,7 @@ const aiDeps = (env: Env): AiDeps => ({
   overQuota: (owner) => overQuota(env, owner, 'notes'),
   storeNote: (owner, note, now) => storeNotes(env.DB, owner, [note], now),
   version: SERVER_VERSION,
+  redirects: env.AI_REDIRECTS,
 })
 
 async function handleSync(req: Request, env: Env, owner: string): Promise<Response> {
@@ -1021,7 +1024,7 @@ async function adminUnallow(req: Request, env: Env): Promise<Response> {
   // Ключі цього профілю перестають діяти: доступ припиняється одразу
   const u = (await env.DB.prepare('SELECT id FROM users WHERE email = ?1').bind(email).first()) as { id: string } | null
   if (u && !isBootstrapAdmin(env, email) && (await configValue(env, 'open_registration')) !== '1') {
-    await env.DB.prepare('DELETE FROM devices WHERE owner = ?1').bind(u.id).run()
+    await env.DB.batch(['devices', 'ai_grants', 'ai_pending'].map((t) => env.DB.prepare('DELETE FROM ' + t + ' WHERE owner = ?1').bind(u.id)))
   }
   return adminState(env)
 }
