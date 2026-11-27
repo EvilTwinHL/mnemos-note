@@ -286,8 +286,8 @@ const metadata = (origin: string) => ({
   scopes_supported: ['notes'],
 })
 
-/** Не більше max подій за вікно з однієї адреси; true: ліміт вичерпано */
-async function tooMany(db: DB, req: Request, name: string, max: number, windowMs: number, count: boolean): Promise<boolean> {
+/** Не більше max подій за вікно з однієї адреси; true: ліміт вичерпано (так обмежені й вхід пристроїв) */
+export async function tooMany(db: DB, req: Request, name: string, max: number, windowMs: number, count: boolean): Promise<boolean> {
   const key = `${name}:${(await hash(req.headers.get('cf-connecting-ip') ?? '')).slice(0, 16)}`
   const now = Date.now()
   const row = await db.prepare('SELECT n, reset FROM rate_limits WHERE key = ?1').bind(key).first()
@@ -295,7 +295,7 @@ async function tooMany(db: DB, req: Request, name: string, max: number, windowMs
   if (live && Number(row.n) >= max) return true
   if (count) {
     await db.batch([
-      db.prepare("DELETE FROM rate_limits WHERE key LIKE 'ai-%' AND reset < ?1").bind(now),
+      db.prepare('DELETE FROM rate_limits WHERE reset < ?1').bind(now),
       db.prepare('INSERT INTO rate_limits (key, n, reset) VALUES (?1, 1, ?2) ON CONFLICT(key) DO UPDATE SET n = n + 1').bind(key, now + windowMs),
     ])
   }

@@ -12,7 +12,8 @@ const ENTITIES: Record<string, string> = { nbsp: '\u00a0', lt: '<', gt: '>', amp
 export const plainChars = (s: string): string => s.replace(/\\([\\`*_{}[\]()#+\-.!|~>])|&(nbsp|lt|gt|amp|quot);/g, (_, ch: string | undefined, name: string) => ch ?? ENTITIES[name])
 
 function inline(raw: string): string {
-  let s = esc(raw)
+  // Службові знаки нижче позначають сховані шматки: у самому тексті їх бути не повинно
+  let s = esc(raw.replace(/[\u0000-\u0002]/g, ''))
   const codes: string[] = []
   s = s.replace(/`([^`]+)`/g, (_, c: string) => {
     codes.push(c)
@@ -22,24 +23,30 @@ function inline(raw: string): string {
   const kept: string[] = []
   s = s.replace(ESCAPED, (_, c: string) => `\u0001${kept.push(c) - 1}\u0001`)
   s = s.replace(/&amp;(nbsp|lt|gt|amp|quot);/g, '&$1;')
+
+  // Готові теги ховаються одразу: наступні правила бачать лише текст і не можуть щось дописати всередину тега.
+  // Інакше адреса в підписі картинки чи посилання на нотатку «розривала» б атрибут і ставала кодом
+  const tags: string[] = []
+  const hold = (html: string) => `\u0002${tags.push(html) - 1}\u0002`
+  /** Значення атрибута: сховані теги в нього не потрапляють */
+  const attr = (v: string) => v.replace(/\u0002\d+\u0002/g, '')
+  const link = (href: string, extra = ' target="_blank" rel="noopener noreferrer"') => hold(`<a href="${attr(href)}"${extra}>`)
+  const end = () => hold('</a>')
+
   // Аудіозаписи й картинки: лише вбудовані (data:), інших адрес не підставляємо
-  s = s.replace(/!\[([^\]]*)\]\((data:audio\/(?:webm|ogg|mp4);base64,[A-Za-z0-9+/=]+)\)/g, '$1 <audio controls src="$2"></audio>')
-  s = s.replace(/!\[([^\]]*)\]\((data:image\/(?:webp|jpeg|png|gif);base64,[A-Za-z0-9+/=]+)\)/g, '<img alt="$1" src="$2">')
-  s = s.replace(/!\[((?:🎙|📎)[^\]]*)\]\((?:mn:[^)]*|missing)\)/g, '<span class="noimg">$1</span>')
-  s = s.replace(/!\[([^\]]*)\]\((?:mn:[^)]*|missing)\)/g, '<span class="noimg">[картинка]</span>')
+  s = s.replace(/!\[([^\]]*)\]\((data:audio\/(?:webm|ogg|mp4);base64,[A-Za-z0-9+/=]+)\)/g, (_, alt: string, src: string) => `${alt} ${hold(`<audio controls src="${src}"></audio>`)}`)
+  s = s.replace(/!\[([^\]]*)\]\((data:image\/(?:webp|jpeg|png|gif);base64,[A-Za-z0-9+/=]+)\)/g, (_, alt: string, src: string) => hold(`<img alt="${attr(alt)}" src="${src}">`))
+  s = s.replace(/!\[((?:🎙|📎)[^\]]*)\]\((?:mn:[^)]*|missing)\)/g, (_, alt: string) => `${hold('<span class="noimg">')}${alt}${hold('</span>')}`)
+  s = s.replace(/!\[([^\]]*)\]\((?:mn:[^)]*|missing)\)/g, () => hold('<span class="noimg">[картинка]</span>'))
   // Внутрішні посилання на нотатки: [[Назва]]
-  s = s.replace(/\[\[([^\]\n]+)\]\]/g, '<a href="#" class="wikilink" data-link="$1">$1</a>')
-  s = s.replace(
-    /\[([^\]]+)\]\((https?:\/\/[^\s)]+|mailto:[^\s)]+)\)/g,
-    '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>',
-  )
-  s = s.replace(
-    /(^|[\s(])(https?:\/\/[^\s<)]+)/g,
-    '$1<a href="$2" target="_blank" rel="noopener noreferrer">$2</a>',
-  )
+  s = s.replace(/\[\[([^\]\n]+)\]\]/g, (_, name: string) => `${link('#', ` class="wikilink" data-link="${attr(name)}"`)}${name}${end()}`)
+  s = s.replace(/\[([^\]]+)\]\((https?:\/\/[^\s)\u0002]+|mailto:[^\s)\u0002]+)\)/g, (_, label: string, href: string) => `${link(href)}${label}${end()}`)
+  s = s.replace(/(^|[\s(])(https?:\/\/[^\s<)\u0002]+)/g, (_, before: string, href: string) => `${before}${link(href)}${href}${end()}`)
   s = s.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
   s = s.replace(/~~([^~]+)~~/g, '<del>$1</del>')
   s = s.replace(/(^|[^*])\*([^*\s][^*]*)\*/g, '$1<em>$2</em>')
+  // Спершу теги (у них можуть бути сховані шматки тексту), потім екрановані знаки й код
+  while (/\u0002\d+\u0002/.test(s)) s = s.replace(/\u0002(\d+)\u0002/g, (_, i: string) => tags[Number(i)])
   s = s.replace(/\u0001(\d+)\u0001/g, (_, i: string) => kept[Number(i)])
   s = s.replace(/\u0000(\d+)\u0000/g, (_, i: string) => `<code>${codes[Number(i)]}</code>`)
   return s

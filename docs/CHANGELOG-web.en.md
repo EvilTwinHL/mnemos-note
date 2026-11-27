@@ -1,4 +1,8 @@
-## 0.47.1 «Hyperion» · 27.11.2026
+## 0.47.2 «Hyperion» · 27.11.2026
+### Security
+- Showing note text (share links, print, PDF) no longer lets crafted text run code in the app.
+- A device pairing link now asks for consent first; the Google sign-in is not passed to third-party servers.
+- The web app runs only its own scripts and the Google sign-in.
 ### Added
 - AI connector (a separate module, off): Claude, ChatGPT, Gemini and other MCP clients work with the notes opened to them. A switch for each right, folder choice, “AI access…” on a folder or note, an activity log (downloadable as CSV) and disconnecting programs. Needs server 0.12.0.
 - “With media (ZIP)” backup: pictures, recordings and attached files together with the notes, with names and extensions; restore with “Import files…”.
