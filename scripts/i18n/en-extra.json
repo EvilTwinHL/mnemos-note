@@ -2,7 +2,6 @@
 "Мова":"Language",
 "Застосунок перезавантажиться після зміни мови.":"The app will reload after the language is changed.",
 "[картинка]":"[image]",
-"Перевищено ліміт обсягу на сервері. Нові зміни не зберігаються: видаліть непотрібне або зверніться до адміністратора":"The server storage limit is reached. New changes are not saved: delete something or contact the administrator",
 "На iPhone сповіщення працюють у застосунку, доданому на екран «Початок». Щоб нагадування приходили й із закритим застосунком, увімкніть push нижче.":"On iPhone, notifications work in the app added to the Home Screen. To get reminders even when the app is closed, turn on push below.",
 "Push-сповіщення (iPhone, коли застосунок закрито)":"Push notifications (iPhone, when the app is closed)",
 "Push увімкнено: нагадування прийде, навіть коли застосунок закрито.":"Push is on: the reminder will arrive even when the app is closed.",
@@ -261,5 +260,6 @@
 "Не вдалося прикріпити файл":"Could not attach the file",
 "Файл ще не доїхав на цей пристрій: потрібна синхронізація":"The file has not reached this device yet: it needs sync",
 "Такий тип файлу не підтримується":"This file type is not supported",
-"Створюється знімок нотатки «{n}» для читання за посиланням. Входити не треба, редагувати чужі не зможуть. Картинки показуються теж, прикріплені файли не передаються.":"A read-only snapshot of the note “{n}” is created, readable by link. No sign-in needed, others cannot edit it. Pictures are shown too; attached files are not included."
+"Створюється знімок нотатки «{n}» для читання за посиланням. Входити не треба, редагувати чужі не зможуть. Картинки показуються теж, прикріплені файли не передаються.":"A read-only snapshot of the note “{n}” is created, readable by link. No sign-in needed, others cannot edit it. Pictures are shown too; attached files are not included.",
+"На сервері закінчилося місце. Нові зміни й файли лишаються на цьому пристрої та надішлються, коли місце з’явиться":"The server is out of space. New changes and files stay on this device and will be sent when space is available"
 }

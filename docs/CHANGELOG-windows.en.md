@@ -1,3 +1,6 @@
+## 0.23.20 «Chronos» · 27.11.2026 (web part 0.46.22)
+- Fixed: notes and files rejected because the server was out of space are now sent later; bottom panels aligned.
+
 ## 0.23.19 «Chronos» · 26.11.2026 (web part 0.46.21)
 The whole Chronos release (0.23.0–0.23.19). Everything new in the web part is listed in its changelog.
 - A “Save as” window when saving files.

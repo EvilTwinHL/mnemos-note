@@ -141,6 +141,7 @@ export function hasSavedToken(): boolean {
 
 /** Зберігає адресу й ключ; пустий ключ означає «лишити попередній» */
 export function configureSync(url: string, token: string) {
+  quotaUntil = 0
   const prev = readConfig()
   const cleanUrl = url.trim().replace(/\/+$/, '')
   const cleanToken = token.trim() || prev?.token || ''
@@ -155,6 +156,7 @@ export function configureSync(url: string, token: string) {
 }
 
 export function disableSync() {
+  quotaUntil = 0
   writeConfig(null)
   sync.status = 'off'
   sync.error = ''
@@ -221,6 +223,17 @@ let e2eChecked = false
 let lockedPrompted = false
 let timer: ReturnType<typeof setTimeout> | undefined
 
+// Ліміт обсягу на сервері. Відхилене не вважається надісланим: лишається в черзі й пробується знову,
+// але не щоразу, щоб не гнати ті самі дані кожні кілька секунд
+const QUOTA_RETRY = 5 * 60_000
+/** Коли знову спробувати; 0: місця вистачає */
+let quotaUntil = 0
+
+function quotaFull() {
+  if (!quotaUntil) notify(tt('На сервері закінчилося місце. Нові зміни й файли лишаються на цьому пристрої та надішлються, коли місце з’явиться'))
+  quotaUntil = Date.now() + QUOTA_RETRY
+}
+
 export interface SyncOptions {
   /** Звірити кількість із сервером (для першого підключення та ручної перевірки) */
   verify?: boolean
@@ -258,9 +271,11 @@ export async function syncNow(opts: SyncOptions = {}): Promise<void> {
     const t0 = Date.now()
     const from = Math.max(0, cfg.pushed - 1000) // невеликий запас: повторне надсилання безпечне
     const tombstones = await db.getAll<{ id: string; kind: 'note' | 'collection' | 'file'; at: number }>('tombstones')
+    // Поки місця немає, лише забираємо чуже й повідомляємо про видалення (вони місце звільняють)
+    const hold = Date.now() < quotaUntil && !opts.verify
     const plain = {
-      notes: clone(app.notes.filter((n: Note) => !isLocalOnly(n) && n.updated > from)),
-      collections: clone(app.collections.filter((c) => stampOf(c) > from)),
+      notes: hold ? [] : clone(app.notes.filter((n: Note) => !isLocalOnly(n) && n.updated > from)),
+      collections: hold ? [] : clone(app.collections.filter((c) => stampOf(c) > from)),
       tombstones: tombstones.filter((t) => t.at > from),
     }
     const encrypted = mode === 'on'
@@ -276,7 +291,10 @@ export async function syncNow(opts: SyncOptions = {}): Promise<void> {
       body: { since: cfg.pulled, counts: firstRun || !!opts.verify, ...out },
       keepalive: opts.urgent,
     })
-    commitSent()
+    if (reply.quota) dropSent()
+    else commitSent()
+    if (reply.quota) quotaFull()
+    else if (out.notes.length + out.collections.length > 0) quotaUntil = 0
     let data: typeof reply = reply
     if (encrypted) {
       const opened = await openEntries(reply.entries ?? [])
@@ -314,7 +332,7 @@ export async function syncNow(opts: SyncOptions = {}): Promise<void> {
       setSkew(newSkew)
       // Годинник змінився помітно: позначки часу зсунулись, тож надішлемо все ще раз (це безпечно)
       const moved = Math.abs(newSkew - prevSkew) > 2000
-      writeConfig({ ...now, pulled: Math.max(0, data.now - 5000), pushed: moved ? 0 : startedAt, skew: newSkew })
+      writeConfig({ ...now, pulled: Math.max(0, data.now - 5000), pushed: moved ? 0 : hold || reply.quota ? now.pushed : startedAt, skew: newSkew })
       if (moved) queued = true
     }
     sync.status = 'idle'
@@ -324,8 +342,7 @@ export async function syncNow(opts: SyncOptions = {}): Promise<void> {
     sync.pending = countPending()
     pushFiles(cfg).then(() => maybePurge(cfg)).catch(() => {})
     void syncPrefsRemote(cfg)
-    if (data.quota) notify(tt('Перевищено ліміт обсягу на сервері. Нові зміни не зберігаються: видаліть непотрібне або зверніться до адміністратора'))
-    else if (data.skipped) notify(tt('Не синхронізовано великих нотаток: {skipped}', { skipped: data.skipped }))
+    if (!data.quota && data.skipped) notify(tt('Не синхронізовано великих нотаток: {skipped}', { skipped: data.skipped }))
   } catch (e) {
     dropSent()
     if ((e as { status?: number }).status === 409 && e2e.status !== 'on') {
@@ -839,6 +856,8 @@ export function clearLinkRequest() {
 // ---------- Картинки ----------
 
 let filesDirty = true
+/** Найбільший файл (у base64), який приймає сервер */
+const MAX_FILE_B64 = 1_500_000
 
 /** З'явився новий файл: його треба надіслати на сервер */
 export function markFilesDirty() {
@@ -848,17 +867,22 @@ export function markFilesDirty() {
 
 /** Надсилає на сервер картинки, яких там ще немає. Помилка мережі не страшна: спробуємо наступного разу */
 async function pushFiles(cfg: Config) {
-  if (!filesDirty) return
+  if (!filesDirty || Date.now() < quotaUntil) return
   const files = (await db.getAll<StoredFile>('files')).filter((f) => !f.synced)
   const k = e2e.status === 'on' ? cryptoKey() : null
   for (const f of files) {
+    let sent = 0
     try {
       const bytes = new Uint8Array(await f.blob.arrayBuffer())
       // З шифруванням файл (разом із типом) шифрується на пристрої; сервер бачить лише шифртекст
       const body = k ? { id: f.id, mime: ENC_MIME, data: await encryptFile(k, f.id, f.type, bytes) } : { id: f.id, mime: f.type, data: toB64(bytes) }
+      sent = body.data.length
       await api(cfg.url, '/files/put', { token: cfg.token, body })
+      quotaUntil = 0
     } catch (e) {
       const status = (e as { status?: number }).status
+      // 413 на файл дозволеного розміру означає, що закінчилося місце профілю: файл лишається в черзі
+      if (status === 413 && sent <= MAX_FILE_B64) return quotaFull()
       // Сервер назавжди відмовив (завеликий чи не картинка): більше не пробуємо
       if (status !== 413 && status !== 415 && status !== 400) return
       // Старіший сервер ще не приймає звук чи файли: вони лишаються в черзі до його оновлення

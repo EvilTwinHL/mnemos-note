@@ -1,3 +1,8 @@
+## 0.46.22 «Chronos» · 27.11.2026
+### Fixed
+- When the server ran out of space, rejected notes and files were treated as sent and never went again by themselves. They now wait on the device and are sent when space is available.
+- The lines at the bottom of the sidebar and the note list are on the same level.
+
 ## 0.46.21 «Chronos» · 26.11.2026
 The whole Chronos release (0.46.0–0.46.21).
 ### Added
