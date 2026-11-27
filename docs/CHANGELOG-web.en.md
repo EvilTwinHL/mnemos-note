@@ -1,7 +1,7 @@
-## 0.47.0 «Hyperion» · 27.11.2026
+## 0.47.1 «Hyperion» · 27.11.2026
 ### Added
-- AI connector (a separate module, off): Claude, ChatGPT, Gemini and other MCP clients work with the notes opened to them. A switch for each right, folder choice, “AI access…” on a folder or note, an activity log and disconnecting programs. Needs server 0.12.0.
-- “With media (ZIP)” backup: pictures, recordings and attached files together with the notes; restore with “Import files…”.
+- AI connector (a separate module, off): Claude, ChatGPT, Gemini and other MCP clients work with the notes opened to them. A switch for each right, folder choice, “AI access…” on a folder or note, an activity log (downloadable as CSV) and disconnecting programs. Needs server 0.12.0.
+- “With media (ZIP)” backup: pictures, recordings and attached files together with the notes, with names and extensions; restore with “Import files…”.
 - Server storage: how much is used and by what (Settings → Sync).
 ### Fixed
 - When the server ran out of space, rejected notes and files were treated as sent and never went again by themselves. They now wait on the device.

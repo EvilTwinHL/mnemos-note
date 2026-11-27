@@ -13,10 +13,10 @@
 
 import { AuthError, googleEnabled, verifyGoogleIdToken, type GoogleEnv, type GoogleUser } from './google'
 import { clampStamp, mergeNote, stamp, type Entity } from './merge'
-import { aiCreateCode, aiCreateKey, aiHide, aiPublic, aiRevoke, aiSaveConfig, aiState, type AiDeps } from './ai'
+import { aiCreateCode, aiCreateKey, aiHide, aiLog, aiPublic, aiRevoke, aiSaveConfig, aiState, type AiDeps } from './ai'
 
 /** Версія сервера й опис змін: docs/CHANGELOG-server.md. Змінюйте разом із журналом. */
-const SERVER_VERSION = '0.12.0'
+const SERVER_VERSION = '0.12.1'
 const SERVER_NAME = 'Mnemos Note sync'
 
 import { sendPush, type VapidKeys } from './webpush'
@@ -1103,7 +1103,7 @@ export default {
     }
     if (path === '/push/key' && req.method === 'GET') return json({ key: env.VAPID_PUBLIC ?? null })
     // Конектор ШІ: власна перевірка доступу (ключ чи вхід OAuth), не ключі пристроїв
-    if (path === '/mcp' || path.startsWith('/oauth/') || path.startsWith('/.well-known/oauth') || path.startsWith('/.well-known/openid')) {
+    if (path === '/mcp' || path === '/icon.png' || path === '/favicon.ico' || path.startsWith('/oauth/') || path.startsWith('/.well-known/oauth') || path.startsWith('/.well-known/openid')) {
       try {
         const res = await aiPublic(req, aiDeps(env), path)
         return res ?? json({ error: 'Не знайдено' }, 404)
@@ -1130,7 +1130,7 @@ export default {
 
       const known = [
         '/sync', '/pair/create', '/devices', '/devices/revoke', '/versions', '/versions/get', '/versions/save', '/files/put', '/files/get',
-        '/share/create', '/share/file', '/share/revoke', '/me', '/profile/sync', '/ics/fetch', '/push/subscribe', '/push/unsubscribe', '/push/events', '/e2e/keybag', '/e2e/enable', '/e2e/purge', '/profile/delete', '/usage', '/ai/state', '/ai/config', '/ai/key', '/ai/code', '/ai/revoke',
+        '/share/create', '/share/file', '/share/revoke', '/me', '/profile/sync', '/ics/fetch', '/push/subscribe', '/push/unsubscribe', '/push/events', '/e2e/keybag', '/e2e/enable', '/e2e/purge', '/profile/delete', '/usage', '/ai/state', '/ai/log', '/ai/config', '/ai/key', '/ai/code', '/ai/revoke',
         '/admin/state', '/admin/allow', '/admin/unallow', '/admin/open', '/admin/role',
       ]
       if (!known.includes(path)) return json({ error: 'Не знайдено' }, 404)
@@ -1143,6 +1143,7 @@ export default {
       if (path === '/sync' && req.method === 'POST') return await handleSync(req, env, owner)
       if (path === '/usage' && req.method === 'GET') return await usage(env, owner)
       if (path === '/ai/state' && req.method === 'GET') return await aiState(aiDeps(env), owner)
+      if (path === '/ai/log' && req.method === 'GET') return await aiLog(aiDeps(env), owner)
       if (path === '/ai/config' && req.method === 'POST') return await aiSaveConfig(req, aiDeps(env), owner)
       if (path === '/ai/key' && req.method === 'POST') return await aiCreateKey(req, aiDeps(env), owner)
       if (path === '/ai/code' && req.method === 'POST') return await aiCreateCode(aiDeps(env), owner)

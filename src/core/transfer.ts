@@ -2,6 +2,7 @@
 import { attachExt, attachName, isAttachAlt, isNotPicture } from './attach'
 import { docxToMarkdown, noteToDocx, type DocxPicture } from './docx'
 import { imageBlob } from './files'
+import { mediaName } from './media-names'
 import * as db from './storage'
 import type { StoredFile } from './storage'
 import { isLockedNote, plainOf } from './lock.svelte'
@@ -213,9 +214,15 @@ export async function exportJson() {
 export async function exportFullBackup(): Promise<number> {
   // Усе, що є на пристрої (зокрема з нотаток під паролем), і те, на що посилаються тексти
   const ids = new Set((await db.getAll<StoredFile>('files')).map((f) => f.id))
-  for (const n of app.notes) for (const m of n.text.matchAll(/\(mn:([A-Za-z0-9_-]+)\)/g)) ids.add(m[1])
+  // Підписи з текстів дають файлам зрозумілі назви
+  const alts = new Map<string, string>()
+  for (const n of app.notes) {
+    for (const m of n.text.matchAll(/\(mn:([A-Za-z0-9_-]+)\)/g)) ids.add(m[1])
+    for (const m of n.text.matchAll(IMG_REF)) if (m[1]) alts.set(m[2], m[1])
+  }
+  const taken = new Set<string>()
   const files: ZipFile[] = []
-  const list: { id: string; type: string }[] = []
+  const list: { id: string; type: string; file: string }[] = []
   let missing = 0
   for (const id of ids) {
     const found = await imageBlob(id)
@@ -223,8 +230,10 @@ export async function exportFullBackup(): Promise<number> {
       missing++
       continue
     }
-    list.push({ id, type: found.blob.type })
-    files.push({ name: `media/${id}`, data: new Uint8Array(await found.blob.arrayBuffer()), date: new Date() })
+    const data = new Uint8Array(await found.blob.arrayBuffer())
+    const file = `media/${mediaName(id, found.blob.type, data, alts.get(id) ?? '', taken)}`
+    list.push({ id, type: found.blob.type, file })
+    files.push({ name: file, data, date: new Date() })
   }
   const text = JSON.stringify({ ...backupData(), media: list })
   files.unshift({ name: BACKUP_JSON, data: new TextEncoder().encode(text), date: new Date() })

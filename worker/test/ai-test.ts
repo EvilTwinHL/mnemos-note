@@ -73,6 +73,10 @@ check('нотатка «лише на пристрої» закриваєтьс�
 await api('/ai/config', { config: { folders: { [open]: true } } })
 check('вимкнення одразу зупиняє доступ', (await rpc('ping')).status === 403)
 await api('/ai/config', { config: { on: true, folders: { [open]: true } } })
+const icon = await fetch(SERVER + '/favicon.ico')
+check('значок конектора', icon.status === 200 && icon.headers.get('content-type') === 'image/png' && init.data.result.serverInfo.icons[0].src.endsWith('/icon.png'))
+const full = (await api('/ai/log')).data.log
+check('повний журнал із назвою програми', full.length > 5 && full.every((l: { program: string }) => l.program === 'test'))
 const state = (await api('/ai/state')).data
 check('журнал і підключення', state.log.length > 5 && state.grants.length >= 1 && !JSON.stringify(state).includes(key.token))
 await api('/ai/revoke', { id: state.grants.find((g: { name: string }) => g.name === 'test').id })

@@ -40,7 +40,7 @@ No folder is open by default.
 ## Safety
 - Keys are stored on the server only as hashes. A connection can be revoked at once; turning the connector off stops all of them.
 - Sign-in pages return only to known AI services or to a program on your own computer.
-- The activity log shows what was done (without note texts).
+- The activity log shows which program did what (without note texts); it keeps the last 1000 actions and can be downloaded as CSV.
 - **Prompt injection:** text copied from a website or a letter may contain instructions aimed at the AI. Give no more rights than you need.
 
 ## For developers

@@ -3,10 +3,11 @@
   import { folderOpen, type AiConfig, type AiFolder, type AiRight } from '../../core/ai-access'
   import { confirmBox, promptBox } from '../../core/ask.svelte'
   import { LOCALE, tt } from '../../core/i18n'
+  import { saveFile } from '../../core/save'
   import { app, flatTree, noteTitle, notify } from '../../core/store.svelte'
   import { serverRequest, serverUrl } from '../../core/sync.svelte'
   import { INBOX_ID } from '../../core/types'
-  import { ai, loadAi, saveAi } from './state.svelte'
+  import { ai, loadAi, saveAi, type AiLogRow } from './state.svelte'
 
   let code = $state('')
   let key = $state('')
@@ -61,6 +62,17 @@
       notify(e instanceof Error ? e.message : String(e))
     }
   }
+
+  /** Увесь журнал таблицею CSV (відкривається в Excel) */
+  const downloadLog = () =>
+    attempt(async () => {
+      const { log } = await serverRequest<{ log: AiLogRow[] }>('/ai/log')
+      // Значення з «=», «+», «-», «@» на початку Excel прийняв би за формулу
+      const cell = (v: string) => `"${(/^[=+\-@]/.test(v) ? `'${v}` : v).replace(/"/g, '""')}"`
+      const rows = [[tt('Час'), tt('Програма'), tt('Дія'), tt('Що саме'), tt('Результат')], ...log.map((l) => [new Date(l.at).toLocaleString(LOCALE), l.program, ACTIONS[l.tool] ?? l.tool, l.target ? target(l.target) : '', l.ok ? tt('виконано') : tt('відмовлено')])]
+      const csv = '\ufeff' + rows.map((r) => r.map(cell).join(';')).join('\r\n')
+      await saveFile(new Blob([csv], { type: 'text/csv;charset=utf-8' }), `mnemos-ai-log-${new Date().toISOString().slice(0, 10)}.csv`)
+    })
 
   const getCode = () => attempt(async () => (code = (await serverRequest<{ code: string }>('/ai/code', {})).code))
   const newKey = () =>
@@ -151,7 +163,7 @@
       <p class="hint">{tt('Claude і ChatGPT: додайте в їхніх налаштуваннях власний конектор (MCP) із цією адресою. Відкриється сторінка, де треба ввести код.')}</p>
       <div class="line">
         <button class="bt" onclick={getCode}>{tt('Отримати код')}</button>
-        {#if code}<code class="big">{code}</code><small>{tt('діє 10 хвилин, один раз')}</small>{/if}
+        {#if code}<code class="big">{code}</code><button class="bt" onclick={() => copy(code)}>{tt('Копіювати')}</button><small>{tt('діє 10 хвилин, один раз')}</small>{/if}
       </div>
       <p class="hint">{tt('Claude Code, Gemini CLI та інші програми, де можна вказати заголовок: створіть ключ і передайте його як «Authorization: Bearer КЛЮЧ».')}</p>
       <div class="line"><button class="bt" onclick={newKey}>{tt('Створити ключ')}</button></div>
@@ -176,9 +188,10 @@
         <summary>{tt('Журнал дій ШІ')}</summary>
         <ul>
           {#each ai.log as l, i (i)}
-            <li class:bad={!l.ok}>{when(l.at)} · {ACTIONS[l.tool] ?? l.tool}{l.target ? `: ${target(l.target)}` : ''}{l.ok ? '' : ` (${tt('відмовлено')})`}</li>
+            <li class:bad={!l.ok}>{when(l.at)}{l.program ? ` · ${l.program}` : ''} · {ACTIONS[l.tool] ?? l.tool}{l.target ? `: ${target(l.target)}` : ''}{l.ok ? '' : ` (${tt('відмовлено')})`}</li>
           {/each}
         </ul>
+        <button class="bt" onclick={downloadLog}>{tt('Завантажити журнал (CSV)')}</button>
       </details>
     {/if}
   {/if}

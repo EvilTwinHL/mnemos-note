@@ -354,5 +354,12 @@
 "Забагато підключень: відкличте зайві":"Too many connections: remove some",
 "Спершу увімкніть конектор ШІ":"Turn the AI connector on first",
 "Синхронізацію не підключено":"Sync is not connected",
-"Скопійовано":"Copied"
+"Скопійовано":"Copied",
+"Час":"Time",
+"Програма":"Program",
+"Дія":"Action",
+"Що саме":"Details",
+"Результат":"Result",
+"виконано":"done",
+"Завантажити журнал (CSV)":"Download the log (CSV)"
 }

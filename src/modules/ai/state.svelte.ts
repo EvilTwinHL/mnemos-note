@@ -17,6 +17,7 @@ export interface AiLogRow {
   tool: string
   target: string
   ok: number
+  program: string
 }
 
 export const ai = $state({

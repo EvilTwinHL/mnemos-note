@@ -1431,5 +1431,11 @@
  "Із наскрізним шифруванням конектор ШІ не працює": "The AI connector does not work with end-to-end encryption",
  "Забагато підключень: відкличте зайві": "Too many connections: remove some",
  "Спершу увімкніть конектор ШІ": "Turn the AI connector on first",
+ "Програма": "Program",
+ "Дія": "Action",
+ "Що саме": "Details",
+ "Результат": "Result",
+ "виконано": "done",
+ "Завантажити журнал (CSV)": "Download the log (CSV)",
  "Перевищено ліміт обсягу на сервері. Нові зміни не зберігаються: видаліть непотрібне або зверніться до адміністратора": "The server storage limit is reached. New changes are not saved: delete something or contact the administrator"
 }

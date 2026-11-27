@@ -288,13 +288,13 @@ async function parseEnex(xml: string, file: string, images: Images, target: stri
 
 /** Повертає файли з копії на місце з тими самими ідентифікаторами, а нотатки й теки зберігає */
 async function restoreFullBackup(entries: Entry[], manifest: Entry): Promise<ImportResult> {
-  const data = JSON.parse(await (await manifest.read()).text()) as { notes?: Note[]; collections?: Collection[]; media?: { id: string; type: string }[] }
+  const data = JSON.parse(await (await manifest.read()).text()) as { notes?: Note[]; collections?: Collection[]; media?: { id: string; type: string; file?: string }[] }
   if (!Array.isArray(data.notes) || !Array.isArray(data.collections)) throw new Error(tt('Це не резервна копія Mnemos Note'))
   const byPath = new Map(entries.map((e) => [e.path, e]))
   let images = 0
   let skipped = 0
   for (const m of data.media ?? []) {
-    const entry = /^[A-Za-z0-9_-]{6,64}$/.test(m?.id) ? byPath.get(`media/${m.id}`) : undefined
+    const entry = /^[A-Za-z0-9_-]{6,64}$/.test(m?.id) ? byPath.get(m.file ?? `media/${m.id}`) : undefined
     if (!entry) {
       skipped++
       continue

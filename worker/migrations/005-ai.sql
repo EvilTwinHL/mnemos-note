@@ -42,6 +42,7 @@ CREATE TABLE IF NOT EXISTS ai_log (
   at INTEGER NOT NULL,
   tool TEXT NOT NULL,
   target TEXT NOT NULL,
-  ok INTEGER NOT NULL
+  ok INTEGER NOT NULL,
+  program TEXT NOT NULL DEFAULT ''
 );
 CREATE INDEX IF NOT EXISTS ai_log_owner ON ai_log (owner, id);
