@@ -41,7 +41,7 @@ A **major** release changes the second number. It takes a name from the list bel
 | 8 | Hecate |  |
 | 9 | Atlas |  |
 | 10 | Chronos | web 0.46 · Windows 0.23: diary (trackers, week review, weather) |
-| 11 | Hyperion |  |
+| 11 | Hyperion | web 0.47 · server 0.12 · Windows 0.24: AI connector, backup with media |
 | 12 | Perseus |  |
 | 13 | Odyssey |  |
 | 14 | Pegasus |  |

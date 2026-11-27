@@ -1,5 +1,6 @@
 // Список вбудованих модулів. Щоб додати новий, створіть файл у цій папці й зареєструйте його тут.
 import { registerModule } from '../core/modules.svelte'
+import ai from './ai'
 import board from './board'
 import diary from './diary'
 import pasteClean from './paste-clean'
@@ -14,4 +15,5 @@ export function registerBuiltinModules() {
   registerModule(diary)
   registerModule(board)
   registerModule(templates)
+  registerModule(ai)
 }

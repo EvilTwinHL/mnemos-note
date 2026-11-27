@@ -7,6 +7,10 @@
 import { attachName, isAttachAlt } from './attach'
 import { docxToMarkdown } from './docx'
 import { saveAttachment, saveImage } from './files'
+import * as db from './storage'
+import type { StoredFile } from './storage'
+import { markFilesDirty } from './sync.svelte'
+import { BACKUP_JSON } from './transfer'
 import { htmlToMarkdown } from './html2md'
 import { md5 } from './md5'
 import { bulkPut, createCollection, newId } from './store.svelte'
@@ -280,13 +284,42 @@ async function parseEnex(xml: string, file: string, images: Images, target: stri
   return out
 }
 
+// ---------- Копія Mnemos Note з медіа ----------
+
+/** Повертає файли з копії на місце з тими самими ідентифікаторами, а нотатки й теки зберігає */
+async function restoreFullBackup(entries: Entry[], manifest: Entry): Promise<ImportResult> {
+  const data = JSON.parse(await (await manifest.read()).text()) as { notes?: Note[]; collections?: Collection[]; media?: { id: string; type: string; file?: string }[] }
+  if (!Array.isArray(data.notes) || !Array.isArray(data.collections)) throw new Error(tt('Це не резервна копія Mnemos Note'))
+  const byPath = new Map(entries.map((e) => [e.path, e]))
+  let images = 0
+  let skipped = 0
+  for (const m of data.media ?? []) {
+    const entry = /^[A-Za-z0-9_-]{6,64}$/.test(m?.id) ? byPath.get(m.file ?? `media/${m.id}`) : undefined
+    if (!entry) {
+      skipped++
+      continue
+    }
+    if (await db.getOne<StoredFile>('files', m.id)) continue
+    const blob = new Blob([await (await entry.read()).arrayBuffer()], { type: String(m.type) })
+    await db.putMany('files', [{ id: m.id, name: '', type: blob.type, size: blob.size, noteId: null, created: Date.now(), blob } satisfies StoredFile])
+    images++
+  }
+  const notes = data.notes.filter((n) => n?.id).map((n) => ({ ...n, meta: n.meta ?? {} }))
+  await bulkPut(notes, data.collections.filter((c) => c?.id && c?.name))
+  markFilesDirty()
+  return { notes: notes.length, images, skipped }
+}
+
 // ---------- Головна функція ----------
 
 export async function importAny(files: File[], target: string): Promise<ImportResult> {
   const now = Date.now()
   const entries = await expand(files)
+  const full = entries.find((e) => e.path === BACKUP_JSON)
+  if (full) return restoreFullBackup(entries, full)
   const images = new Images(entries)
   const notes: Note[] = []
+  const restored: Collection[] = []
   const colCache = new Map<string, string>()
   let skipped = 0
   const note = (n: Partial<Note> & { title: string; text: string; collectionId: string }): Note => ({
@@ -350,7 +383,7 @@ export async function importAny(files: File[], target: string): Promise<ImportRe
           )
         } else if (Array.isArray(j?.notes) && Array.isArray(j?.collections)) {
           // Резервна копія Mnemos Note
-          for (const c of j.collections) if (c?.id && c?.name) app.collections.some((x: Collection) => x.id === c.id) || app.collections.push(c)
+          for (const c of j.collections) if (c?.id && c?.name && !app.collections.some((x: Collection) => x.id === c.id)) restored.push(c)
           for (const n of j.notes) if (n?.id) notes.push({ ...n, meta: n.meta ?? {} })
         } else skipped++
       } else if (lower.endsWith('.enex')) {
@@ -402,6 +435,6 @@ export async function importAny(files: File[], target: string): Promise<ImportRe
     }
   }
   if (!notes.length) throw new Error(tt('Не знайдено нотаток для імпорту (підтримуються Keep .json, Evernote .enex, Markdown-папки й .zip, .html, .md, .txt)'))
-  await bulkPut(notes, [])
+  await bulkPut(notes, restored)
   return { notes: notes.length, images: images.count, skipped }
 }

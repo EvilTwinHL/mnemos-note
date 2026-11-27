@@ -13,9 +13,11 @@
 
 import { AuthError, googleEnabled, verifyGoogleIdToken, type GoogleEnv, type GoogleUser } from './google'
 import { clampStamp, mergeNote, stamp, type Entity } from './merge'
+import { defaultLimits, full, kindOfMime, withOverrides, type Kind, type Limits, type Used } from './limits'
+import { aiCreateCode, aiCreateKey, aiHide, aiLog, aiPublic, aiRevoke, aiSaveConfig, aiState, type AiDeps } from './ai'
 
 /** Версія сервера й опис змін: docs/CHANGELOG-server.md. Змінюйте разом із журналом. */
-const SERVER_VERSION = '0.11.4'
+const SERVER_VERSION = '0.12.1'
 const SERVER_NAME = 'Mnemos Note sync'
 
 import { sendPush, type VapidKeys } from './webpush'
@@ -27,6 +29,13 @@ interface Env extends GoogleEnv {
   /** Публічний сервер: ліміти на профіль. Не задано = без обмежень (власний сервер) */
   QUOTA_MB?: string
   QUOTA_NOTES?: string
+  /** Ліміти профілю за видами (МБ); адміністратор може змінити їх у застосунку */
+  LIMIT_NOTES_MB?: string
+  LIMIT_IMAGES_MB?: string
+  LIMIT_FILES_MB?: string
+  LIMIT_AUDIO_MB?: string
+  /** Межа розміру всієї бази (МБ), яку бачить адміністратор: у D1 на безкоштовному тарифі 500 */
+  DB_LIMIT_MB?: string
   /** Web Push: відкритий ключ VAPID і секретний ключ у форматі JWK (див. docs/PUSH.md) */
   VAPID_PUBLIC?: string
   VAPID_PRIVATE?: string
@@ -53,6 +62,8 @@ interface LogEntry {
 }
 
 interface SyncRequest {
+  /** Нотатки, які на цьому пристрої не синхронізуються (для конектора ШІ) */
+  localOnly?: unknown[]
   /** Додати до відповіді кількість нотаток і колекцій на сервері (для звіряння; дорожче, тому не щоразу) */
   counts?: boolean
   since?: number
@@ -318,18 +329,88 @@ const upsert = (table: 'notes' | 'collections') =>
    WHERE excluded.updated > ${table}.updated
       OR (json_extract(${table}.data, '$.enc') IS NULL AND json_extract(excluded.data, '$.enc') IS NOT NULL)`
 
-/** Профіль досяг ліміту (QUOTA_MB: нотатки + файли, QUOTA_NOTES: кількість нотаток). Перевіряється лише при записі, щоб читання не коштувало зайвих рядків бази */
-async function overQuota(env: Env, owner: string): Promise<boolean> {
-  const mb = Number(env.QUOTA_MB || 0)
-  const maxNotes = Number(env.QUOTA_NOTES || 0)
-  if (!mb && !maxNotes) return false
-  const r = await env.DB.prepare(
-    'SELECT (SELECT COUNT(*) FROM notes WHERE owner = ?1) + (SELECT COUNT(DISTINCT id) FROM note_log WHERE owner = ?1) AS n, (SELECT COALESCE(SUM(LENGTH(data)), 0) FROM notes WHERE owner = ?1) + (SELECT COALESCE(SUM(LENGTH(blob)), 0) FROM note_log WHERE owner = ?1) AS b, (SELECT COALESCE(SUM(size), 0) FROM files WHERE owner = ?1) + (SELECT COALESCE(SUM(LENGTH(data) * 3 / 4), 0) FROM share_files WHERE owner = ?1) AS f',
-  )
-    .bind(owner)
-    .first()
-  return (!!maxNotes && Number(r?.n ?? 0) >= maxNotes) || (!!mb && Number(r?.b ?? 0) + Number(r?.f ?? 0) >= mb * 1_000_000)
+/** Скільки займає профіль, за видами; копії для посилань рахуються до свого виду */
+async function usedBy(env: Env, owner: string): Promise<Used> {
+  const [notes, files] = await Promise.all([
+    env.DB.prepare(
+      'SELECT (SELECT COUNT(*) FROM notes WHERE owner = ?1) + (SELECT COUNT(DISTINCT id) FROM note_log WHERE owner = ?1) AS n, (SELECT COALESCE(SUM(LENGTH(data)), 0) FROM notes WHERE owner = ?1) + (SELECT COALESCE(SUM(LENGTH(blob)), 0) FROM note_log WHERE owner = ?1) AS b',
+    )
+      .bind(owner)
+      .first(),
+    env.DB.prepare(
+      'SELECT mime, SUM(size) AS b FROM files WHERE owner = ?1 GROUP BY mime UNION ALL SELECT mime, SUM(LENGTH(data) * 3 / 4) AS b FROM share_files WHERE owner = ?1 GROUP BY mime',
+    )
+      .bind(owner)
+      .all(),
+  ])
+  const used: Used = { count: Number(notes?.n ?? 0), notes: Number(notes?.b ?? 0), images: 0, files: 0, audio: 0, encrypted: 0 }
+  for (const r of files.results as { mime: string; b: number }[]) {
+    const kind = kindOfMime(r.mime)
+    if (kind !== 'notes') used[kind] += Number(r.b)
+  }
+  return used
 }
+
+const limitsOf = async (env: Env): Promise<Limits> => withOverrides(defaultLimits(env), await configValue(env, 'limits'))
+
+/** Чи вичерпано місце для цього виду. Перевіряється лише при записі, щоб читання не коштувало зайвих рядків бази */
+async function overQuota(env: Env, owner: string, kind: Kind | 'encrypted'): Promise<boolean> {
+  const limits = await limitsOf(env)
+  const total = Number(env.QUOTA_MB || 0)
+  if (!total && !Object.values(limits).some(Boolean)) return false
+  return full(kind, await usedBy(env, owner), limits, total)
+}
+
+const KIND_FULL: Record<Kind | 'encrypted', string> = {
+  notes: 'Закінчилося місце для нотаток',
+  images: 'Закінчилося місце для картинок',
+  files: 'Закінчилося місце для прикріплених файлів',
+  audio: 'Закінчилося місце для аудіозаписів',
+  encrypted: 'Закінчилося місце для файлів',
+}
+
+/** Розмір усієї бази: D1 повідомляє його з кожним запитом */
+async function databaseSize(env: Env): Promise<number> {
+  const res = await env.DB.prepare('SELECT 1 AS x').run()
+  return Number(res.meta?.size_after ?? 0)
+}
+
+/** Зайняте місце профілю та ліміти; адміністратору ще й розмір усієї бази, якщо задано її межу (DB_LIMIT_MB) */
+async function usage(env: Env, caller: Caller): Promise<Response> {
+  const [used, limits, admin] = await Promise.all([usedBy(env, caller.owner), limitsOf(env), requireAdmin(env, caller).catch(() => null)])
+  const dbLimit = Number(env.DB_LIMIT_MB || 0) * 1_000_000
+  return json({
+    used,
+    limits: { notes: limits.notes * 1_000_000, images: limits.images * 1_000_000, files: limits.files * 1_000_000, audio: limits.audio * 1_000_000, count: limits.count },
+    limitBytes: Number(env.QUOTA_MB || 0) * 1_000_000,
+    ...(admin && dbLimit ? { database: { size: await databaseSize(env), limit: dbLimit } } : {}),
+  })
+}
+
+async function adminLimits(env: Env): Promise<Response> {
+  return json({ limits: await limitsOf(env), defaults: defaultLimits(env) })
+}
+
+/** Нові ліміти для всіх профілів; порожнє тіло повертає значення сервера */
+async function adminSetLimits(req: Request, env: Env): Promise<Response> {
+  const body = await readBody<{ limits?: Record<string, unknown> | null }>(req)
+  if (!body || body.limits === undefined) return json({ error: 'Некоректний запит' }, 400)
+  if (body.limits === null) await env.DB.prepare("DELETE FROM config WHERE key = 'limits'").run()
+  else {
+    const clean = withOverrides(defaultLimits(env), JSON.stringify(body.limits))
+    await env.DB.prepare("INSERT INTO config (key, value) VALUES ('limits', ?1) ON CONFLICT(key) DO UPDATE SET value = excluded.value").bind(JSON.stringify(clean)).run()
+  }
+  return adminLimits(env)
+}
+
+/** Те, чим конектор ШІ користується з сервера: ті самі злиття, ліміти й правила шифрування */
+const aiDeps = (env: Env): AiDeps => ({
+  db: env.DB,
+  encrypted: (owner) => hasKeybag(env, owner),
+  overQuota: (owner) => overQuota(env, owner, 'notes'),
+  storeNote: (owner, note, now) => storeNotes(env.DB, owner, [note], now),
+  version: SERVER_VERSION,
+})
 
 async function handleSync(req: Request, env: Env, owner: string): Promise<Response> {
   let body: SyncRequest
@@ -353,8 +434,8 @@ async function handleSync(req: Request, env: Env, owner: string): Promise<Respon
 
   // Ліміт профілю: нові й змінені нотатки не приймаються, видалення й читання працюють
   const incoming = (body.notes?.length ?? 0) + (body.collections?.length ?? 0)
-  const full = incoming > 0 && (await overQuota(env, owner))
-  if (full) {
+  const outOfSpace = incoming > 0 && (await overQuota(env, owner, 'notes'))
+  if (outOfSpace) {
     skipped += incoming
     body = { ...body, notes: [], collections: [] }
   }
@@ -395,6 +476,11 @@ async function handleSync(req: Request, env: Env, owner: string): Promise<Respon
     await db.batch(statements.slice(i, i + CHUNK))
   }
 
+  if (Array.isArray(body.localOnly) && body.localOnly.length) {
+    // Сервер без таблиць конектора (міграцію ще не застосовано) синхронізує далі
+    await aiHide(db, owner, body.localOnly).catch((e) => console.error(e))
+  }
+
   // Усе, що змінилось на сервері з моменту останньої синхронізації клієнта
   const [notes, collections, tombstones, entries] = await Promise.all([
     db.prepare('SELECT data FROM notes WHERE owner = ?1 AND server_ts > ?2').bind(owner, since).all(),
@@ -417,7 +503,7 @@ async function handleSync(req: Request, env: Env, owner: string): Promise<Respon
   return json({
     now,
     skipped,
-    quota: full || undefined,
+    quota: outOfSpace || undefined,
     counts,
     e2e: encrypted || undefined,
     notes: notes.results.map((r: { data: string }) => JSON.parse(r.data)),
@@ -495,6 +581,8 @@ async function e2eEnable(req: Request, env: Env, owner: string): Promise<Respons
   if (data.length > KEYBAG_MAX) return json({ error: 'Некоректний запит' }, 400)
   const res = await env.DB.prepare('INSERT OR IGNORE INTO keybag (owner, data, created) VALUES (?1, ?2, ?3)').bind(owner, data, Date.now()).run()
   if (!res.meta?.changes) return json({ error: 'Шифрування вже ввімкнено' }, 409)
+  // Зашифрований профіль конектору ШІ недоступний: підключення відкликаються
+  await env.DB.prepare('DELETE FROM ai_grants WHERE owner = ?1').bind(owner).run()
   return json({ ok: true })
 }
 
@@ -530,7 +618,8 @@ async function putFile(req: Request, env: Env, owner: string): Promise<Response>
   if (encrypted !== (mime === ENC_MIME)) return json({ error: encrypted ? 'Профіль зашифровано: оновіть застосунок і введіть фразу шифрування' : 'Підтримуються лише зображення й аудіозаписи' }, encrypted ? 409 : 415)
   if (!encrypted && !/^(image\/(webp|jpeg|png|gif)|audio\/(webm|ogg|mp4)|application\/octet-stream)$/.test(mime)) return json({ error: 'Такий тип файлу не підтримується' }, 415)
   if (data.length > MAX_FILE_B64) return json({ error: 'Файл завеликий' }, 413)
-  if (await overQuota(env, owner)) return json({ error: 'Перевищено ліміт обсягу профілю' }, 413)
+  const kind = kindOfMime(mime)
+  if (await overQuota(env, owner, kind)) return json({ error: KIND_FULL[kind] }, 413)
   await env.DB.prepare(`${encrypted ? 'INSERT OR REPLACE' : 'INSERT OR IGNORE'} INTO files (owner, id, mime, size, data, created) VALUES (?1, ?2, ?3, ?4, ?5, ?6)`)
     .bind(owner, id, mime, Math.floor((data.length * 3) / 4), data, Date.now())
     .run()
@@ -575,7 +664,8 @@ async function shareFile(req: Request, env: Env, owner: string): Promise<Respons
   if (data.length > MAX_FILE_B64) return json({ error: 'Файл завеликий' }, 413)
   const row = await env.DB.prepare('SELECT text FROM shares WHERE token = ?1 AND owner = ?2').bind(token, owner).first()
   if (!row || !sharedIds(String(row.text)).includes(id)) return json({ error: 'Некоректний запит' }, 400)
-  if (await overQuota(env, owner)) return json({ error: 'Перевищено ліміт обсягу профілю' }, 413)
+  const kind = kindOfMime(mime)
+  if (await overQuota(env, owner, kind)) return json({ error: KIND_FULL[kind] }, 413)
   await env.DB.prepare('INSERT OR REPLACE INTO share_files (token, id, owner, mime, data) VALUES (?1, ?2, ?3, ?4, ?5)').bind(token, id, owner, mime, data).run()
   return json({ ok: true })
 }
@@ -949,7 +1039,7 @@ async function profileDelete(req: Request, env: Env, owner: string): Promise<Res
   if (owner === 'legacy') return json({ error: 'Цей пристрій підключено без профілю' }, 400)
   const exists = await env.DB.prepare('SELECT 1 AS x FROM users WHERE id = ?1').bind(owner).first()
   if (!exists) return json({ error: 'Профіль не знайдено' }, 404)
-  const tables = ['notes', 'collections', 'tombstones', 'files', 'note_versions', 'shares', 'devices', 'pair_codes', 'push_subs', 'reminders', 'note_log', 'keybag', 'share_files']
+  const tables = ['notes', 'collections', 'tombstones', 'files', 'note_versions', 'shares', 'devices', 'pair_codes', 'push_subs', 'reminders', 'note_log', 'keybag', 'share_files', 'ai_access', 'ai_grants', 'ai_pending', 'ai_log']
   await env.DB.batch([...tables.map((t) => env.DB.prepare('DELETE FROM ' + t + ' WHERE owner = ?1').bind(owner)), env.DB.prepare('DELETE FROM users WHERE id = ?1').bind(owner)])
   return json({ ok: true })
 }
@@ -1068,6 +1158,16 @@ export default {
       return new Response(JSON.stringify({ name: SERVER_NAME, version: SERVER_VERSION }), { headers: { 'content-type': 'application/json; charset=utf-8', ...CORS } })
     }
     if (path === '/push/key' && req.method === 'GET') return json({ key: env.VAPID_PUBLIC ?? null })
+    // Конектор ШІ: власна перевірка доступу (ключ чи вхід OAuth), не ключі пристроїв
+    if (path === '/mcp' || path === '/icon.png' || path === '/favicon.ico' || path.startsWith('/oauth/') || path.startsWith('/.well-known/oauth') || path.startsWith('/.well-known/openid')) {
+      try {
+        const res = await aiPublic(req, aiDeps(env), path)
+        return res ?? json({ error: 'Не знайдено' }, 404)
+      } catch (e) {
+        console.error(e)
+        return json({ error: 'server_error' }, 500)
+      }
+    }
     if (req.method !== 'POST' && req.method !== 'GET') return json({ error: 'Не знайдено' }, 404)
 
     try {
@@ -1086,8 +1186,8 @@ export default {
 
       const known = [
         '/sync', '/pair/create', '/devices', '/devices/revoke', '/versions', '/versions/get', '/versions/save', '/files/put', '/files/get',
-        '/share/create', '/share/file', '/share/revoke', '/me', '/profile/sync', '/ics/fetch', '/push/subscribe', '/push/unsubscribe', '/push/events', '/e2e/keybag', '/e2e/enable', '/e2e/purge', '/profile/delete',
-        '/admin/state', '/admin/allow', '/admin/unallow', '/admin/open', '/admin/role',
+        '/share/create', '/share/file', '/share/revoke', '/me', '/profile/sync', '/ics/fetch', '/push/subscribe', '/push/unsubscribe', '/push/events', '/e2e/keybag', '/e2e/enable', '/e2e/purge', '/profile/delete', '/usage', '/ai/state', '/ai/log', '/ai/config', '/ai/key', '/ai/code', '/ai/revoke',
+        '/admin/state', '/admin/limits', '/admin/allow', '/admin/unallow', '/admin/open', '/admin/role',
       ]
       if (!known.includes(path)) return json({ error: 'Не знайдено' }, 404)
       // Головний ключ SYNC_TOKEN необов'язковий: публічний сервер працює лише з входом через Google
@@ -1097,6 +1197,13 @@ export default {
       const owner = caller.owner
 
       if (path === '/sync' && req.method === 'POST') return await handleSync(req, env, owner)
+      if (path === '/usage' && req.method === 'GET') return await usage(env, caller)
+      if (path === '/ai/state' && req.method === 'GET') return await aiState(aiDeps(env), owner)
+      if (path === '/ai/log' && req.method === 'GET') return await aiLog(aiDeps(env), owner)
+      if (path === '/ai/config' && req.method === 'POST') return await aiSaveConfig(req, aiDeps(env), owner)
+      if (path === '/ai/key' && req.method === 'POST') return await aiCreateKey(req, aiDeps(env), owner)
+      if (path === '/ai/code' && req.method === 'POST') return await aiCreateCode(aiDeps(env), owner)
+      if (path === '/ai/revoke' && req.method === 'POST') return await aiRevoke(req, aiDeps(env), owner)
       if (path === '/versions' && req.method === 'POST') return await listVersions(req, env, owner)
       if (path === '/versions/get' && req.method === 'POST') return await getVersion(req, env, owner)
       if (path === '/versions/save' && req.method === 'POST') return await saveVersion(req, env, owner)
@@ -1122,6 +1229,8 @@ export default {
       if (path.startsWith('/admin/')) {
         const admin = await requireAdmin(env, caller)
         if (path === '/admin/state' && req.method === 'GET') return await adminState(env)
+        if (path === '/admin/limits' && req.method === 'GET') return await adminLimits(env)
+        if (path === '/admin/limits' && req.method === 'POST') return await adminSetLimits(req, env)
         if (path === '/admin/allow' && req.method === 'POST') return await adminAllow(req, env, admin?.email ?? '')
         if (path === '/admin/unallow' && req.method === 'POST') return await adminUnallow(req, env)
         if (path === '/admin/open' && req.method === 'POST') return await adminOpen(req, env)

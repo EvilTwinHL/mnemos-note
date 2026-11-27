@@ -13,6 +13,7 @@ Write in a fast Markdown editor, keep everything on your own device, and sync th
 
 - **Works offline.** Every device keeps a full local copy; sync happens in the background and merges changes (CRDT).
 - **Rich Markdown editor** (Tiptap): headings, checklists, tables, images, links between notes `[[like this]]`, search and replace, version history, voice recordings, attached files, public share links.
+- **AI connector (optional, off by default):** let Claude, ChatGPT or Gemini work with the folders you open to it, with a switch for each right. See [docs/AI-CONNECTOR.md](docs/AI-CONNECTOR.md).
 - **Folders, tags, favorites, pinned notes**, global search with filters, graph of links.
 - **Profiles with Google sign-in:** notes, settings, name and photo follow you across devices; data is isolated per profile.
 - **Diary module:** a page per day, events and reminders, repeating events, public holidays by country, read-only import of Apple/Google/any iCalendar feeds; optional mood and habit trackers, week review, NBU exchange rates, weather forecast and a second city’s time.
@@ -50,10 +51,11 @@ Please read these before relying on the app:
 
 - **Push reminders depend on the phone.** The server sends them on the exact second, but delivery through Google/Apple and power saving can add a delay.
 - **The public server has no custom domain yet.** It runs on a `workers.dev` address, and Google's sign-in screen shows a warning because the app is not verified. A custom domain would fix both.
-- **The public server is free but limited:** 50 MB and 5,000 notes per profile. Your own server has no such limits.
+- **The public server is free but limited:** 50 MB per profile (notes 20, pictures 20, attached files 5, audio 5) and 5,000 notes. Your own server sets its own limits.
 - **End-to-end encryption is optional and has not been independently audited.** It is irreversible once enabled, and if you lose both the passphrase and the recovery key, the data cannot be restored. Share links stay readable by the server.
 - **The Windows installer is unsigned,** so SmartScreen warns on first run. The Linux build is not tested. There are no App Store / Google Play versions yet; on phones, install the PWA from the browser.
-- **Attached files are small:** up to 1 MB each. A note password does not encrypt them (nor pictures), and the JSON backup holds no pictures, recordings or files.
+- **Attached files are small:** up to 1 MB each. A note password does not encrypt them (nor pictures), and the JSON backup holds no pictures, recordings or files (use the backup “with media” for those).
+- **The AI connector is new:** it is tested against its own tests, not yet with every AI program, and what an AI reads leaves your server.
 - **Pre-1.0:** keep exports/backups of important notes.
 
 ## Roadmap

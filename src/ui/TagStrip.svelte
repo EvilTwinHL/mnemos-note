@@ -40,7 +40,11 @@
     display: flex;
     align-items: flex-start;
     gap: 6px;
-    padding: 8px 8px 8px 6px;
+    /* Та сама висота, що в низу бічної панелі (лінія, «Архів» і «Кошик», профіль і її відступ 12px):
+       лінії стоять на одному рівні, скільки б рядків тегів не було (уміщаються два) */
+    box-sizing: border-box;
+    height: 87px;
+    padding: 12px 8px 12px 6px;
     border-top: 1px solid var(--bd);
     flex: none;
     min-width: 0;
