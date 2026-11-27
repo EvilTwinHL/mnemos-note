@@ -4,6 +4,11 @@ The server version is in `worker/src/index.ts` (`SERVER_VERSION`) and available 
 The server is versioned separately from the web version and the Windows app. Significant releases have a codename (see [VERSIONING.md](VERSIONING.md)).
 Entries before 0.6.0 were restored retrospectively from the development history, so no dates are given.
 
+## 0.12.0 «Hyperion» · 27.11.2026
+### Added
+- AI connector: MCP at /mcp and OAuth sign-in. Before updating your own server apply the migration worker/migrations/005-ai.sql.
+- /usage: storage used by the profile, by kind.
+
 ## 0.11.4 «Logos» · 26.11.2026
 The whole Logos release (0.11.0–0.11.4).
 ### Added

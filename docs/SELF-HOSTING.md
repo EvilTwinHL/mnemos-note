@@ -121,7 +121,7 @@ npm run deploy:sync
 npm run deploy:web
 ```
 
-Read the release notes before updating: some files in `worker/migrations/` must be applied once, in order (`001-profiles`, `002-push`, `003-e2e`, `004-share-files`), if your database was created before them.
+Read the release notes before updating: some files in `worker/migrations/` must be applied once, in order (`001-profiles`, `002-push`, `003-e2e`, `004-share-files`, `005-ai`), if your database was created before them.
 
 ## Backup
 

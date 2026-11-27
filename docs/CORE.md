@@ -35,7 +35,8 @@ What goes into the core: things that (1) change the data format or sync, (2) are
 
 ## Import and export
 - The trash can empty itself after 7, 30 or 90 days (off by default).
-- Export one note (.md, .txt, .docx, PDF: through the print window on a computer, as a file on a phone), all notes as ZIP (folder tree), JSON backup.
+- Export one note (.md, .txt, .docx, PDF: through the print window on a computer, as a file on a phone), all notes as ZIP (folder tree), a backup of notes only (JSON) or with media (ZIP). Server storage use is shown in the settings.
+- An optional [AI connector](AI-CONNECTOR.md) module, off by default.
 - Import: .md, .txt, .html, .docx, JSON backup; Obsidian folders; Google Keep, Evernote, Notion and Apple Notes exports.
 
 ## Settings

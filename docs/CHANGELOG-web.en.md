@@ -1,6 +1,11 @@
-## 0.46.22 «Chronos» · 27.11.2026
+## 0.47.0 «Hyperion» · 27.11.2026
+### Added
+- AI connector (a separate module, off): Claude, ChatGPT, Gemini and other MCP clients work with the notes opened to them. A switch for each right, folder choice, “AI access…” on a folder or note, an activity log and disconnecting programs. Needs server 0.12.0.
+- “With media (ZIP)” backup: pictures, recordings and attached files together with the notes; restore with “Import files…”.
+- Server storage: how much is used and by what (Settings → Sync).
 ### Fixed
-- When the server ran out of space, rejected notes and files were treated as sent and never went again by themselves. They now wait on the device and are sent when space is available.
+- When the server ran out of space, rejected notes and files were treated as sent and never went again by themselves. They now wait on the device.
+- Folders restored from a JSON copy via “Import files…” are kept after a restart.
 - The lines at the bottom of the sidebar and the note list are on the same level.
 
 ## 0.46.21 «Chronos» · 26.11.2026

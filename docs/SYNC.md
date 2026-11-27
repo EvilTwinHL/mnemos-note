@@ -30,6 +30,7 @@ Your own server: [SELF-HOSTING.md](SELF-HOSTING.md).
 - A “Share” link is a snapshot of a note (`/share/…`).
 - With end-to-end encryption the server sees only ciphertext and does not merge: [ENCRYPTION.md](ENCRYPTION.md).
 - Reminders while the app is closed: [PUSH.md](PUSH.md).
+- Storage use: `GET /usage`. The optional [AI connector](AI-CONNECTOR.md): `/mcp`, `/oauth/…`, `/ai/…`.
 
 ## Files
 `worker/src/index.ts` (server), `worker/schema.sql` and `worker/migrations/` (database), `src/core/sync.svelte.ts` (client), `src/ui/SyncDialog.svelte` (window).

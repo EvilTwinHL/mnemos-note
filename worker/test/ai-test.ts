@@ -1,0 +1,114 @@
+// Конектор ШІ на локальному сервері (wrangler dev --local з SYNC_TOKEN=test-master): права, видимість, вхід OAuth.
+// Запуск: SERVER=http://localhost:8787 npx tsx worker/test/ai-test.ts
+import { seedDoc, stateOf, textOf } from '../../src/core/crdt-core'
+
+const SERVER = process.env.SERVER ?? 'http://localhost:8787'
+let failed = 0
+const check = (name: string, ok: boolean, extra: unknown = '') => {
+  if (!ok) failed++
+  console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${ok ? '' : ' ' + JSON.stringify(extra)}`)
+}
+
+async function api(path: string, body?: unknown, token = 'test-master') {
+  const res = await fetch(SERVER + path, { method: body === undefined ? 'GET' : 'POST', headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) })
+  return { status: res.status, headers: res.headers, data: res.status === 202 ? null : await res.json() }
+}
+
+const run = Date.now().toString(36)
+const open = `open-${run}`
+const closed = `closed-${run}`
+const note = (id: string, title: string, text: string, collectionId: string) => ({ id: `${id}-${run}`, title, text, ystate: stateOf(seedDoc(text)), created: Date.now(), updated: Date.now(), source: '', tags: [], collectionId, lang: '', pinned: false, archived: false, deletedAt: null, meta: {} })
+await api('/sync', {
+  since: 0,
+  notes: [note('a', 'Відкрита', `привіт ${run} ![📎 a.zip](mn:abcdef123456)`, open), note('b', 'Таємна', `привіт ${run} пароль`, closed)],
+  collections: [{ id: open, name: 'Робота', parentId: null, created: 1 }, { id: closed, name: 'Особисте', parentId: null, created: 1 }],
+  tombstones: [],
+})
+await api('/ai/config', { config: {} })
+check('вимкнений конектор не видає ключів', (await api('/ai/key', { name: 'x' })).status === 409 && (await api('/ai/code', {})).status === 409)
+await api('/ai/config', { config: { on: true, folders: { [open]: true } } })
+const { data: key } = await api('/ai/key', { name: 'test' })
+check('ключ видано', typeof key.token === 'string' && key.token.startsWith('mnai_'))
+
+let n = 0
+const rpc = (method: string, params?: unknown, token = key.token) => api('/mcp', { jsonrpc: '2.0', id: ++n, method, params }, token)
+const call = async (name: string, args: object = {}, token = key.token) => {
+  const r = (await rpc('tools/call', { name, arguments: args }, token)).data.result
+  const text = r.content[0].text as string
+  return { error: !!r.isError, text, data: r.isError ? null : JSON.parse(text) }
+}
+
+const bad = await rpc('ping', undefined, 'mnai_wrong')
+check('без правильного ключа 401 і підказка для входу', bad.status === 401 && (bad.headers.get('www-authenticate') ?? '').includes('oauth-protected-resource'))
+check('ключ пристрою не годиться для MCP', (await rpc('ping', undefined, 'test-master')).status === 401)
+check('ключ ШІ не годиться для синхронізації', (await api('/sync', { since: 0 }, key.token)).status === 401)
+const init = await rpc('initialize', { protocolVersion: '2025-06-18' })
+check('initialize', init.data.result.protocolVersion === '2025-06-18')
+const tools = (await rpc('tools/list')).data.result.tools.map((t: { name: string }) => t.name)
+check('лише читання та створення', tools.includes('search_notes') && tools.includes('create_note') && !tools.includes('trash_note') && !tools.includes('replace_in_note') && !tools.includes('get_diary'), tools)
+
+const found = await call('search_notes', { query: run })
+check('пошук бачить лише відкриту теку', found.data.total === 1 && found.data.notes[0].title === 'Відкрита', found.text)
+check('закрита нотатка не читається', (await call('get_note', { id: `b-${run}` })).error)
+const read = await call('get_note', { id: `a-${run}` })
+check('читання без адрес вкладень', read.data.text.includes('[attachment: 📎 a.zip]') && !read.text.includes('mn:abc'), read.text)
+check('теки: лише відкрита', (await call('list_folders')).data.folders.map((f: { id: string }) => f.id).join() === open)
+check('створення в закритій теці заборонене', (await call('create_note', { title: 'x', text: 'y', folder: closed })).error)
+const made = await call('create_note', { title: 'Від ШІ', text: `список ${run}`, folder: open })
+check('створення у відкритій', !made.error && made.data.created.tags.includes('ai'), made.text)
+check('змінювати без права не можна', (await call('append_to_note', { id: `a-${run}`, text: 'z' })).error)
+
+await api('/ai/config', { config: { on: true, folders: { [open]: true }, rights: { edit: true, trash: true } } })
+check('з правом можна дописати', !(await call('append_to_note', { id: `a-${run}`, text: 'дописано' })).error)
+check('вкладення не можна загубити заміною', (await call('replace_in_note', { id: `a-${run}`, find: '![📎 a.zip](mn:abcdef123456)', replace: '' })).error)
+const pulled = (await api('/sync', { since: 0 })).data.notes.find((x: { id: string }) => x.id === `a-${run}`)
+const doc = new (await import('yjs')).Doc()
+;(await import('yjs')).applyUpdate(doc, Uint8Array.from(atob(pulled.ystate), (c) => c.charCodeAt(0)))
+check('текст і стан CRDT узгоджені', pulled.text.endsWith('дописано') && textOf(doc) === pulled.text, pulled.text)
+check('лишилась попередня версія', (await api('/versions', { id: `a-${run}` })).data.versions.length >= 1)
+check('у кошик', !(await call('trash_note', { id: made.data.created.id })).error && (await call('get_note', { id: made.data.created.id })).error)
+
+await api('/sync', { since: Date.now(), localOnly: [`a-${run}`] })
+check('нотатка «лише на пристрої» закривається для ШІ', (await call('get_note', { id: `a-${run}` })).error)
+await api('/ai/config', { config: { folders: { [open]: true } } })
+check('вимкнення одразу зупиняє доступ', (await rpc('ping')).status === 403)
+await api('/ai/config', { config: { on: true, folders: { [open]: true } } })
+const state = (await api('/ai/state')).data
+check('журнал і підключення', state.log.length > 5 && state.grants.length >= 1 && !JSON.stringify(state).includes(key.token))
+await api('/ai/revoke', { id: state.grants.find((g: { name: string }) => g.name === 'test').id })
+check('відкликаний ключ не діє', (await rpc('ping')).status === 401)
+
+// ---------- OAuth ----------
+const meta = await (await fetch(SERVER + '/.well-known/oauth-authorization-server')).json()
+check('метадані', meta.registration_endpoint.endsWith('/oauth/register') && meta.code_challenge_methods_supported[0] === 'S256')
+const reg = async (uri: string) => await fetch(SERVER + '/oauth/register', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ client_name: 'Claude <b>', redirect_uris: [uri] }) })
+check('чужа адреса повернення відхиляється', (await reg('https://evil.example/cb')).status === 400 && (await reg('http://claude.ai/cb')).status === 400)
+const redirect = 'https://claude.ai/api/mcp/auth_callback'
+const client = await (await reg(redirect)).json()
+const verifier = 'v'.repeat(50)
+const challenge = btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier))))).replace(/=+$/, '').replace(/\+/g, '-').replace(/\//g, '_')
+const params = { client_id: client.client_id, redirect_uri: redirect, state: 's1', code_challenge: challenge, code_challenge_method: 'S256', response_type: 'code' }
+const form = await (await fetch(`${SERVER}/oauth/authorize?${new URLSearchParams(params)}`)).text()
+check('сторінка згоди екранує назву', form.includes('Claude &lt;b&gt;') && form.includes('claude.ai'))
+const post = (link: string) => fetch(SERVER + '/oauth/authorize', { method: 'POST', redirect: 'manual', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ ...params, link }) })
+check('неправильний код', (await post('AAAAAAAAAA')).status === 400)
+const link = (await api('/ai/code', {})).data.code
+const done = await post(link)
+const code = new URL(done.headers.get('location') ?? SERVER).searchParams.get('code') ?? ''
+check('правильний код повертає на claude.ai', done.status === 302 && !!code && (done.headers.get('location') ?? '').startsWith(redirect))
+check('код одноразовий', (await post(link)).status === 400)
+const tok = (body: Record<string, string>) => fetch(SERVER + '/oauth/token', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(body) })
+const grant = { grant_type: 'authorization_code', code, client_id: client.client_id, redirect_uri: redirect, code_verifier: verifier }
+const first = await (await tok(grant)).json()
+check('ключ за кодом', typeof first.access_token === 'string' && typeof first.refresh_token === 'string', first)
+check('той самий код двічі не діє', (await tok(grant)).status === 400)
+check('ключ OAuth працює', (await rpc('ping', undefined, first.access_token)).status === 200)
+const renewed = await (await tok({ grant_type: 'refresh_token', refresh_token: first.refresh_token, client_id: client.client_id })).json()
+check('оновлення міняє ключі', (await rpc('ping', undefined, renewed.access_token)).status === 200 && (await rpc('ping', undefined, first.access_token)).status === 401)
+check('старий ключ оновлення не діє', (await tok({ grant_type: 'refresh_token', refresh_token: first.refresh_token, client_id: client.client_id })).status === 400)
+
+const usage = (await api('/usage')).data
+check('місце на сервері', usage.notes > 0 && usage.count >= 2 && usage.limitBytes === 0, usage)
+
+console.log(failed ? `\nПровалено: ${failed}` : '\nУсе гаразд')
+process.exit(failed ? 1 : 0)

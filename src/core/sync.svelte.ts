@@ -288,7 +288,7 @@ export async function syncNow(opts: SyncOptions = {}): Promise<void> {
     const firstRun = cfg.pulled === 0
     const reply = await api<RemoteChanges & { now: number; skipped?: number; quota?: boolean; counts?: { notes: number; collections: number }; entries?: EntryIn[] }>(cfg.url, '/sync', {
       token: cfg.token,
-      body: { since: cfg.pulled, counts: firstRun || !!opts.verify, ...out },
+      body: { since: cfg.pulled, counts: firstRun || !!opts.verify, localOnly: app.notes.filter(isLocalOnly).map((n) => n.id), ...out },
       keepalive: opts.urgent,
     })
     if (reply.quota) dropSent()
@@ -980,6 +980,39 @@ function requireCfg(): Config {
   const cfg = readConfig()
   if (!cfg) throw new Error(tt('Історія версій доступна після підключення синхронізації'))
   return cfg
+}
+
+/** Адреса підключеного сервера синхронізації; '' якщо не підключено */
+export function serverUrl(): string {
+  const cfg = readConfig()
+  return cfg?.url && cfg.token ? cfg.url.replace(/\/+$/, '') : ''
+}
+
+/** Запит модуля до сервера з ключем цього пристрою: без body це GET */
+export function serverRequest<T = unknown>(path: string, body?: unknown): Promise<T> {
+  const cfg = readConfig()
+  if (!cfg?.url || !cfg.token) return Promise.reject(new Error(tt('Синхронізацію не підключено')))
+  return api<T>(cfg.url, path, body === undefined ? { token: cfg.token, method: 'GET' } : { token: cfg.token, body })
+}
+
+export interface ServerUsage {
+  count: number
+  notes: number
+  images: number
+  audio: number
+  attached: number
+  encrypted: number
+  shared: number
+  /** 0: без обмеження */
+  limitBytes: number
+  limitNotes: number
+}
+
+/** Зайняте місце профілю; null, якщо синхронізацію не підключено */
+export async function fetchUsage(): Promise<ServerUsage | null> {
+  const cfg = readConfig()
+  if (!cfg?.url || !cfg.token) return null
+  return api<ServerUsage>(cfg.url, '/usage', { token: cfg.token, method: 'GET' })
 }
 
 export async function listVersions(noteId: string): Promise<VersionInfo[]> {

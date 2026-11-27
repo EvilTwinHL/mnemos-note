@@ -2,6 +2,8 @@
 import { attachExt, attachName, isAttachAlt, isNotPicture } from './attach'
 import { docxToMarkdown, noteToDocx, type DocxPicture } from './docx'
 import { imageBlob } from './files'
+import * as db from './storage'
+import type { StoredFile } from './storage'
 import { isLockedNote, plainOf } from './lock.svelte'
 import { stripMarkdown } from './markdown'
 import { saveFile } from './save'
@@ -13,6 +15,8 @@ import { makeZip, type ZipFile } from './zip'
 
 import { tt } from './i18n'
 export type ExportFormat = 'md' | 'txt' | 'docx'
+/** Ім'я файлу з нотатками всередині копії з медіа */
+export const BACKUP_JSON = 'mnemos-backup.json'
 
 // ---------- Допоміжне ----------
 
@@ -189,16 +193,43 @@ export async function exportZip(fmt: ExportFormat, collectionId?: string) {
   await saveFile(makeZip(files), `mynote-${fmt}-${stamp()}.zip`)
 }
 
+const backupData = () => ({
+  app: 'mynote',
+  version: 1,
+  exported: new Date().toISOString(),
+  // Звичайна копія даних (без «живих» проксі Svelte)
+  collections: JSON.parse(JSON.stringify(app.collections)),
+  notes: JSON.parse(JSON.stringify(app.notes)),
+})
+
 export async function exportJson() {
-  const data = {
-    app: 'mynote',
-    version: 1,
-    exported: new Date().toISOString(),
-    // Звичайна копія даних (без «живих» проксі Svelte)
-    collections: JSON.parse(JSON.stringify(app.collections)),
-    notes: JSON.parse(JSON.stringify(app.notes)),
+  await saveFile(new Blob([JSON.stringify(backupData(), null, 2)], { type: 'application/json' }), `mynote-backup-${stamp()}.json`)
+}
+
+/**
+ * Копія з медіа: той самий JSON і всі картинки, записи та прикріплені файли в одному ZIP.
+ * Повертає, скількох файлів не вдалося отримати (немає ні на пристрої, ні на сервері).
+ */
+export async function exportFullBackup(): Promise<number> {
+  // Усе, що є на пристрої (зокрема з нотаток під паролем), і те, на що посилаються тексти
+  const ids = new Set((await db.getAll<StoredFile>('files')).map((f) => f.id))
+  for (const n of app.notes) for (const m of n.text.matchAll(/\(mn:([A-Za-z0-9_-]+)\)/g)) ids.add(m[1])
+  const files: ZipFile[] = []
+  const list: { id: string; type: string }[] = []
+  let missing = 0
+  for (const id of ids) {
+    const found = await imageBlob(id)
+    if (!found) {
+      missing++
+      continue
+    }
+    list.push({ id, type: found.blob.type })
+    files.push({ name: `media/${id}`, data: new Uint8Array(await found.blob.arrayBuffer()), date: new Date() })
   }
-  await saveFile(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }), `mynote-backup-${stamp()}.json`)
+  const text = JSON.stringify({ ...backupData(), media: list })
+  files.unshift({ name: BACKUP_JSON, data: new TextEncoder().encode(text), date: new Date() })
+  await saveFile(makeZip(files), `mynote-backup-${stamp()}.zip`)
+  return missing
 }
 
 // ---------- Імпорт ----------

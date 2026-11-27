@@ -9,10 +9,11 @@
   import { PREF_GROUPS, prefsState, setSyncGroup } from '../core/prefs.svelte'
   import { e2e } from '../core/e2e.svelte'
   import Backups from './Backups.svelte'
+  import ServerUsage from './ServerUsage.svelte'
   import { cleanTrash, expiredTrash, setTrashDays, trash, TRASH_OPTIONS } from '../core/trash.svelte'
   import { touchPref } from '../core/prefs.svelte'
   import { account, deleteAccount, disablePush, enablePush, pushActive, pushSupported, signOut, sync } from '../core/sync.svelte'
-  import { exportJson, exportZip } from '../core/transfer'
+  import { exportFullBackup, exportJson, exportZip } from '../core/transfer'
   import { checkForUpdate, installUpdate, updater } from '../core/updater.svelte'
   import { buildDate, isTauri, webVersion, windowsVersion } from '../core/version'
   import AdminPanel from './AdminPanel.svelte'
@@ -45,6 +46,10 @@
     }
   })
   let q = $state('')
+  async function fullBackup() {
+    const missing = await exportFullBackup()
+    if (missing) notify(tt('У копію не потрапили файли, яких немає на пристрої та сервері: {n}', { n: missing }))
+  }
   async function chooseTrash(days: number) {
     // Новий строк одразу зачепив би старі нотатки: спершу питаємо
     const n = expiredTrash(days).length
@@ -345,8 +350,12 @@
       </div>
       <div class="grp">
         <span class="lb">{tt('Резервна копія')}</span>
-        <div class="row"><button class="bt" onclick={() => safely(exportJson)}><Icon name="archive" size={18} />{tt('Зберегти копію (JSON)')}</button></div>
-        <p class="hint">{tt('Повна копія всіх нотаток і тек для відновлення в Mnemos Note.')}</p>
+        <div class="row">
+          <button class="bt" onclick={() => safely(exportJson)}><Icon name="archive" size={18} />{tt('Лише нотатки (JSON)')}</button>
+          <button class="bt" onclick={() => safely(fullBackup)}><Icon name="image" size={18} />{tt('З медіа (ZIP)')}</button>
+        </div>
+        <p class="hint">{tt('Копія нотаток і тек для відновлення в Mnemos Note через «Імпорт файлів…». «З медіа» додає картинки, аудіозаписи й прикріплені файли.')}</p>
+        {#if e2e.status !== 'off'}<p class="hint">{tt('Увага: файл копії не зашифрований. Зберігайте його в надійному місці.')}</p>{/if}
       </div>
       <div class="grp">
         <span class="lb">{tt('Імпорт')}</span>
@@ -362,6 +371,7 @@
         <div class="row"><button class="bt" onclick={() => ((app.syncOpen = true), close())}><Icon name="restore" size={18} />{tt('Підключення й пристрої…')}</button></div>
         <p class="hint">{tt('Окрему нотатку можна залишити лише на цьому пристрої: «Відомості» → «Синхронізація».')}</p>
       </div>
+      {#if sync.configured}<ServerUsage />{/if}
       {#if account.id}
         <div class="grp">
           <span class="lb">{tt('Що синхронізувати з профілем на цьому пристрої')}</span>

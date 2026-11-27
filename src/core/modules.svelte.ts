@@ -175,6 +175,8 @@ export interface ModuleDef {
   settings?: Component
   /** Викликається, коли людина сама вмикає модуль (наприклад, щоб запропонувати перше налаштування) */
   onUserEnable?(): void
+  /** Викликається, коли людина сама вимикає модуль (наприклад, щоб прибрати доступ на сервері) */
+  onUserDisable?(): void
   /** За замовчуванням модуль увімкнений (true, якщо не вказано) */
   defaultEnabled?: boolean
   setup(ctx: ModuleContext): void | (() => void)
@@ -329,4 +331,5 @@ export function setModuleEnabled(id: string, enabled: boolean) {
 export function toggleModule(id: string, enabled: boolean) {
   setModuleEnabled(id, enabled)
   if (enabled) defs.get(id)?.onUserEnable?.()
+  else defs.get(id)?.onUserDisable?.()
 }

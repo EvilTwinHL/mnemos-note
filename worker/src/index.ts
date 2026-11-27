@@ -13,9 +13,10 @@
 
 import { AuthError, googleEnabled, verifyGoogleIdToken, type GoogleEnv, type GoogleUser } from './google'
 import { clampStamp, mergeNote, stamp, type Entity } from './merge'
+import { aiCreateCode, aiCreateKey, aiHide, aiPublic, aiRevoke, aiSaveConfig, aiState, type AiDeps } from './ai'
 
 /** Версія сервера й опис змін: docs/CHANGELOG-server.md. Змінюйте разом із журналом. */
-const SERVER_VERSION = '0.11.4'
+const SERVER_VERSION = '0.12.0'
 const SERVER_NAME = 'Mnemos Note sync'
 
 import { sendPush, type VapidKeys } from './webpush'
@@ -53,6 +54,8 @@ interface LogEntry {
 }
 
 interface SyncRequest {
+  /** Нотатки, які на цьому пристрої не синхронізуються (для конектора ШІ) */
+  localOnly?: unknown[]
   /** Додати до відповіді кількість нотаток і колекцій на сервері (для звіряння; дорожче, тому не щоразу) */
   counts?: boolean
   since?: number
@@ -331,6 +334,30 @@ async function overQuota(env: Env, owner: string): Promise<boolean> {
   return (!!maxNotes && Number(r?.n ?? 0) >= maxNotes) || (!!mb && Number(r?.b ?? 0) + Number(r?.f ?? 0) >= mb * 1_000_000)
 }
 
+/** Скільки місця займає профіль, за видами (те саме, що враховує ліміт) */
+async function usage(env: Env, owner: string): Promise<Response> {
+  const sum = (where: string) => `(SELECT COALESCE(SUM(size), 0) FROM files WHERE owner = ?1 AND ${where})`
+  const r = await env.DB.prepare(
+    `SELECT (SELECT COUNT(*) FROM notes WHERE owner = ?1) + (SELECT COUNT(DISTINCT id) FROM note_log WHERE owner = ?1) AS count,
+      (SELECT COALESCE(SUM(LENGTH(data)), 0) FROM notes WHERE owner = ?1) + (SELECT COALESCE(SUM(LENGTH(blob)), 0) FROM note_log WHERE owner = ?1) AS notes,
+      ${sum("mime LIKE 'image/%'")} AS images, ${sum("mime LIKE 'audio/%'")} AS audio,
+      ${sum("mime = 'application/octet-stream'")} AS attached, ${sum(`mime = '${ENC_MIME}'`)} AS encrypted,
+      (SELECT COALESCE(SUM(LENGTH(data) * 3 / 4), 0) FROM share_files WHERE owner = ?1) AS shared`,
+  )
+    .bind(owner)
+    .first()
+  return json({ ...r, limitBytes: Number(env.QUOTA_MB || 0) * 1_000_000, limitNotes: Number(env.QUOTA_NOTES || 0) })
+}
+
+/** Те, чим конектор ШІ користується з сервера: ті самі злиття, ліміти й правила шифрування */
+const aiDeps = (env: Env): AiDeps => ({
+  db: env.DB,
+  encrypted: (owner) => hasKeybag(env, owner),
+  overQuota: (owner) => overQuota(env, owner),
+  storeNote: (owner, note, now) => storeNotes(env.DB, owner, [note], now),
+  version: SERVER_VERSION,
+})
+
 async function handleSync(req: Request, env: Env, owner: string): Promise<Response> {
   let body: SyncRequest
   try {
@@ -393,6 +420,11 @@ async function handleSync(req: Request, env: Env, owner: string): Promise<Respon
 
   for (let i = 0; i < statements.length; i += CHUNK) {
     await db.batch(statements.slice(i, i + CHUNK))
+  }
+
+  if (Array.isArray(body.localOnly) && body.localOnly.length) {
+    // Сервер без таблиць конектора (міграцію ще не застосовано) синхронізує далі
+    await aiHide(db, owner, body.localOnly).catch((e) => console.error(e))
   }
 
   // Усе, що змінилось на сервері з моменту останньої синхронізації клієнта
@@ -495,6 +527,8 @@ async function e2eEnable(req: Request, env: Env, owner: string): Promise<Respons
   if (data.length > KEYBAG_MAX) return json({ error: 'Некоректний запит' }, 400)
   const res = await env.DB.prepare('INSERT OR IGNORE INTO keybag (owner, data, created) VALUES (?1, ?2, ?3)').bind(owner, data, Date.now()).run()
   if (!res.meta?.changes) return json({ error: 'Шифрування вже ввімкнено' }, 409)
+  // Зашифрований профіль конектору ШІ недоступний: підключення відкликаються
+  await env.DB.prepare('DELETE FROM ai_grants WHERE owner = ?1').bind(owner).run()
   return json({ ok: true })
 }
 
@@ -949,7 +983,7 @@ async function profileDelete(req: Request, env: Env, owner: string): Promise<Res
   if (owner === 'legacy') return json({ error: 'Цей пристрій підключено без профілю' }, 400)
   const exists = await env.DB.prepare('SELECT 1 AS x FROM users WHERE id = ?1').bind(owner).first()
   if (!exists) return json({ error: 'Профіль не знайдено' }, 404)
-  const tables = ['notes', 'collections', 'tombstones', 'files', 'note_versions', 'shares', 'devices', 'pair_codes', 'push_subs', 'reminders', 'note_log', 'keybag', 'share_files']
+  const tables = ['notes', 'collections', 'tombstones', 'files', 'note_versions', 'shares', 'devices', 'pair_codes', 'push_subs', 'reminders', 'note_log', 'keybag', 'share_files', 'ai_access', 'ai_grants', 'ai_pending', 'ai_log']
   await env.DB.batch([...tables.map((t) => env.DB.prepare('DELETE FROM ' + t + ' WHERE owner = ?1').bind(owner)), env.DB.prepare('DELETE FROM users WHERE id = ?1').bind(owner)])
   return json({ ok: true })
 }
@@ -1068,6 +1102,16 @@ export default {
       return new Response(JSON.stringify({ name: SERVER_NAME, version: SERVER_VERSION }), { headers: { 'content-type': 'application/json; charset=utf-8', ...CORS } })
     }
     if (path === '/push/key' && req.method === 'GET') return json({ key: env.VAPID_PUBLIC ?? null })
+    // Конектор ШІ: власна перевірка доступу (ключ чи вхід OAuth), не ключі пристроїв
+    if (path === '/mcp' || path.startsWith('/oauth/') || path.startsWith('/.well-known/oauth') || path.startsWith('/.well-known/openid')) {
+      try {
+        const res = await aiPublic(req, aiDeps(env), path)
+        return res ?? json({ error: 'Не знайдено' }, 404)
+      } catch (e) {
+        console.error(e)
+        return json({ error: 'server_error' }, 500)
+      }
+    }
     if (req.method !== 'POST' && req.method !== 'GET') return json({ error: 'Не знайдено' }, 404)
 
     try {
@@ -1086,7 +1130,7 @@ export default {
 
       const known = [
         '/sync', '/pair/create', '/devices', '/devices/revoke', '/versions', '/versions/get', '/versions/save', '/files/put', '/files/get',
-        '/share/create', '/share/file', '/share/revoke', '/me', '/profile/sync', '/ics/fetch', '/push/subscribe', '/push/unsubscribe', '/push/events', '/e2e/keybag', '/e2e/enable', '/e2e/purge', '/profile/delete',
+        '/share/create', '/share/file', '/share/revoke', '/me', '/profile/sync', '/ics/fetch', '/push/subscribe', '/push/unsubscribe', '/push/events', '/e2e/keybag', '/e2e/enable', '/e2e/purge', '/profile/delete', '/usage', '/ai/state', '/ai/config', '/ai/key', '/ai/code', '/ai/revoke',
         '/admin/state', '/admin/allow', '/admin/unallow', '/admin/open', '/admin/role',
       ]
       if (!known.includes(path)) return json({ error: 'Не знайдено' }, 404)
@@ -1097,6 +1141,12 @@ export default {
       const owner = caller.owner
 
       if (path === '/sync' && req.method === 'POST') return await handleSync(req, env, owner)
+      if (path === '/usage' && req.method === 'GET') return await usage(env, owner)
+      if (path === '/ai/state' && req.method === 'GET') return await aiState(aiDeps(env), owner)
+      if (path === '/ai/config' && req.method === 'POST') return await aiSaveConfig(req, aiDeps(env), owner)
+      if (path === '/ai/key' && req.method === 'POST') return await aiCreateKey(req, aiDeps(env), owner)
+      if (path === '/ai/code' && req.method === 'POST') return await aiCreateCode(aiDeps(env), owner)
+      if (path === '/ai/revoke' && req.method === 'POST') return await aiRevoke(req, aiDeps(env), owner)
       if (path === '/versions' && req.method === 'POST') return await listVersions(req, env, owner)
       if (path === '/versions/get' && req.method === 'POST') return await getVersion(req, env, owner)
       if (path === '/versions/save' && req.method === 'POST') return await saveVersion(req, env, owner)

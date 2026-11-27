@@ -1,5 +1,5 @@
-## 0.23.20 «Chronos» · 27.11.2026 (web part 0.46.22)
-- Fixed: notes and files rejected because the server was out of space are now sent later; bottom panels aligned.
+## 0.24.0 «Hyperion» · 27.11.2026 (web part 0.47.0)
+- AI connector, backup with media, server storage and fixes; details in the web changelog.
 
 ## 0.23.19 «Chronos» · 26.11.2026 (web part 0.46.21)
 The whole Chronos release (0.23.0–0.23.19). Everything new in the web part is listed in its changelog.
