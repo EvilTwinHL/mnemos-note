@@ -112,7 +112,16 @@ check('оновлення міняє ключі', (await rpc('ping', undefined, 
 check('старий ключ оновлення не діє', (await tok({ grant_type: 'refresh_token', refresh_token: first.refresh_token, client_id: client.client_id })).status === 400)
 
 const usage = (await api('/usage')).data
-check('місце на сервері', usage.notes > 0 && usage.count >= 2 && usage.limitBytes === 0, usage)
+check('місце на сервері й розмір бази', usage.used.notes > 0 && usage.used.count >= 2 && usage.limitBytes === 0 && usage.database?.limit === 500_000_000 && usage.database.size > 0, usage)
+const before = (await api('/admin/limits')).data
+await api('/admin/limits', { limits: { files: 1, notes: 0 } })
+const put = async (id: string, mime: string, bytes: number) => api('/files/put', { id, mime, data: 'A'.repeat(Math.ceil((bytes * 4) / 3 / 4) * 4) })
+await put(`full-${run}-1`, 'application/octet-stream', 700_000)
+await put(`full-${run}-2`, 'application/octet-stream', 700_000)
+const refused = await put(`full-${run}-3`, 'application/octet-stream', 1000)
+check('ліміт файлів не зупиняє картинки', refused.status === 413 && (await put(`img-${run}`, 'image/png', 1000)).status === 200, refused.data)
+await api('/admin/limits', { limits: null })
+check('повернення значень сервера', JSON.stringify((await api('/admin/limits')).data.limits) === JSON.stringify(before.defaults))
 
 console.log(failed ? `\nПровалено: ${failed}` : '\nУсе гаразд')
 process.exit(failed ? 1 : 0)

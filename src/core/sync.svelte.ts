@@ -141,7 +141,7 @@ export function hasSavedToken(): boolean {
 
 /** Зберігає адресу й ключ; пустий ключ означає «лишити попередній» */
 export function configureSync(url: string, token: string) {
-  quotaUntil = 0
+  resetQuota()
   const prev = readConfig()
   const cleanUrl = url.trim().replace(/\/+$/, '')
   const cleanToken = token.trim() || prev?.token || ''
@@ -156,7 +156,7 @@ export function configureSync(url: string, token: string) {
 }
 
 export function disableSync() {
-  quotaUntil = 0
+  resetQuota()
   writeConfig(null)
   sync.status = 'off'
   sync.error = ''
@@ -229,8 +229,17 @@ const QUOTA_RETRY = 5 * 60_000
 /** Коли знову спробувати; 0: місця вистачає */
 let quotaUntil = 0
 
+/** Файли, для виду яких немає місця: коли пробувати знову. Інші види й нотатки це не зупиняє */
+const heldFiles = new Map<string, number>()
+const fileKind = (type: string, encrypted: boolean) => (encrypted ? 'enc' : type.startsWith('image/') ? 'image' : type.startsWith('audio/') ? 'audio' : 'file')
+
+function resetQuota() {
+  quotaUntil = 0
+  heldFiles.clear()
+}
+
 function quotaFull() {
-  if (!quotaUntil) notify(tt('На сервері закінчилося місце. Нові зміни й файли лишаються на цьому пристрої та надішлються, коли місце з’явиться'))
+  if (!quotaUntil) notify(tt('На сервері закінчилося місце для нотаток. Нові зміни лишаються на цьому пристрої та надішлються, коли місце з’явиться'))
   quotaUntil = Date.now() + QUOTA_RETRY
 }
 
@@ -273,6 +282,7 @@ export async function syncNow(opts: SyncOptions = {}): Promise<void> {
     const tombstones = await db.getAll<{ id: string; kind: 'note' | 'collection' | 'file'; at: number }>('tombstones')
     // Поки місця немає, лише забираємо чуже й повідомляємо про видалення (вони місце звільняють)
     const hold = Date.now() < quotaUntil && !opts.verify
+    if (opts.verify) heldFiles.clear()
     const plain = {
       notes: hold ? [] : clone(app.notes.filter((n: Note) => !isLocalOnly(n) && n.updated > from)),
       collections: hold ? [] : clone(app.collections.filter((c) => stampOf(c) > from)),
@@ -867,10 +877,16 @@ export function markFilesDirty() {
 
 /** Надсилає на сервер картинки, яких там ще немає. Помилка мережі не страшна: спробуємо наступного разу */
 async function pushFiles(cfg: Config) {
-  if (!filesDirty || Date.now() < quotaUntil) return
+  if (!filesDirty) return
   const files = (await db.getAll<StoredFile>('files')).filter((f) => !f.synced)
   const k = e2e.status === 'on' ? cryptoKey() : null
+  let waiting = false
   for (const f of files) {
+    const kind = fileKind(f.type, !!k)
+    if (Date.now() < (heldFiles.get(kind) ?? 0)) {
+      waiting = true
+      continue
+    }
     let sent = 0
     try {
       const bytes = new Uint8Array(await f.blob.arrayBuffer())
@@ -878,11 +894,16 @@ async function pushFiles(cfg: Config) {
       const body = k ? { id: f.id, mime: ENC_MIME, data: await encryptFile(k, f.id, f.type, bytes) } : { id: f.id, mime: f.type, data: toB64(bytes) }
       sent = body.data.length
       await api(cfg.url, '/files/put', { token: cfg.token, body })
-      quotaUntil = 0
+      heldFiles.delete(kind)
     } catch (e) {
       const status = (e as { status?: number }).status
-      // 413 на файл дозволеного розміру означає, що закінчилося місце профілю: файл лишається в черзі
-      if (status === 413 && sent <= MAX_FILE_B64) return quotaFull()
+      // 413 на файл дозволеного розміру означає, що для його виду закінчилося місце: файл лишається в черзі
+      if (status === 413 && sent <= MAX_FILE_B64) {
+        if (!heldFiles.has(kind)) notify(tt('{reason}. Файл лишається на цьому пристрої та надішлеться, коли місце з’явиться', { reason: e instanceof Error ? e.message : '' }))
+        heldFiles.set(kind, Date.now() + QUOTA_RETRY)
+        waiting = true
+        continue
+      }
       // Сервер назавжди відмовив (завеликий чи не картинка): більше не пробуємо
       if (status !== 413 && status !== 415 && status !== 400) return
       // Старіший сервер ще не приймає звук чи файли: вони лишаються в черзі до його оновлення
@@ -890,7 +911,7 @@ async function pushFiles(cfg: Config) {
     }
     await db.putMany('files', [{ ...f, synced: true }])
   }
-  filesDirty = false
+  filesDirty = waiting
 }
 
 /** Завантажує картинку із сервера (якщо її ще немає на цьому пристрої) */
@@ -996,16 +1017,14 @@ export function serverRequest<T = unknown>(path: string, body?: unknown): Promis
 }
 
 export interface ServerUsage {
-  count: number
-  notes: number
-  images: number
-  audio: number
-  attached: number
-  encrypted: number
-  shared: number
-  /** 0: без обмеження */
+  /** count: кількість нотаток; решта в байтах */
+  used: { count: number; notes: number; images: number; files: number; audio: number; encrypted: number }
+  /** Ліміти за видами (байти; count: кількість нотаток), 0: без обмеження */
+  limits: { notes: number; images: number; files: number; audio: number; count: number }
+  /** Загальний ліміт профілю, якщо сервер його має */
   limitBytes: number
-  limitNotes: number
+  /** Розмір усієї бази: лише адміністратору */
+  database?: { size: number; limit: number }
 }
 
 /** Зайняте місце профілю; null, якщо синхронізацію не підключено */

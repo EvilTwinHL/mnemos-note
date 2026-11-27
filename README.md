@@ -51,7 +51,7 @@ Please read these before relying on the app:
 
 - **Push reminders depend on the phone.** The server sends them on the exact second, but delivery through Google/Apple and power saving can add a delay.
 - **The public server has no custom domain yet.** It runs on a `workers.dev` address, and Google's sign-in screen shows a warning because the app is not verified. A custom domain would fix both.
-- **The public server is free but limited:** 50 MB and 5,000 notes per profile. Your own server has no such limits.
+- **The public server is free but limited:** 50 MB per profile (notes 20, pictures 20, attached files 5, audio 5) and 5,000 notes. Your own server sets its own limits.
 - **End-to-end encryption is optional and has not been independently audited.** It is irreversible once enabled, and if you lose both the passphrase and the recovery key, the data cannot be restored. Share links stay readable by the server.
 - **The Windows installer is unsigned,** so SmartScreen warns on first run. The Linux build is not tested. There are no App Store / Google Play versions yet; on phones, install the PWA from the browser.
 - **Attached files are small:** up to 1 MB each. A note password does not encrypt them (nor pictures), and the JSON backup holds no pictures, recordings or files (use the backup “with media” for those).

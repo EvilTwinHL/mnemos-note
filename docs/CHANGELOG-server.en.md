@@ -7,7 +7,7 @@ Entries before 0.6.0 were restored retrospectively from the development history,
 ## 0.12.1 «Hyperion» · 27.11.2026
 ### Added
 - AI connector: MCP at /mcp and OAuth sign-in, an icon for AI programs and an activity log. Before updating your own server apply the migration worker/migrations/005-ai.sql.
-- /usage: storage used by the profile, by kind.
+- Per-profile limits by kind (notes, pictures, files, audio): LIMIT_*_MB variables, administrator overrides (/admin/limits); /usage reports use, limits and database size (DB_LIMIT_MB).
 
 ## 0.11.4 «Logos» · 26.11.2026
 The whole Logos release (0.11.0–0.11.4).

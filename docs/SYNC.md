@@ -15,7 +15,7 @@ Your own server: [SELF-HOSTING.md](SELF-HOSTING.md).
 ## Profiles and devices
 - Google sign-in ([GOOGLE-SETUP.md](GOOGLE-SETUP.md)). Each profile's data is separate; an administrator keeps the list of allowed e-mails or opens registration.
 - Every device has its own key (the server stores only a hash) and can be disconnected. A device can be added with a code or QR: [CONNECT-DEVICE.md](CONNECT-DEVICE.md).
-- The public server limits each profile (`QUOTA_MB`, `QUOTA_NOTES`). When it is full, rejected notes and files stay queued on the device and are retried every few minutes.
+- Each profile can be limited by kind: `LIMIT_NOTES_MB`, `LIMIT_IMAGES_MB`, `LIMIT_FILES_MB`, `LIMIT_AUDIO_MB`, `QUOTA_NOTES` (and `QUOTA_MB` for everything together); the administrator can change them in the app. A full kind does not stop the others; rejected notes and files stay queued on the device and are retried every few minutes. `DB_LIMIT_MB` lets the administrator see the size of the whole database.
 
 ## When it syncs
 - At start, when you return to the window, and when the internet comes back.

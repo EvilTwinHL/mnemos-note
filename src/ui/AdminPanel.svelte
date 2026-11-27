@@ -4,6 +4,7 @@
   import { onMount } from 'svelte'
   import { dateTime } from '../core/format'
   import { adminAllow, adminOpen, adminRole, adminState, adminUnallow, type AdminState } from '../core/sync.svelte'
+  import AdminLimits from './AdminLimits.svelte'
   import Icon from './Icon.svelte'
 
   // Адміністрування сервера: кому дозволено входити через Google, вільний вхід, ролі профілів.
@@ -75,6 +76,8 @@
       </div>
       <p class="hint">{tt('Людина входить тією поштою Google, яку ви додали. Вона отримує свій окремий профіль: нотатки різних профілів не змішуються.')}</p>
     </div>
+
+    <AdminLimits />
 
     <div class="grp">
       <span class="lb">{tt('Профілі на сервері')}</span>

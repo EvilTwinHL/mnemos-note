@@ -2,7 +2,7 @@
 ### Added
 - AI connector (a separate module, off): Claude, ChatGPT, Gemini and other MCP clients work with the notes opened to them. A switch for each right, folder choice, “AI access…” on a folder or note, an activity log (downloadable as CSV) and disconnecting programs. Needs server 0.12.0.
 - “With media (ZIP)” backup: pictures, recordings and attached files together with the notes, with names and extensions; restore with “Import files…”.
-- Server storage: how much is used and by what (Settings → Sync).
+- Server storage: use and limits by kind (Settings → Sync); the administrator sees the size of the whole database and changes limits in Administration. A full kind does not stop the others.
 ### Fixed
 - When the server ran out of space, rejected notes and files were treated as sent and never went again by themselves. They now wait on the device.
 - Folders restored from a JSON copy via “Import files…” are kept after a restart.
