@@ -1467,5 +1467,13 @@
  "Забагато посилань: вимкніть непотрібні": "Too many share links: turn off the ones you do not need",
  "Це повторювана подія. Перенести всю серію на {n} дн.?": "This event repeats. Move the whole series by {n} days?",
  "Перенести": "Move",
+ "Веб-кліпер": "Web clipper",
+ "кліпер закладка зберегти сторінку виділене clipper": "clipper bookmarklet save page selection",
+ "Перетягніть цю кнопку на панель закладок браузера": "Drag this button to your browser’s bookmarks bar",
+ "У Mnemos Note": "To Mnemos Note",
+ "Скопіювати код закладки": "Copy bookmark code",
+ "Зберігає виділений текст і адресу сторінки в нотатку. Перетягніть кнопку на панель закладок, а на будь-якій сторінці виділіть текст і натисніть цю закладку: відкриється «Швидка нотатка». Розширення не потрібне.": "Saves the selected text and the page address to a note. Drag the button to the bookmarks bar, then select text on any page and click that bookmark: “Quick note” opens. No extension needed.",
+ "Скопійовано. Створіть закладку й вставте це замість адреси.": "Copied. Create a bookmark and paste this in place of its address.",
+ "Не вдалося скопіювати": "Could not copy",
  "Перевищено ліміт обсягу на сервері. Нові зміни не зберігаються: видаліть непотрібне або зверніться до адміністратора": "The server storage limit is reached. New changes are not saved: delete something or contact the administrator"
 }

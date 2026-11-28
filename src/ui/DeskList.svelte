@@ -479,7 +479,7 @@
     font-size: 11px;
     line-height: 15px;
     margin-top: 1px;
-    opacity: 0.72;
+    opacity: 0.9;
   }
   .fd {
     display: inline-flex;

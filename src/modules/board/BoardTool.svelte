@@ -111,6 +111,9 @@
         const ids = new Set(descendantIds(c.id))
         out.push({ id: c.id, title: c.name, notes: boardNotes.filter((n) => ids.has(n.collectionId)).sort(byOrd) })
       }
+      // Порожній «Без стовпця» прихований, але під час перетягування з'являється, щоб картку було куди повернути.
+      // Стоїть у кінці: вставка на початку зсунула б картку з-під курсора й перервала перетягування
+      if (!direct.length && subs.length && drag) out.push({ id: boardId, title: tt('Без стовпця'), notes: [] })
     }
     return out
   })
