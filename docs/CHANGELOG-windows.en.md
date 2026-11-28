@@ -1,12 +1,10 @@
 ## 0.24.4 «Hyperion» · 28.11.2026 (web part 0.47.4)
-- The web clipper and fixes of web 0.47.4.
-
-## 0.24.3 «Hyperion» · 28.11.2026 (web part 0.47.3)
-The whole Hyperion release (0.24.0–0.24.3).
+The whole Hyperion release (0.24.0–0.24.4).
 ### Security
 - The security fixes of web 0.47.2; only the app’s own scripts run.
 ### Added
 - AI connector, backup with media, server storage and fixes; details in the web changelog.
+- The web clipper and fixes of web 0.47.4.
 ### Fixed
 - The diary, board and sync fixes of web 0.47.3.
 
