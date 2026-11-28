@@ -1,3 +1,6 @@
+## 0.24.4 «Hyperion» · 28.11.2026 (web part 0.47.4)
+- The web clipper and fixes of web 0.47.4.
+
 ## 0.24.3 «Hyperion» · 28.11.2026 (web part 0.47.3)
 The whole Hyperion release (0.24.0–0.24.3).
 ### Security

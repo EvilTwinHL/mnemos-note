@@ -1,3 +1,11 @@
+## 0.47.4 «Hyperion» · 28.11.2026
+### Added
+- Web clipper: a bookmark button saves the selected text and the page address to a note (Settings → Data).
+### Fixed
+- Dialogs take keyboard focus: Tab stays inside, and focus returns when the dialog closes.
+- Board: a card can go back to “No column” even when it is empty.
+- The note details line in the list is easier to read.
+
 ## 0.47.3 «Hyperion» · 28.11.2026
 The whole Hyperion release (0.47.0–0.47.3).
 ### Security
