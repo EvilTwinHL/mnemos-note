@@ -1,5 +1,6 @@
 // Злиття нотатки на сервері. Чиста функція без бази, тому її легко перевірити тестом.
 import { mergeStates } from '../../src/core/crdt-core'
+import { mergeDay, sameDay, type DayData } from '../../src/core/daymerge'
 import { pickTwin } from '../../src/core/daypage'
 
 export interface Entity {
@@ -22,6 +23,24 @@ export const stamp = (e: Entity): number => Number(e.updated ?? e.created ?? 0)
  * береться з новішої. Якщо хоч в одній немає (старий застосунок), діє «остання зміна перемагає».
  */
 export function mergeNote(stored: Entity, incoming: Entity): Entity | null {
+  return withDiary(stored, incoming, mergeBase(stored, incoming))
+}
+
+const diaryOf = (e: Entity) => (e.meta as { diary?: DayData } | undefined)?.diary
+
+/** Події, звички та прикріплене на сторінці дня зливаються по одному, хоч яка версія новіша */
+function withDiary(stored: Entity, incoming: Entity, result: Entity | null): Entity | null {
+  const mine = diaryOf(stored)
+  const theirs = diaryOf(incoming)
+  if (!mine || !theirs) return result
+  const newer = stamp(incoming) > stamp(stored)
+  const diary = mergeDay(newer ? theirs : mine, newer ? mine : theirs)
+  if (!result && sameDay(diary, mine)) return null
+  const winner = result ?? stored
+  return { ...winner, meta: { ...(winner.meta as object), diary }, updated: Math.max(stamp(winner), stamp(stored), stamp(incoming)) }
+}
+
+function mergeBase(stored: Entity, incoming: Entity): Entity | null {
   // Двійник сторінки дня: лишаємо справжню й записуємо її наново, щоб пристрій із двійником отримав її назад
   const twin = pickTwin(stored, incoming)
   if (twin) return { ...twin, updated: Math.max(stamp(stored), stamp(incoming)) + 1 }

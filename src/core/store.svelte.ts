@@ -8,6 +8,7 @@ import { hueFor } from './hues'
 import { activeProfileId } from './profiles'
 import { DGROUPS_ID, INBOX_ID, isLocalOnly, isSystemCollection, TAGS_ID, TEMPLATES_ID, type Collection, type Note, type View } from './types'
 import { pickTwin } from './daypage'
+import { mergeDay, sameDay, type DayData } from './daymerge'
 import { showDayTitle } from './daytitle'
 import { plainChars } from './markdown'
 
@@ -190,7 +191,8 @@ export function notify(message: string) {
 }
 
 function tombstone(id: string, kind: db.Tombstone['kind']) {
-  db.putMany('tombstones', [{ id, kind, at: Date.now() }]).catch(fail)
+  // Час сервера: інакше з неточним годинником видалення не дійшло б до інших пристроїв
+  db.putMany('tombstones', [{ id, kind, at: nowStamp() }]).catch(fail)
 }
 
 function fail(e: unknown) {
@@ -737,7 +739,7 @@ export function trashNote(id: string) {
   const note = app.notes.find((n) => n.id === id)
   if (!note) return
   note.deletedAt = Date.now()
-  note.updated = note.deletedAt
+  note.updated = nowStamp()
   persistNote(note, true)
   emit('note:trashed', note)
   closeTab(id)
@@ -1197,6 +1199,10 @@ export async function mergeRemote(remote: RemoteChanges, localTombstones: Map<st
     const local = notesById.get(r.id)
     if (local && isLocalOnly(local)) continue // нотатка лише на цьому пристрої: сервер її не змінює
     const twin = local && pickTwin(local, r)
+    // Сторінка дня: події, звички та прикріплене з обох версій (читаємо до того, як одна замінить іншу)
+    const mine = local && !twin ? ($state.snapshot(local.meta?.diary) as DayData | undefined) : undefined
+    const theirs = r.meta?.diary as DayData | undefined
+    const day = mine && theirs ? mergeDay(r.updated > local!.updated ? theirs : mine, r.updated > local!.updated ? mine : theirs) : undefined
     if (!local) {
       app.notes.push(r)
       putNotes.push(r)
@@ -1234,6 +1240,12 @@ export async function mergeRemote(remote: RemoteChanges, localTombstones: Map<st
       replaceInPlace(local, r)
       putNotes.push(local)
     }
+    if (local && day && !sameDay(day, local.meta.diary as DayData | undefined)) {
+      local.meta = { ...local.meta, diary: day }
+      if (!putNotes.includes(local)) putNotes.push(local)
+    }
+    // Тут є те, чого ще немає на сервері: надішлемо наступною синхронізацією
+    if (local && day && !sameDay(day, theirs)) local.updated = Math.max(local.updated, nowStamp(), r.updated + 1)
   }
   for (const c of conflicts) {
     const copy = createNote({
@@ -1304,6 +1316,11 @@ export async function mergeRemote(remote: RemoteChanges, localTombstones: Map<st
 
 export async function bulkPut(notes: Note[], collections: Collection[]) {
   for (const n of notes) n.meta ??= {}
+  // Нотатку, яку колись видалили назавжди, повертаємо як нову зміну: інакше сервер її не прийме
+  const gone = new Map((await db.getAll<db.Tombstone>('tombstones')).map((t) => [t.id, t.at]))
+  const back = [...notes, ...collections].filter((x) => gone.has(x.id))
+  for (const x of back) x.updated = Math.max(nowStamp(), gone.get(x.id)! + 1)
+  if (back.length) await db.removeMany('tombstones', back.map((x) => x.id))
   const colMap = new Map(app.collections.map((c) => [c.id, c]))
   for (const c of collections) {
     const existing = colMap.get(c.id)
@@ -1318,4 +1335,6 @@ export async function bulkPut(notes: Note[], collections: Collection[]) {
   }
   await db.putMany('collections', collections)
   await db.putMany('notes', notes)
+  // Дати імпортованого лишаються давніми, тож синхронізації треба сказати, що це ще не надіслане
+  emit('notes:imported')
 }

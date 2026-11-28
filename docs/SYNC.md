@@ -25,6 +25,7 @@ Your own server: [SELF-HOSTING.md](SELF-HOSTING.md).
 ## How it works
 - `POST /sync`: the device sends changed notes, folders and deletion records and receives everything that changed.
 - Note texts are merged with a CRDT (Yjs): edits from two devices are both kept. Other fields come from the newer version. The “updated” time is checked against the server clock.
+- Diary pages merge item by item (events, habits, mood, attached notes; `src/core/daymerge.ts`), so a change on one device does not erase another’s.
 - Deletions reach all devices.
 - Pictures and recordings travel separately (`/files/put`, `/files/get`). Profile settings: `/profile/sync`.
 - A “Share” link is a snapshot of a note (`/share/…`).

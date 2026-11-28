@@ -390,5 +390,7 @@
 "Підключити цей пристрій до сервера {host}? Нотатки з цього пристрою надішлються в профіль того, хто створив посилання. Погоджуйтесь, лише якщо ви самі щойно його створили.":"Connect this device to the server {host}? The notes on this device will be sent to the profile of whoever made the link. Agree only if you have just made it yourself.",
 "Підключити":"Connect",
 "Продовжуйте, лише якщо ви самі щойно натиснули вхід у застосунку. Інакше закрийте цю сторінку: сторонній отримав би доступ до всіх ваших нотаток.":"Continue only if you have just started signing in from the app yourself. Otherwise close this page: a stranger would get access to all your notes.",
-"Забагато посилань: вимкніть непотрібні":"Too many share links: turn off the ones you do not need"
+"Забагато посилань: вимкніть непотрібні":"Too many share links: turn off the ones you do not need",
+"Це повторювана подія. Перенести всю серію на {n} дн.?":"This event repeats. Move the whole series by {n} days?",
+"Перенести":"Move"
 }

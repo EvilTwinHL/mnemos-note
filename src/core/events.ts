@@ -9,6 +9,7 @@ export type AppEvent =
   | 'note:restored'
   | 'note:deleted'
   | 'collection:changed'
+  | 'notes:imported'
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type EventHandler = (payload?: any) => void
