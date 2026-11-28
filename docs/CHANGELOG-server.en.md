@@ -5,6 +5,7 @@ The server is versioned separately from the web version and the Windows app. Sig
 Entries before 0.6.0 were restored retrospectively from the development history, so no dates are given.
 
 ## 0.12.4 «Hyperion» · 28.11.2026
+The whole Hyperion release (0.12.0–0.12.4).
 ### Security
 - Limits count folders and share links; version history, the number of links and push subscriptions are bounded; other people’s attempts no longer block sign-in for everyone.
 - A stricter AI connector: sign-in returns only to known sign-in pages, external pictures in AI text become links, a removed user loses access, the diary stays closed in subfolders, attempts are limited per address.

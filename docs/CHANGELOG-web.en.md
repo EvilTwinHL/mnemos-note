@@ -1,4 +1,5 @@
 ## 0.47.3 «Hyperion» · 28.11.2026
+The whole Hyperion release (0.47.0–0.47.3).
 ### Security
 - Showing note text (share links, print, PDF) no longer lets crafted text run code in the app.
 - A device pairing link now asks for consent first; the Google sign-in is not passed to third-party servers.
