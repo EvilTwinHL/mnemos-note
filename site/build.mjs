@@ -1,6 +1,7 @@
 ﻿// Збирає статичний двомовний сайт у site/dist (Українська й English) із шаблону й словників нижче.
 // Запуск: node site/build.mjs   Перегляд: npx wrangler dev --config site/wrangler.jsonc  (або будь-який статичний сервер)
-import { cpSync, mkdirSync, rmSync, writeFileSync, existsSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
+import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync, existsSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -14,7 +15,13 @@ const CFG = {
   githubUrl: 'https://github.com/EvilTwinHL/mnemos-note', // коли з'явиться репозиторій, вкажіть адресу: з'являться кнопки GitHub
   winUrl: 'https://mnemos-note-app.mvoron.workers.dev/updates/Mnemos-Note-setup.exe', // інсталятор Windows: стала адреса, її оновлює scripts/publish-update.mjs
   siteUrl: '', // адреса сайту для канонічних посилань, коли буде відома
+  // true, поки репозиторій на GitHub недоступний стороннім: замість посилань на нього сайт роздає архів коду
+  // (вимога AGPL). Коли GitHub знову відкритий, поставте false і опублікуйте сайт ще раз.
+  sourceZip: true,
 }
+
+const VERSION = JSON.parse(readFileSync(join(root, '..', 'package.json'), 'utf8')).version
+const SOURCE_FILE = `mnemos-note-${VERSION}-source.zip`
 
 const T = {
   uk: {
@@ -28,6 +35,8 @@ const T = {
       p: 'Швидкий редактор, щоденник і теки. Усе зберігається на вашому пристрої та працює без інтернету, а синхронізація йде через ваш власний безкоштовний сервер.',
       open: 'Відкрити веб-версію',
       gh: 'Код на GitHub',
+      zip: 'Завантажити код (.zip)',
+      zipGuide: 'Покрокова інструкція є в архіві з кодом: docs/SELF-HOSTING.uk.md.',
       win: 'Завантажити для Windows',
       note: 'Встановлюється на iPhone й Android як застосунок, є версія для Windows.',
     },
@@ -78,6 +87,8 @@ const T = {
       p: 'A fast editor, a diary and folders. Everything lives on your device and works offline, while sync runs through your own free server.',
       open: 'Open the web app',
       gh: 'Code on GitHub',
+      zip: 'Download source code (.zip)',
+      zipGuide: 'A step-by-step guide is in the source archive: docs/SELF-HOSTING.md.',
       win: 'Download for Windows',
       note: 'Installs on iPhone and Android as an app; a Windows version is available.',
     },
@@ -124,7 +135,10 @@ const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;')
 function page(l) {
   const t = T[l]
   const other = l === 'uk' ? 'en' : 'uk'
-  const gh = CFG.githubUrl
+  const gh = CFG.sourceZip ? '' : CFG.githubUrl
+  const zip = CFG.sourceZip ? `../source/${SOURCE_FILE}` : ''
+  // Остання фраза опису посилається на репозиторій: з архівом замінюємо її
+  const hostText = zip ? `${t.selfhost.p.slice(0, t.selfhost.p.lastIndexOf('. ', t.selfhost.p.length - 2) + 2)}${t.hero.zipGuide}` : t.selfhost.p
   const sfx = l === 'en' ? '-en' : ''
   const guide = gh ? `${gh}/blob/main/docs/SELF-HOSTING${l === 'uk' ? '.uk' : ''}.md` : ''
   const canon = CFG.siteUrl ? `<link rel="canonical" href="${CFG.siteUrl}/${l}/">` : ''
@@ -167,6 +181,7 @@ ${canon}
     <a class="btn primary" href="${CFG.appUrl}">${t.hero.open}</a>
     <a class="btn" href="${CFG.winUrl}">${t.hero.win}</a>
     ${gh ? `<a class="btn" href="${gh}">${t.hero.gh}</a>` : ''}
+    ${zip ? `<a class="btn" href="${zip}" download>${t.hero.zip}</a>` : ''}
   </div>
   <p class="small">${t.hero.note}</p>
   <div class="shot hero-shot">
@@ -195,7 +210,7 @@ ${canon}
 <section id="selfhost">
   <div class="darkbox">
   <h2>${t.selfhost.h2}</h2>
-  <p class="sub">${t.selfhost.p}</p>
+  <p class="sub">${hostText}</p>
   <ol class="steps">${t.selfhost.steps.map((s) => `<li>${esc(s)}</li>`).join('')}</ol>
   ${guide ? `<div class="cta center"><a class="btn primary" href="${guide}">${t.selfhost.cta}</a></div>` : ''}
   </div>
@@ -220,6 +235,7 @@ ${canon}
 <footer>
   <span>${CFG.name} · ${t.foot.license}</span>
   <span>${t.foot.made} 🇺🇦</span>
+  ${zip ? `<a href="${zip}" download>${t.hero.zip}</a>` : ''}
   <a href="privacy/">${l === 'uk' ? 'Політика приватності' : 'Privacy policy'}</a>
   <a href="../${other}/">${other === 'uk' ? 'Українська' : 'English'}</a>
 </footer>
@@ -360,6 +376,11 @@ if (existsSync(fonts)) {
 }
 cpSync(join(root, '..', 'public', 'favicon.svg'), join(out, 'assets', 'favicon.svg'))
 writeFileSync(join(out, 'assets', 'site.css'), css)
+if (CFG.sourceZip) {
+  // Лише те, що є в git (HEAD): ключі, .dev.vars і local/ сюди не потрапляють. Незафіксовані зміни теж.
+  mkdirSync(join(out, 'source'), { recursive: true })
+  execFileSync('git', ['archive', '--format=zip', `--prefix=mnemos-note-${VERSION}/`, '-o', join(out, 'source', SOURCE_FILE), 'HEAD'], { cwd: join(root, '..') })
+}
 mkdirSync(join(out, 'uk', 'privacy'), { recursive: true })
 mkdirSync(join(out, 'en', 'privacy'), { recursive: true })
 writeFileSync(join(out, 'uk', 'privacy', 'index.html'), privacyPage('uk').replaceAll('../assets', '../../assets').replace('href="./"', 'href="../"'))
