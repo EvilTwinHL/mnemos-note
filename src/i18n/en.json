@@ -1465,5 +1465,7 @@
  "Підключити": "Connect",
  "Продовжуйте, лише якщо ви самі щойно натиснули вхід у застосунку. Інакше закрийте цю сторінку: сторонній отримав би доступ до всіх ваших нотаток.": "Continue only if you have just started signing in from the app yourself. Otherwise close this page: a stranger would get access to all your notes.",
  "Забагато посилань: вимкніть непотрібні": "Too many share links: turn off the ones you do not need",
+ "Це повторювана подія. Перенести всю серію на {n} дн.?": "This event repeats. Move the whole series by {n} days?",
+ "Перенести": "Move",
  "Перевищено ліміт обсягу на сервері. Нові зміни не зберігаються: видаліть непотрібне або зверніться до адміністратора": "The server storage limit is reached. New changes are not saved: delete something or contact the administrator"
 }

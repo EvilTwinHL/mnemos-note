@@ -60,6 +60,8 @@ interface Config {
   pulled: number
   /** Час (цього пристрою), з якого надсилати власні зміни */
   pushed: number
+  /** Росте з кожним запитом «надіслати все заново», щоб поточна синхронізація його не стерла */
+  repush?: number
   /** Різниця годинника сервера й цього пристрою, мс */
   skew?: number
 }
@@ -343,7 +345,7 @@ export async function syncNow(opts: SyncOptions = {}): Promise<void> {
       setSkew(newSkew)
       // Годинник змінився помітно: позначки часу зсунулись, тож надішлемо все ще раз (це безпечно)
       const moved = Math.abs(newSkew - prevSkew) > 2000
-      writeConfig({ ...now, pulled: Math.max(0, data.now - 5000), pushed: moved ? 0 : hold || reply.quota ? now.pushed : startedAt, skew: newSkew })
+      writeConfig({ ...now, pulled: Math.max(0, data.now - 5000), pushed: moved ? 0 : hold || reply.quota || now.repush !== cfg.repush ? now.pushed : startedAt, skew: newSkew })
       if (moved) queued = true
     }
     sync.status = 'idle'
@@ -428,6 +430,12 @@ export function startSync(): () => void {
     on('note:restored', () => schedule(500)),
     on('note:deleted', () => schedule(500)),
     on('collection:changed', () => schedule(800)),
+    on('notes:imported', () => {
+      // Надіслати все: серед імпортованого є нотатки з давніми датами
+      const cfg = readConfig()
+      if (cfg) writeConfig({ ...cfg, pushed: 0, repush: (cfg.repush ?? 0) + 1 })
+      schedule(800)
+    }),
     on('app:ready', () => {
       autoPairFromLink().finally(syncNow)
     }),

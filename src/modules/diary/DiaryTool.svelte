@@ -3,6 +3,7 @@
   import { untrack } from 'svelte'
   import { hueFor } from '../../core/hues'
   import { app, menuAt, noteTitle, notify, openNote, peekNote, updateNote } from '../../core/store.svelte'
+  import { confirmBox } from '../../core/ask.svelte'
   import { safely } from '../../core/menus'
   import { exportText } from '../../core/transfer'
   import EditorBody from '../../ui/EditorBody.svelte'
@@ -15,6 +16,7 @@
   import DayTracker from './DayTracker.svelte'
   import WeekReview from './WeekReview.svelte'
   import { diaryOpts } from './options.svelte'
+  import { addDays, diffDays } from './repeat'
   import { offerSetup } from './setup'
   import { sync } from '../../core/sync.svelte'
   import { ensureHeader } from './header'
@@ -246,16 +248,24 @@
 
   // ----- перетягування події на інший день -----
   function dragStart(e: DragEvent, o: Occ) {
-    e.dataTransfer?.setData('text/plain', JSON.stringify({ n: o.noteId, id: o.ev.id }))
+    e.dataTransfer?.setData('text/plain', JSON.stringify({ n: o.noteId, id: o.ev.id, iso: o.iso, from: o.sourceIso }))
     if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move'
   }
-  function dropOn(e: DragEvent, d: Date) {
+  async function dropOn(e: DragEvent, d: Date) {
     e.preventDefault()
     try {
-      const { n, id } = JSON.parse(e.dataTransfer?.getData('text/plain') ?? '{}') as { n?: string; id?: string }
+      const { n, id, iso: taken, from } = JSON.parse(e.dataTransfer?.getData('text/plain') ?? '{}') as { n?: string; id?: string; iso?: string; from?: string }
       const note = app.notes.find((x) => x.id === n)
       const ev = dayMeta(note).events.find((x) => x.id === id)
-      if (note && ev) moveEvent(note.id, ev, d)
+      if (!note || !ev) return
+      if (!ev.repeat || !taken || !from) return void moveEvent(note.id, ev, d)
+      // Повторювана подія: зсуваємо всю серію на стільки днів, на скільки перетягнули, а не починаємо її з нового дня
+      const delta = diffDays(parseIso(taken), d)
+      if (!delta || !(await confirmBox(tt('Це повторювана подія. Перенести всю серію на {n} дн.?', { n: delta > 0 ? `+${delta}` : delta }), { ok: tt('Перенести') }))) return
+      const moved = { ...ev }
+      if (moved.weekdays?.length) moved.weekdays = moved.weekdays.map((w) => (((w + delta) % 7) + 7) % 7).sort()
+      if (moved.until) moved.until = isoDay(addDays(parseIso(moved.until), delta))
+      moveEvent(note.id, moved, addDays(parseIso(from), delta))
     } catch {
       /* чуже перетягування */
     }

@@ -1,7 +1,9 @@
-## 0.24.2 «Hyperion» · 27.11.2026 (web part 0.47.2)
+## 0.24.3 «Hyperion» · 28.11.2026 (web part 0.47.3)
 ### Security
 - The security fixes of web 0.47.2; only the app’s own scripts run.
 - AI connector, backup with media, server storage and fixes; details in the web changelog.
+### Fixed
+- The diary, board and sync fixes of web 0.47.3.
 
 ## 0.23.19 «Chronos» · 26.11.2026 (web part 0.46.21)
 The whole Chronos release (0.23.0–0.23.19). Everything new in the web part is listed in its changelog.

@@ -1,5 +1,7 @@
 // Події й прикріплені нотатки щоденника. Усе зберігається в самій нотатці дня (meta.diary),
 // тож синхронізується між пристроями разом з нотаткою, а текст дня лишається вільним.
+import { nowStamp } from '../../core/clock'
+import { logDayChanges, type DayData } from '../../core/daymerge'
 import { showReminder } from '../../core/reminders'
 import { app, newId, openNote, updateNote } from '../../core/store.svelte'
 import type { Note } from '../../core/types'
@@ -178,8 +180,11 @@ export const eventsOn = (d: Date): Occ[] => eventsInRange(d, d).get(isoDay(d)) ?
 function writeMeta(noteId: string, fn: (m: DayMeta) => DayMeta) {
   const n = app.notes.find((x) => x.id === noteId)
   if (!n) return
-  const next = fn(JSON.parse(JSON.stringify(dayMeta(n))) as DayMeta)
-  updateNote(noteId, { meta: { ...n.meta, diary: next } })
+  const raw = (n.meta?.diary ?? {}) as object
+  const before = JSON.parse(JSON.stringify({ ...raw, ...dayMeta(n) })) as DayMeta
+  const next = fn(JSON.parse(JSON.stringify(before)) as DayMeta)
+  // Що й коли змінено: за цим пристрої зливають одну сторінку без втрат
+  updateNote(noteId, { meta: { ...n.meta, diary: logDayChanges(before as unknown as DayData, next as unknown as DayData, nowStamp()) } })
 }
 
 export const setMood = (noteId: string, mood: number | undefined) => writeMeta(noteId, (m) => ({ ...m, mood }))

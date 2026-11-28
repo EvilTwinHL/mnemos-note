@@ -1,4 +1,4 @@
-## 0.47.2 «Hyperion» · 27.11.2026
+## 0.47.3 «Hyperion» · 28.11.2026
 ### Security
 - Showing note text (share links, print, PDF) no longer lets crafted text run code in the app.
 - A device pairing link now asks for consent first; the Google sign-in is not passed to third-party servers.
@@ -8,6 +8,11 @@
 - “With media (ZIP)” backup: pictures, recordings and attached files together with the notes, with names and extensions; restore with “Import files…”.
 - Server storage: use and limits by kind (Settings → Sync); the administrator sees the size of the whole database and changes limits in Administration. A full kind does not stop the others.
 ### Fixed
+- Diary: changes to one page on two devices no longer erase events, habits, mood or attached notes.
+- Imported and restored notes with old dates now reach the server and other devices.
+- Trash and deletions sync even when the device clock is wrong.
+- Board: a card can go back to “No column”, dragging with a filter drops it in the right place, and your columns exist on all devices.
+- Dragging a repeating event moves the whole series (after asking) instead of restarting it.
 - When the server ran out of space, rejected notes and files were treated as sent and never went again by themselves. They now wait on the device.
 - Folders restored from a JSON copy via “Import files…” are kept after a restart.
 - The lines at the bottom of the sidebar and the note list are on the same level.

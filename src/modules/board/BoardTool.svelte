@@ -2,6 +2,7 @@
   import { confirmBox, promptBox } from '../../core/ask.svelte'
   import { tt, LOCALE } from '../../core/i18n'
   import { onMount } from 'svelte'
+  import { touchPref } from '../../core/prefs.svelte'
   import { remindOf } from '../../core/reminders'
   import {
     app,
@@ -62,6 +63,7 @@
   function save() {
     try {
       localStorage.setItem(KEY, JSON.stringify({ boardId, cfgs: $state.snapshot(cfgs) }))
+      touchPref('settings.boards')
     } catch {
       /* ігноруємо */
     }
@@ -137,7 +139,9 @@
     const at = dest.notes.findIndex((n) => n.id === noteId)
     const pos = Math.max(0, Math.min(list.length, at >= 0 && at < idx ? idx - 1 : idx))
     list.splice(pos, 0, note)
-    if (mode === 'folders' && note.collectionId !== colId && !descendantIds(colId).includes(note.collectionId)) setNoteCollection(noteId, colId)
+    // «Без стовпця» це сама тека дошки: її підтеки сюди не рахуються
+    const there = colId === boardId ? note.collectionId === boardId : descendantIds(colId).includes(note.collectionId)
+    if (mode === 'folders' && !there) setNoteCollection(noteId, colId)
     list.forEach((n, i) => {
       const m = meta(n)
       const status = mode === 'status' && n.id === noteId ? colId : m.status
@@ -163,7 +167,12 @@
     if (!over || over.col !== colId) over = { col: colId, idx: len }
   }
   function drop() {
-    if (drag && over) move(drag, over.col, over.idx)
+    if (drag && over) {
+      // Позиція рахувалась серед видимих карток: з увімкненим фільтром переводимо її в позицію серед усіх
+      const all = columns.find((c) => c.id === over!.col)?.notes ?? []
+      const target = all.filter(visible)[over.idx]
+      move(drag, over.col, target ? all.indexOf(target) : all.length)
+    }
     drag = null
     over = null
   }
