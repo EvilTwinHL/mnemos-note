@@ -1,9 +1,5 @@
 ## 0.47.5 «Hyperion» · 29.11.2026
-### Added
-- Search inside attached files: PDF, Word (.docx) and text files (.txt, .md, .csv, .json). Files are read on the device; scans without text and password-protected PDFs are not searched.
-
-## 0.47.4 «Hyperion» · 28.11.2026
-The whole Hyperion release (0.47.0–0.47.4).
+The whole Hyperion release (0.47.0–0.47.5).
 ### Security
 - Showing note text (share links, print, PDF) no longer lets crafted text run code in the app.
 - A device pairing link now asks for consent first; the Google sign-in is not passed to third-party servers.
@@ -13,6 +9,7 @@ The whole Hyperion release (0.47.0–0.47.4).
 - “With media (ZIP)” backup: pictures, recordings and attached files together with the notes, with names and extensions; restore with “Import files…”.
 - Server storage: use and limits by kind (Settings → Sync); the administrator sees the size of the whole database and changes limits in Administration. A full kind does not stop the others.
 - Web clipper: a bookmark button saves the selected text and the page address to a note (Settings → Data).
+- Search inside attached files: PDF, Word (.docx) and text files (.txt, .md, .csv, .json). Files are read on the device; scans without text and password-protected PDFs are not searched.
 ### Fixed
 - Diary: changes to one page on two devices no longer erase events, habits, mood or attached notes.
 - Imported and restored notes with old dates now reach the server and other devices.

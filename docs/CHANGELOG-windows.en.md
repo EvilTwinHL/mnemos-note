@@ -1,14 +1,11 @@
 ## 0.24.5 «Hyperion» · 29.11.2026 (web part 0.47.5)
-### Added
-- Search inside attached PDF, Word and text files (from web 0.47.5).
-
-## 0.24.4 «Hyperion» · 28.11.2026 (web part 0.47.4)
-The whole Hyperion release (0.24.0–0.24.4).
+The whole Hyperion release (0.24.0–0.24.5).
 ### Security
 - The security fixes of web 0.47.2; only the app’s own scripts run.
 ### Added
 - AI connector, backup with media, server storage and fixes; details in the web changelog.
 - The web clipper and fixes of web 0.47.4.
+- Search inside attached PDF, Word and text files (from web 0.47.5).
 ### Fixed
 - The diary, board and sync fixes of web 0.47.3.
 
