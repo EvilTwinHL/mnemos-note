@@ -18,6 +18,7 @@ const CFG = {
   // true, поки репозиторій на GitHub недоступний стороннім: замість посилань на нього сайт роздає архів коду
   // (вимога AGPL). Коли GitHub знову відкритий, поставте false і опублікуйте сайт ще раз.
   sourceZip: true,
+  contactEmail: 'ij.tichy@proton.me', // пошта проєкту для запитів на сторінці приватності
 }
 
 const VERSION = JSON.parse(readFileSync(join(root, '..', 'package.json'), 'utf8')).version
@@ -331,9 +332,9 @@ const PRIVACY = {
       ['Де зберігаються', 'Нотатки лежать у базі Cloudflare D1 і в самому вашому пристрої. За замовчуванням вони зберігаються на сервері у відкритому вигляді, але ви можете ввімкнути наскрізне шифрування (Налаштування → Профіль → Шифрування): тоді на сервері лежить лише шифртекст, а ключ є тільки на ваших пристроях. Окремі нотатки можна захистити паролем: тоді на сервері лежить лише шифртекст.'],
       ['Конектор ШІ', 'За замовчуванням вимкнений. Якщо ви його ввімкнете й підключите програму (наприклад, Claude чи ChatGPT), вона зможе читати теки й нотатки, які ви їй відкрили, і робити лише те, що ви дозволили. Усе прочитане нею передається компанії, чий це ШІ, і далі діють її правила приватності. Ми зберігаємо перелік підключених програм, хеші їхніх ключів і журнал дій (яка програма, коли, що зробила; серед іншого пошукові слова та назву створеної нотатки), без текстів нотаток. Програму можна відключити будь-коли. Нотатки під паролем і в кошику ШІ не бачить; із наскрізним шифруванням конектор не працює.'],
       ['Ліміти', 'Для кожного профілю: нотатки 20 МБ, картинки 20 МБ, прикріплені файли 5 МБ, аудіозаписи 5 МБ, до 5000 нотаток.'],
-      ['Видалення', 'Ви можете в будь-який час вилучити свої нотатки в застосунку або видалити профіль, написавши запит у розділі Issues репозиторію проєкту. Профіль і всі його дані буде видалено з сервера.'],
+      ['Видалення', `Ви можете в будь-який час вилучити свої нотатки в застосунку або видалити профіль, написавши на ${CFG.contactEmail} з адреси, під якою входите. Профіль і всі його дані буде видалено з сервера.`],
       ['Власний сервер', 'Якщо ви розгорнули власний сервер за інструкцією, ваші дані лежать лише у вашому акаунті Cloudflare, і ми їх не бачимо.'],
-      ['Зв\'язок', 'Питання та запити: розділ Issues репозиторію проєкту.'],
+      ['Зв\'язок', `Питання та запити: ${CFG.contactEmail}${CFG.sourceZip ? '' : ' або розділ Issues репозиторію проєкту'}.`],
     ],
   },
   en: {
@@ -346,22 +347,22 @@ const PRIVACY = {
       ['Where it is stored', 'Notes are kept in a Cloudflare D1 database and on your own device. By default they are stored on the server in readable form, but you can turn on end-to-end encryption (Settings → Profile → Encryption): then the server holds only ciphertext and the key exists only on your devices. You can protect individual notes with a password: then the server keeps only ciphertext.'],
       ['AI connector', 'Off by default. If you turn it on and connect a program (for example Claude or ChatGPT), it can read the folders and notes you opened to it and do only what you allowed. Everything it reads is passed to the company that runs that AI, and its privacy terms apply from there. We store the list of connected programs, hashes of their keys and an activity log (which program, when, what it did; including search words and the title of a created note), without note texts. You can disconnect a program at any time. The AI cannot see password-protected or trashed notes; the connector does not work with end-to-end encryption.'],
       ['Limits', 'Per profile: notes 20 MB, pictures 20 MB, attached files 5 MB, voice recordings 5 MB, up to 5000 notes.'],
-      ['Deletion', 'You can remove your notes in the app at any time, or have your profile deleted by opening a request in the Issues section of the project repository. The profile and all its data will be removed from the server.'],
+      ['Deletion', `You can remove your notes in the app at any time, or have your profile deleted by writing to ${CFG.contactEmail} from the address you sign in with. The profile and all its data will be removed from the server.`],
       ['Your own server', 'If you deployed your own server using the guide, your data lives only in your Cloudflare account and we cannot see it.'],
-      ['Contact', 'Questions and requests: the Issues section of the project repository.'],
+      ['Contact', `Questions and requests: ${CFG.contactEmail}${CFG.sourceZip ? '' : ' or the Issues section of the project repository'}.`],
     ],
   },
 }
 
 function privacyPage(l) {
   const p = PRIVACY[l]
-  const gh = CFG.githubUrl ? `<p class="small"><a href="${CFG.githubUrl}/issues">${CFG.githubUrl}/issues</a></p>` : ''
+  const gh = CFG.githubUrl && !CFG.sourceZip ? `<p class="small"><a href="${CFG.githubUrl}/issues">${CFG.githubUrl}/issues</a></p>` : ''
   return `<!doctype html>
 <html lang="${l}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(p.title)}</title>
 <meta name="color-scheme" content="light dark"><link rel="icon" href="../assets/favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="../assets/site.css"></head>
 <body><header class="nav"><a class="brand" href="./"><img src="../assets/favicon.svg" alt="" width="28" height="28"><span>${CFG.name}</span></a></header>
 <main><section style="max-width:760px;margin:0 auto"><h1 style="max-width:none">${esc(p.h1)}</h1>
-${p.body.map(([h, t]) => `<h3>${esc(h)}</h3><p>${esc(t)}</p>`).join('\n')}${gh}</section></main></body></html>
+${p.body.map(([h, t]) => `<h3>${esc(h)}</h3><p>${esc(t).replaceAll(CFG.contactEmail, `<a href="mailto:${CFG.contactEmail}">${CFG.contactEmail}</a>`)}</p>`).join('\n')}${gh}</section></main></body></html>
 `
 }
 rmSync(out, { recursive: true, force: true })
