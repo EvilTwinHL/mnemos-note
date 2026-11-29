@@ -1,3 +1,9 @@
+## 0.47.8 «Hyperion» · 29.11.2026
+### Added
+- A sign-in reminder: when you have been signed out, settings are not syncing without a profile, or sync is off.
+### Fixed
+- A device connected with a code or link now signs into the profile, so settings (diary, theme, modules) sync.
+
 ## 0.47.7 «Hyperion» · 29.11.2026
 The whole Hyperion release (0.47.0–0.47.7).
 ### Security

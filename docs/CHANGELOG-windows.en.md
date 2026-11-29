@@ -1,3 +1,7 @@
+## 0.24.8 «Hyperion» · 29.11.2026 (web part 0.47.8)
+### Added
+- The sign-in reminder and the pairing-code fix (from web 0.47.8).
+
 ## 0.24.7 «Hyperion» · 29.11.2026 (web part 0.47.7)
 The whole Hyperion release (0.24.0–0.24.7).
 ### Security
