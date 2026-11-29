@@ -1,9 +1,5 @@
 ## 0.24.8 «Hyperion» · 29.11.2026 (web part 0.47.8)
-### Added
-- The sign-in reminder and the pairing-code fix (from web 0.47.8).
-
-## 0.24.7 «Hyperion» · 29.11.2026 (web part 0.47.7)
-The whole Hyperion release (0.24.0–0.24.7).
+The whole Hyperion release (0.24.0–0.24.8).
 ### Security
 - The security fixes of web 0.47.2; only the app’s own scripts run.
 ### Added
@@ -11,6 +7,7 @@ The whole Hyperion release (0.24.0–0.24.7).
 - The web clipper and fixes of web 0.47.4.
 - Search inside attached PDF, Word and text files (from web 0.47.5).
 - Document scanning from a photo: the sheet is straightened by its corners (from web 0.47.7).
+- The sign-in reminder and the pairing-code fix (from web 0.47.8).
 ### Fixed
 - The diary, board and sync fixes of web 0.47.3.
 

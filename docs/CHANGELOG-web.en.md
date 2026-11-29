@@ -1,11 +1,5 @@
 ## 0.47.8 «Hyperion» · 29.11.2026
-### Added
-- A sign-in reminder: when you have been signed out, settings are not syncing without a profile, or sync is off.
-### Fixed
-- A device connected with a code or link now signs into the profile, so settings (diary, theme, modules) sync.
-
-## 0.47.7 «Hyperion» · 29.11.2026
-The whole Hyperion release (0.47.0–0.47.7).
+The whole Hyperion release (0.47.0–0.47.8).
 ### Security
 - Showing note text (share links, print, PDF) no longer lets crafted text run code in the app.
 - A device pairing link now asks for consent first; the Google sign-in is not passed to third-party servers.
@@ -17,6 +11,7 @@ The whole Hyperion release (0.47.0–0.47.7).
 - Web clipper: a bookmark button saves the selected text and the page address to a note (Settings → Data).
 - Search inside attached files: PDF, Word (.docx) and text files (.txt, .md, .csv, .json). Files are read on the device; scans without text and password-protected PDFs are not searched.
 - Document scanning: photograph a sheet, set its four corners, and a straightened black-and-white or colour picture goes into the note (phone: More → Scan a document…).
+- A sign-in reminder: when you have been signed out, settings are not syncing without a profile, or sync is off.
 ### Fixed
 - Diary: changes to one page on two devices no longer erase events, habits, mood or attached notes.
 - Imported and restored notes with old dates now reach the server and other devices.
@@ -28,6 +23,7 @@ The whole Hyperion release (0.47.0–0.47.7).
 - The lines at the bottom of the sidebar and the note list are on the same level.
 - Dialogs take keyboard focus: Tab stays inside, and focus returns when the dialog closes.
 - The note details line in the list is easier to read.
+- A device connected with a code or link now signs into the profile, so settings (diary, theme, modules) sync.
 
 ## 0.46.21 «Chronos» · 26.11.2026
 The whole Chronos release (0.46.0–0.46.21).
