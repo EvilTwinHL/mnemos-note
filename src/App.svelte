@@ -47,6 +47,7 @@
   import TitleBar from './ui/TitleBar.svelte'
   import Tooltips from './ui/Tooltips.svelte'
   import UpdateBanner from './ui/UpdateBanner.svelte'
+  import LoginBanner from './ui/LoginBanner.svelte'
   import { startReminders } from './core/reminders'
   import { startTrashCleanup } from './core/trash.svelte'
   import { startBackups } from './core/backup'
@@ -221,6 +222,7 @@
     {#if app.phone}<SyncBadge />{/if}
     <Tooltips />
     <UpdateBanner />
+    <LoginBanner />
   {:else}
     <div class="skel" aria-label={tt('Завантаження')}>
       <div class="sk t"></div>

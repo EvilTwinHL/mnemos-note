@@ -1,4 +1,11 @@
 {
+  "Вхід у профіль злетів": "You have been signed out",
+  "Синхронізація зупинилась, нотатки на пристрої збережені. Увійдіть знову.": "Sync has stopped; the notes on this device are safe. Sign in again.",
+  "Налаштування не синхронізуються": "Settings are not syncing",
+  "Увійдіть через Google, щоб щоденник, тема й модулі були однакові на всіх пристроях.": "Sign in with Google so the diary, theme and modules match on all your devices.",
+  "Синхронізацію не ввімкнено": "Sync is not on",
+  "Увійдіть через Google, щоб нотатки й налаштування були на всіх ваших пристроях.": "Sign in with Google to have your notes and settings on all your devices.",
+  "Не нагадувати": "Don’t remind me",
 "Мова":"Language",
 "Застосунок перезавантажиться після зміни мови.":"The app will reload after the language is changed.",
 "[картинка]":"[image]",

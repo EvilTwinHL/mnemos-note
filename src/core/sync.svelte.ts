@@ -158,7 +158,28 @@ export function configureSync(url: string, token: string) {
   refreshState()
 }
 
+/** «Не нагадувати про вхід»: ставиться й тоді, коли людина сама вимкнула синхронізацію чи вийшла */
+const HINT_KEY = 'mynote.loginhint'
+
+export function loginHintOff(): boolean {
+  try {
+    return localStorage.getItem(HINT_KEY) === 'off'
+  } catch {
+    return false
+  }
+}
+
+export function setLoginHintOff(off: boolean) {
+  try {
+    if (off) localStorage.setItem(HINT_KEY, 'off')
+    else localStorage.removeItem(HINT_KEY)
+  } catch {
+    /* сховище може бути недоступним */
+  }
+}
+
 export function disableSync() {
+  setLoginHintOff(true)
   resetQuota()
   writeConfig(null)
   sync.status = 'off'
@@ -511,6 +532,14 @@ export async function createPairing(): Promise<{ code: string; expires: number; 
 /** Обмінює код на ключ пристрою й вмикає синхронізацію */
 export async function claimPairing(code: string, url = DEFAULT_URL): Promise<void> {
   const res = await api<{ token: string }>(url, '/pair/claim', { body: { code, name: deviceName() } })
+  // Разом із доступом до нотаток відкриваємо профіль того, хто створив код: без цього не синхронізуються налаштування
+  let me: { user: LoginResult['user'] | null; prefs: Record<string, Pref> } | null = null
+  try {
+    me = await api(url, '/me', { token: res.token, method: 'GET' })
+  } catch {
+    /* код уже використано: підключаємо хоча б синхронізацію, увійти можна пізніше */
+  }
+  if (me?.user) return adoptLogin(url, { token: res.token, user: me.user, prefs: me.prefs })
   configureSync(url, res.token)
   await syncNow()
 }
@@ -745,6 +774,7 @@ async function localizePhoto(): Promise<void> {
 
 /** Вихід із профілю: ключ забуваємо, локальна база профілю лишається на пристрої, відкривається гостьова */
 export function signOut() {
+  setLoginHintOff(true)
   writeConfig(null)
   activate(null)
   location.reload()
