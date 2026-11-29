@@ -1,6 +1,7 @@
 ﻿// Збирає статичний двомовний сайт у site/dist (Українська й English) із шаблону й словників нижче.
 // Запуск: node site/build.mjs   Перегляд: npx wrangler dev --config site/wrangler.jsonc  (або будь-який статичний сервер)
-import { cpSync, mkdirSync, rmSync, writeFileSync, existsSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
+import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync, existsSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -14,7 +15,14 @@ const CFG = {
   githubUrl: 'https://github.com/EvilTwinHL/mnemos-note', // коли з'явиться репозиторій, вкажіть адресу: з'являться кнопки GitHub
   winUrl: 'https://mnemos-note-app.mvoron.workers.dev/updates/Mnemos-Note-setup.exe', // інсталятор Windows: стала адреса, її оновлює scripts/publish-update.mjs
   siteUrl: '', // адреса сайту для канонічних посилань, коли буде відома
+  // true, поки репозиторій на GitHub недоступний стороннім: замість посилань на нього сайт роздає архів коду
+  // (вимога AGPL). Коли GitHub знову відкритий, поставте false і опублікуйте сайт ще раз.
+  sourceZip: false,
+  contactEmail: 'ij.tichy@proton.me', // пошта проєкту для запитів на сторінці приватності
 }
+
+const VERSION = JSON.parse(readFileSync(join(root, '..', 'package.json'), 'utf8')).version
+const SOURCE_FILE = `mnemos-note-${VERSION}-source.zip`
 
 const T = {
   uk: {
@@ -28,6 +36,8 @@ const T = {
       p: 'Швидкий редактор, щоденник і теки. Усе зберігається на вашому пристрої та працює без інтернету, а синхронізація йде через ваш власний безкоштовний сервер.',
       open: 'Відкрити веб-версію',
       gh: 'Код на GitHub',
+      zip: 'Завантажити код (.zip)',
+      zipGuide: 'Покрокова інструкція є в архіві з кодом: docs/SELF-HOSTING.uk.md.',
       win: 'Завантажити для Windows',
       note: 'Встановлюється на iPhone й Android як застосунок, є версія для Windows.',
     },
@@ -78,6 +88,8 @@ const T = {
       p: 'A fast editor, a diary and folders. Everything lives on your device and works offline, while sync runs through your own free server.',
       open: 'Open the web app',
       gh: 'Code on GitHub',
+      zip: 'Download source code (.zip)',
+      zipGuide: 'A step-by-step guide is in the source archive: docs/SELF-HOSTING.md.',
       win: 'Download for Windows',
       note: 'Installs on iPhone and Android as an app; a Windows version is available.',
     },
@@ -124,7 +136,10 @@ const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;')
 function page(l) {
   const t = T[l]
   const other = l === 'uk' ? 'en' : 'uk'
-  const gh = CFG.githubUrl
+  const gh = CFG.sourceZip ? '' : CFG.githubUrl
+  const zip = CFG.sourceZip ? `../source/${SOURCE_FILE}` : ''
+  // Остання фраза опису посилається на репозиторій: з архівом замінюємо її
+  const hostText = zip ? `${t.selfhost.p.slice(0, t.selfhost.p.lastIndexOf('. ', t.selfhost.p.length - 2) + 2)}${t.hero.zipGuide}` : t.selfhost.p
   const sfx = l === 'en' ? '-en' : ''
   const guide = gh ? `${gh}/blob/main/docs/SELF-HOSTING${l === 'uk' ? '.uk' : ''}.md` : ''
   const canon = CFG.siteUrl ? `<link rel="canonical" href="${CFG.siteUrl}/${l}/">` : ''
@@ -167,6 +182,7 @@ ${canon}
     <a class="btn primary" href="${CFG.appUrl}">${t.hero.open}</a>
     <a class="btn" href="${CFG.winUrl}">${t.hero.win}</a>
     ${gh ? `<a class="btn" href="${gh}">${t.hero.gh}</a>` : ''}
+    ${zip ? `<a class="btn" href="${zip}" download>${t.hero.zip}</a>` : ''}
   </div>
   <p class="small">${t.hero.note}</p>
   <div class="shot hero-shot">
@@ -195,7 +211,7 @@ ${canon}
 <section id="selfhost">
   <div class="darkbox">
   <h2>${t.selfhost.h2}</h2>
-  <p class="sub">${t.selfhost.p}</p>
+  <p class="sub">${hostText}</p>
   <ol class="steps">${t.selfhost.steps.map((s) => `<li>${esc(s)}</li>`).join('')}</ol>
   ${guide ? `<div class="cta center"><a class="btn primary" href="${guide}">${t.selfhost.cta}</a></div>` : ''}
   </div>
@@ -220,6 +236,7 @@ ${canon}
 <footer>
   <span>${CFG.name} · ${t.foot.license}</span>
   <span>${t.foot.made} 🇺🇦</span>
+  ${zip ? `<a href="${zip}" download>${t.hero.zip}</a>` : ''}
   <a href="privacy/">${l === 'uk' ? 'Політика приватності' : 'Privacy policy'}</a>
   <a href="../${other}/">${other === 'uk' ? 'Українська' : 'English'}</a>
 </footer>
@@ -315,9 +332,9 @@ const PRIVACY = {
       ['Де зберігаються', 'Нотатки лежать у базі Cloudflare D1 і в самому вашому пристрої. За замовчуванням вони зберігаються на сервері у відкритому вигляді, але ви можете ввімкнути наскрізне шифрування (Налаштування → Профіль → Шифрування): тоді на сервері лежить лише шифртекст, а ключ є тільки на ваших пристроях. Окремі нотатки можна захистити паролем: тоді на сервері лежить лише шифртекст.'],
       ['Конектор ШІ', 'За замовчуванням вимкнений. Якщо ви його ввімкнете й підключите програму (наприклад, Claude чи ChatGPT), вона зможе читати теки й нотатки, які ви їй відкрили, і робити лише те, що ви дозволили. Усе прочитане нею передається компанії, чий це ШІ, і далі діють її правила приватності. Ми зберігаємо перелік підключених програм, хеші їхніх ключів і журнал дій (яка програма, коли, що зробила; серед іншого пошукові слова та назву створеної нотатки), без текстів нотаток. Програму можна відключити будь-коли. Нотатки під паролем і в кошику ШІ не бачить; із наскрізним шифруванням конектор не працює.'],
       ['Ліміти', 'Для кожного профілю: нотатки 20 МБ, картинки 20 МБ, прикріплені файли 5 МБ, аудіозаписи 5 МБ, до 5000 нотаток.'],
-      ['Видалення', 'Ви можете в будь-який час вилучити свої нотатки в застосунку або видалити профіль, написавши запит у розділі Issues репозиторію проєкту. Профіль і всі його дані буде видалено з сервера.'],
+      ['Видалення', `Ви можете в будь-який час вилучити свої нотатки в застосунку або видалити профіль, написавши на ${CFG.contactEmail} з адреси, під якою входите. Профіль і всі його дані буде видалено з сервера.`],
       ['Власний сервер', 'Якщо ви розгорнули власний сервер за інструкцією, ваші дані лежать лише у вашому акаунті Cloudflare, і ми їх не бачимо.'],
-      ['Зв\'язок', 'Питання та запити: розділ Issues репозиторію проєкту.'],
+      ['Зв\'язок', `Питання та запити: ${CFG.contactEmail}${CFG.sourceZip ? '' : ' або розділ Issues репозиторію проєкту'}.`],
     ],
   },
   en: {
@@ -330,22 +347,22 @@ const PRIVACY = {
       ['Where it is stored', 'Notes are kept in a Cloudflare D1 database and on your own device. By default they are stored on the server in readable form, but you can turn on end-to-end encryption (Settings → Profile → Encryption): then the server holds only ciphertext and the key exists only on your devices. You can protect individual notes with a password: then the server keeps only ciphertext.'],
       ['AI connector', 'Off by default. If you turn it on and connect a program (for example Claude or ChatGPT), it can read the folders and notes you opened to it and do only what you allowed. Everything it reads is passed to the company that runs that AI, and its privacy terms apply from there. We store the list of connected programs, hashes of their keys and an activity log (which program, when, what it did; including search words and the title of a created note), without note texts. You can disconnect a program at any time. The AI cannot see password-protected or trashed notes; the connector does not work with end-to-end encryption.'],
       ['Limits', 'Per profile: notes 20 MB, pictures 20 MB, attached files 5 MB, voice recordings 5 MB, up to 5000 notes.'],
-      ['Deletion', 'You can remove your notes in the app at any time, or have your profile deleted by opening a request in the Issues section of the project repository. The profile and all its data will be removed from the server.'],
+      ['Deletion', `You can remove your notes in the app at any time, or have your profile deleted by writing to ${CFG.contactEmail} from the address you sign in with. The profile and all its data will be removed from the server.`],
       ['Your own server', 'If you deployed your own server using the guide, your data lives only in your Cloudflare account and we cannot see it.'],
-      ['Contact', 'Questions and requests: the Issues section of the project repository.'],
+      ['Contact', `Questions and requests: ${CFG.contactEmail}${CFG.sourceZip ? '' : ' or the Issues section of the project repository'}.`],
     ],
   },
 }
 
 function privacyPage(l) {
   const p = PRIVACY[l]
-  const gh = CFG.githubUrl ? `<p class="small"><a href="${CFG.githubUrl}/issues">${CFG.githubUrl}/issues</a></p>` : ''
+  const gh = CFG.githubUrl && !CFG.sourceZip ? `<p class="small"><a href="${CFG.githubUrl}/issues">${CFG.githubUrl}/issues</a></p>` : ''
   return `<!doctype html>
 <html lang="${l}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(p.title)}</title>
 <meta name="color-scheme" content="light dark"><link rel="icon" href="../assets/favicon.svg" type="image/svg+xml"><link rel="stylesheet" href="../assets/site.css"></head>
 <body><header class="nav"><a class="brand" href="./"><img src="../assets/favicon.svg" alt="" width="28" height="28"><span>${CFG.name}</span></a></header>
 <main><section style="max-width:760px;margin:0 auto"><h1 style="max-width:none">${esc(p.h1)}</h1>
-${p.body.map(([h, t]) => `<h3>${esc(h)}</h3><p>${esc(t)}</p>`).join('\n')}${gh}</section></main></body></html>
+${p.body.map(([h, t]) => `<h3>${esc(h)}</h3><p>${esc(t).replaceAll(CFG.contactEmail, `<a href="mailto:${CFG.contactEmail}">${CFG.contactEmail}</a>`)}</p>`).join('\n')}${gh}</section></main></body></html>
 `
 }
 rmSync(out, { recursive: true, force: true })
@@ -360,6 +377,11 @@ if (existsSync(fonts)) {
 }
 cpSync(join(root, '..', 'public', 'favicon.svg'), join(out, 'assets', 'favicon.svg'))
 writeFileSync(join(out, 'assets', 'site.css'), css)
+if (CFG.sourceZip) {
+  // Лише те, що є в git (HEAD): ключі, .dev.vars і local/ сюди не потрапляють. Незафіксовані зміни теж.
+  mkdirSync(join(out, 'source'), { recursive: true })
+  execFileSync('git', ['archive', '--format=zip', `--prefix=mnemos-note-${VERSION}/`, '-o', join(out, 'source', SOURCE_FILE), 'HEAD'], { cwd: join(root, '..') })
+}
 mkdirSync(join(out, 'uk', 'privacy'), { recursive: true })
 mkdirSync(join(out, 'en', 'privacy'), { recursive: true })
 writeFileSync(join(out, 'uk', 'privacy', 'index.html'), privacyPage('uk').replaceAll('../assets', '../../assets').replace('href="./"', 'href="../"'))

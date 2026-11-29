@@ -3,6 +3,8 @@
   import { syncNow } from './core/sync.svelte'
   import { tt } from './core/i18n'
   import { onMount } from 'svelte'
+  import { initModalFocus } from './ui/modalfocus'
+  import { parseClip } from './core/clip'
   import {
     app,
     createNote,
@@ -59,6 +61,14 @@
   // Запуск із посилання: ?capture=1 (ярлик на значку застосунку, Shortcuts на iPhone)
   // або ?title=…&text=…&url=… (меню «Поділитися» в Android): відкриваємо «Швидку нотатку»
   function launchCapture() {
+    // Веб-кліпер: «#clip=…» з кнопки-закладки
+    const clip = parseClip(location.hash)
+    if (clip !== null) {
+      app.captureText = clip
+      app.captureOpen = true
+      history.replaceState(null, '', location.pathname + location.search)
+      return
+    }
     const q = new URLSearchParams(location.search)
     const parts = [q.get('title'), q.get('text'), q.get('url')].filter((s): s is string => !!s?.trim())
     if (!q.has('capture') && !parts.length) return
@@ -66,6 +76,13 @@
     app.captureOpen = true
     history.replaceState(null, '', location.pathname + location.hash)
   }
+
+  onMount(initModalFocus)
+  onMount(() => {
+    const onHash = () => location.hash.startsWith('#clip=') && launchCapture()
+    window.addEventListener('hashchange', onHash)
+    return () => window.removeEventListener('hashchange', onHash)
+  })
 
   onMount(() => {
     void Promise.resolve(init()).then(launchCapture)

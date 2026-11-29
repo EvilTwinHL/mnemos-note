@@ -1,7 +1,7 @@
 {
   "name": "mynote",
   "private": true,
-  "version": "0.47.3",
+  "version": "0.47.5",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -23,6 +23,7 @@
     "release:win:public": "npm run build:win:public && npm run publish:update -- --public && npm run deploy:public"
   },
   "devDependencies": {
+    "@napi-rs/canvas": "file:./scripts/stubs/napi-canvas",
     "@sveltejs/vite-plugin-svelte": "^7.3.1",
     "@tauri-apps/cli": "^2.12.5",
     "@tsconfig/svelte": "^5.0.8",
@@ -57,8 +58,12 @@
     "@tiptap/starter-kit": "^3.34.0",
     "emojibase-data": "^18.0.0",
     "lucide": "^1.77.0",
+    "pdfjs-dist": "^6.5.438",
     "pdfmake": "^0.3.15",
     "qrcode-generator": "^2.0.4",
     "yjs": "^13.6.33"
+  },
+  "overrides": {
+    "@napi-rs/canvas": "$@napi-rs/canvas"
   }
 }

@@ -145,6 +145,10 @@ p {
 }
 
 /* Текстові поля не обводимо: курсор і так показує, де ви пишете */
+/* Саме вікно отримує фокус клавіатури під час відкриття: обводка навколо нього не потрібна */
+[aria-modal='true']:focus {
+  outline: none;
+}
 textarea:focus-visible,
 input:focus-visible,
 .pm:focus-visible,

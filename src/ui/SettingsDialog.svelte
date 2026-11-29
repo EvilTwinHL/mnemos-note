@@ -9,6 +9,8 @@
   import { PREF_GROUPS, prefsState, setSyncGroup } from '../core/prefs.svelte'
   import { e2e } from '../core/e2e.svelte'
   import Backups from './Backups.svelte'
+  import { bookmarklet } from '../core/clip'
+  import { WEB_URL } from '../core/sync.svelte'
   import ServerUsage from './ServerUsage.svelte'
   import { cleanTrash, expiredTrash, setTrashDays, trash, TRASH_OPTIONS } from '../core/trash.svelte'
   import { touchPref } from '../core/prefs.svelte'
@@ -38,6 +40,19 @@
   let cur = $state<string>(app.settingsOpen && app.settingsOpen !== 'list' ? app.settingsOpen : 'view')
   let page = $state<'list' | 'detail'>(app.settingsOpen === 'list' ? 'list' : 'detail')
   const close = () => (app.settingsOpen = null)
+
+  // Веб-кліпер. У браузері кнопка веде на цей самий застосунок, у Windows-застосунку: на веб-версію того ж сервера
+  const clipper = bookmarklet(isTauri ? WEB_URL : location.origin + location.pathname)
+  /** href задаємо тут: таку кнопку можна перетягнути на панель закладок, а клік у застосунку нічого не виконує */
+  const asBookmark = (a: HTMLAnchorElement) => a.setAttribute('href', clipper)
+  async function copyClipper() {
+    try {
+      await navigator.clipboard.writeText(clipper)
+      notify(tt('Скопійовано. Створіть закладку й вставте це замість адреси.'))
+    } catch {
+      notify(tt('Не вдалося скопіювати'))
+    }
+  }
   $effect(() => {
     const to = app.settingsOpen
     if (to?.startsWith('mod:')) {
@@ -76,6 +91,7 @@
     { s: 'data', t: tt('Експорт усіх нотаток (ZIP)'), k: tt('експорт zip markdown word docx txt') },
     { s: 'data', t: tt('Резервна копія (JSON)'), k: tt('копія бекап backup json') },
     { s: 'data', t: tt('Імпорт файлів і папки'), k: tt('імпорт keep evernote obsidian notion') },
+    { s: 'data', t: tt('Веб-кліпер'), k: tt('кліпер закладка зберегти сторінку виділене clipper') },
     { s: 'sync', t: tt('Синхронізація, підключення й пристрої'), k: tt('сервер пристрої sync') },
     { s: 'sync', t: tt('Що синхронізувати з профілем'), k: tt('групи налаштування синхронізація профіль') },
     { s: 'modules', t: tt('Увімкнення й вимкнення модулів'), k: tt('модулі ядро перемикач') },
@@ -365,6 +381,16 @@
         </div>
         <p class="hint">{tt('Google Keep, Evernote, Obsidian, Notion, Apple Notes (.md, .html, .txt), Word, копія Mnemos Note. Файли потрапляють у відкриту теку.')}</p>
       </div>
+      <div class="grp">
+        <span class="lb">{tt('Веб-кліпер')}</span>
+        <div class="row">
+          {#if !app.phone}
+            <a class="bt" href="#clipper" draggable="true" use:asBookmark onclick={(e) => (e.preventDefault(), notify(tt('Перетягніть цю кнопку на панель закладок браузера')))}><Icon name="globe" size={18} />{tt('У Mnemos Note')}</a>
+          {/if}
+          <button class="bt" onclick={copyClipper}><Icon name="save" size={18} />{tt('Скопіювати код закладки')}</button>
+        </div>
+        <p class="hint">{tt('Зберігає виділений текст і адресу сторінки в нотатку. Перетягніть кнопку на панель закладок, а на будь-якій сторінці виділіть текст і натисніть цю закладку: відкриється «Швидка нотатка». Розширення не потрібне.')}</p>
+      </div>
     {:else if cur === 'sync'}
       <div class="grp">
         <p class="st"><i class="dot" class:ok={sync.configured && sync.status !== 'error'} class:err={sync.status === 'error'}></i>{syncText}</p>
@@ -638,6 +664,11 @@
     gap: 8px;
   }
   .seg button:hover,
+  a.bt {
+    color: var(--ink);
+    text-decoration: none;
+    cursor: grab;
+  }
   .bt:hover {
     background: var(--hv);
   }
