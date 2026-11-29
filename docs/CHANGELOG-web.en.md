@@ -1,3 +1,7 @@
+## 0.47.6 «Hyperion» · 29.11.2026
+### Added
+- Document scanning: photograph a sheet, set its four corners, and a straightened black-and-white or colour picture goes into the note (phone: More → Scan a document…).
+
 ## 0.47.5 «Hyperion» · 29.11.2026
 The whole Hyperion release (0.47.0–0.47.5).
 ### Security

@@ -1,3 +1,7 @@
+## 0.24.6 «Hyperion» · 29.11.2026 (web part 0.47.6)
+### Added
+- Document scanning from a photo: the sheet is straightened by its corners (from web 0.47.6).
+
 ## 0.24.5 «Hyperion» · 29.11.2026 (web part 0.47.5)
 The whole Hyperion release (0.24.0–0.24.5).
 ### Security
