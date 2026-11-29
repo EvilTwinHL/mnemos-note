@@ -1,13 +1,5 @@
 ## 0.47.7 «Hyperion» · 29.11.2026
-### Fixed
-- Document scanning: on a phone the camera photo now reaches the scan window; if it cannot be opened, the window says so.
-
-## 0.47.6 «Hyperion» · 29.11.2026
-### Added
-- Document scanning: photograph a sheet, set its four corners, and a straightened black-and-white or colour picture goes into the note (phone: More → Scan a document…).
-
-## 0.47.5 «Hyperion» · 29.11.2026
-The whole Hyperion release (0.47.0–0.47.5).
+The whole Hyperion release (0.47.0–0.47.7).
 ### Security
 - Showing note text (share links, print, PDF) no longer lets crafted text run code in the app.
 - A device pairing link now asks for consent first; the Google sign-in is not passed to third-party servers.
@@ -18,6 +10,7 @@ The whole Hyperion release (0.47.0–0.47.5).
 - Server storage: use and limits by kind (Settings → Sync); the administrator sees the size of the whole database and changes limits in Administration. A full kind does not stop the others.
 - Web clipper: a bookmark button saves the selected text and the page address to a note (Settings → Data).
 - Search inside attached files: PDF, Word (.docx) and text files (.txt, .md, .csv, .json). Files are read on the device; scans without text and password-protected PDFs are not searched.
+- Document scanning: photograph a sheet, set its four corners, and a straightened black-and-white or colour picture goes into the note (phone: More → Scan a document…).
 ### Fixed
 - Diary: changes to one page on two devices no longer erase events, habits, mood or attached notes.
 - Imported and restored notes with old dates now reach the server and other devices.

@@ -1,19 +1,12 @@
 ## 0.24.7 «Hyperion» · 29.11.2026 (web part 0.47.7)
-### Fixed
-- Receiving the photo in the scan window (from web 0.47.7).
-
-## 0.24.6 «Hyperion» · 29.11.2026 (web part 0.47.6)
-### Added
-- Document scanning from a photo: the sheet is straightened by its corners (from web 0.47.6).
-
-## 0.24.5 «Hyperion» · 29.11.2026 (web part 0.47.5)
-The whole Hyperion release (0.24.0–0.24.5).
+The whole Hyperion release (0.24.0–0.24.7).
 ### Security
 - The security fixes of web 0.47.2; only the app’s own scripts run.
 ### Added
 - AI connector, backup with media, server storage and fixes; details in the web changelog.
 - The web clipper and fixes of web 0.47.4.
 - Search inside attached PDF, Word and text files (from web 0.47.5).
+- Document scanning from a photo: the sheet is straightened by its corners (from web 0.47.7).
 ### Fixed
 - The diary, board and sync fixes of web 0.47.3.
 
