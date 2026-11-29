@@ -56,7 +56,7 @@
         },
       },
     ]
-    if (!readonly) items.push({ label: tt('Прикріпити файл…'), icon: 'clip', run: pickFiles })
+    if (!readonly) items.push({ label: tt('Прикріпити файл…'), icon: 'clip', run: pickFiles }, { label: tt('Сканувати документ…'), icon: 'scan', run: () => { app.scanFor = app.selectedId } })
     for (const b of overflow) {
       items.push({ label: b.title, icon: b.icon, tag: tt('Модуль'), run: () => safely(() => b.run(getEditorApi())) })
     }

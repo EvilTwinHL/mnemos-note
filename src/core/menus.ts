@@ -229,6 +229,13 @@ export function selectionMenuItems(note: Note | undefined): MenuItem[] {
       ],
     },
     { label: tt('Картинка…'), icon: 'image', run: pickImages },
+    {
+      label: tt('Сканувати документ…'),
+      icon: 'scan',
+      run: () => {
+        app.scanFor = app.selectedId
+      },
+    },
     { label: tt('Файл…'), icon: 'clip', run: pickFiles },
     {
       label: tt('Аудіозапис…'),
