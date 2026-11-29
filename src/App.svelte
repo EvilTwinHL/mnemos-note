@@ -35,6 +35,7 @@
   import QuickCapture from './ui/QuickCapture.svelte'
   import E2EDialog from './ui/E2EDialog.svelte'
   import ReminderDialog from './ui/ReminderDialog.svelte'
+  import ScanDialog from './ui/ScanDialog.svelte'
   import ToolsDialog from './ui/ToolsDialog.svelte'
   import SettingsDialog from './ui/SettingsDialog.svelte'
   import TagManager from './ui/TagManager.svelte'
@@ -206,6 +207,7 @@
     {#if app.versionsFor}<VersionsDialog />{/if}
     {#if app.shareFor}<ShareDialog />{/if}
     {#if app.remindFor}<ReminderDialog />{/if}
+    {#if app.scanFor}<ScanDialog />{/if}
     {#if app.lockFor}<LockDialog />{/if}
     {#if app.captureOpen}<QuickCapture />{/if}
     {#if app.recordFor}<Recorder />{/if}

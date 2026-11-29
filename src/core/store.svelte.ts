@@ -117,6 +117,8 @@ export const app = $state({
   /** Відкрито вікно наскрізного шифрування (увімкнення, ключ, розблокування) */
   e2eOpen: false,
   captureOpen: false,
+  /** Нотатка, в яку вставляємо відсканований документ (відкрите вікно сканування) */
+  scanFor: null as string | null,
   /** Нотатка, для якої йде аудіозапис */
   recordFor: null as string | null,
   captureText: '',

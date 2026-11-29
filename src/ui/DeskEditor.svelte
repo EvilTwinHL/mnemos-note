@@ -50,7 +50,7 @@
   let page = $state(0)
   const chipOn = $derived(!!statusLine && !narrow && btW > 1200)
   const avail = $derived(btW - (chipOn ? chipW + 12 : 0) - 4)
-  const counts = $derived([2, 0, 4, 9, shown.length]) // група 1 (буфер обміну) прибрана: є Ctrl+X/C/V і правий клік
+  const counts = $derived([2, 0, 4, 12, shown.length]) // група 1 (буфер обміну) прибрана: є Ctrl+X/C/V і правий клік
   const groupW = (n: number) => n * 38 - 2
   /** Номери груп, які зараз є (без порожніх) */
   const present = $derived(counts.map((n, i) => (n > 0 ? i : -1)).filter((i) => i >= 0))
@@ -104,6 +104,7 @@
     <button class="tbb" aria-label={tt('Посилання')} onpointerdown={keep} onclick={insertLink}><Icon name="link" size={17} /></button>
     <button class="tbb" aria-label={tt('Посилання на нотатку (Ctrl+Shift+L)')} title={tt('Посилання на нотатку (Ctrl+Shift+L)')} onpointerdown={keep} onclick={() => (app.linkPicker = true)}><Icon name="linknote" size={17} /></button>
     <button class="tbb" aria-label={tt('Картинка')} onpointerdown={keep} onclick={pickImages}><Icon name="image" size={17} /></button>
+    <button class="tbb" aria-label={tt('Сканувати документ')} title={tt('Сканувати документ')} onpointerdown={keep} onclick={() => (app.scanFor = app.selectedId)}><Icon name="scan" size={17} /></button>
     <button class="tbb" aria-label={tt('Прикріпити файл')} title={tt('Прикріпити файл (до 1 МБ)')} onpointerdown={keep} onclick={pickFiles}><Icon name="clip" size={17} /></button>
     <button class="tbb" aria-label={tt('Аудіозапис')} title={tt('Аудіозапис')} onpointerdown={keep} onclick={() => (app.recordFor = app.selectedId)}><Icon name="mic" size={17} /></button>
     <button class="tbb" aria-label={tt('Таблиця')} onpointerdown={keep} onclick={insertTable}><Icon name="table" size={17} /></button>
