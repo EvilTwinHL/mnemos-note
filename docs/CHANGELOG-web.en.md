@@ -1,3 +1,7 @@
+## 0.47.5 «Hyperion» · 29.11.2026
+### Added
+- Search inside attached files: PDF, Word (.docx) and text files (.txt, .md, .csv, .json). Files are read on the device; scans without text and password-protected PDFs are not searched.
+
 ## 0.47.4 «Hyperion» · 28.11.2026
 The whole Hyperion release (0.47.0–0.47.4).
 ### Security
