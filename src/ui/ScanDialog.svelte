@@ -27,34 +27,46 @@
 
   const close = () => (app.scanFor = null)
 
-  function pick(camera: boolean) {
-    const input = document.createElement('input')
-    input.type = 'file'
-    input.accept = 'image/*'
-    if (camera) input.setAttribute('capture', 'environment')
-    input.onchange = () => {
-      const file = input.files?.[0]
-      if (file) void load(file)
-    }
-    input.click()
+  // Поля вибору файла мають бути на сторінці: від'єднане від неї поле телефон після камери
+  // може «забути», і тоді знімок нікуди не приходить
+  let cameraInput = $state<HTMLInputElement>()
+  let fileInput = $state<HTMLInputElement>()
+  let opening = $state(false)
+  let failed = $state(false)
+
+  function picked(input: HTMLInputElement) {
+    const file = input.files?.[0]
+    // Щоб той самий знімок можна було вибрати ще раз
+    input.value = ''
+    if (file) void load(file)
   }
 
   async function load(file: Blob) {
+    opening = true
+    failed = false
+    const url = URL.createObjectURL(file)
     try {
-      const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' })
-      const k = Math.min(1, MAX_SOURCE / Math.max(bmp.width, bmp.height))
+      // Картинка, а не createImageBitmap: вона сама враховує поворот знімка й відкриває все, що вміє браузер
+      const img = new Image()
+      img.src = url
+      await img.decode()
+      const k = Math.min(1, MAX_SOURCE / Math.max(img.naturalWidth, img.naturalHeight))
       const canvas = document.createElement('canvas')
-      canvas.width = Math.round(bmp.width * k)
-      canvas.height = Math.round(bmp.height * k)
-      canvas.getContext('2d')!.drawImage(bmp, 0, 0, canvas.width, canvas.height)
-      bmp.close()
+      canvas.width = Math.round(img.naturalWidth * k)
+      canvas.height = Math.round(img.naturalHeight * k)
+      canvas.getContext('2d')!.drawImage(img, 0, 0, canvas.width, canvas.height)
       const { width: w, height: h } = canvas
       const mx = w * 0.08
       const my = h * 0.08
       quad = [{ x: mx, y: my }, { x: w - mx, y: my }, { x: w - mx, y: h - my }, { x: mx, y: h - my }]
       await show(canvas)
     } catch {
-      notify(tt('Не вдалося відкрити знімок'))
+      // Повідомлення прямо у вікні: спливаюче внизу тут легко не помітити
+      failed = true
+      step = 'pick'
+    } finally {
+      URL.revokeObjectURL(url)
+      opening = false
     }
   }
 
@@ -169,7 +181,9 @@
   <div class="hd">
     <h2>{tt('Сканувати документ')}</h2>
     <p>
-      {#if step === 'pick'}{tt('Сфотографуйте аркуш на темнішому тлі, щоб було видно краї.')}
+      {#if opening}{tt('Відкриваю знімок…')}
+      {:else if failed && step === 'pick'}<span class="warn">{tt('Не вдалося відкрити знімок')}</span>
+      {:else if step === 'pick'}{tt('Сфотографуйте аркуш на темнішому тлі, щоб було видно краї.')}
       {:else if step === 'crop'}{tt('Перетягніть чотири точки на кути аркуша.')}
       {:else if busy}{tt('Обробка…')}
       {:else}{tt('Так аркуш виглядатиме в нотатці.')}{/if}
@@ -199,10 +213,13 @@
     <div class="area"><canvas class="done" bind:this={result}></canvas></div>
   {/if}
 
+  <input class="hidden" type="file" accept="image/*" capture="environment" tabindex="-1" aria-hidden="true" bind:this={cameraInput} onchange={(e) => picked(e.currentTarget)} />
+  <input class="hidden" type="file" accept="image/*" tabindex="-1" aria-hidden="true" bind:this={fileInput} onchange={(e) => picked(e.currentTarget)} />
+
   <div class="ft">
     {#if step === 'pick'}
-      {#if app.phone}<button class="pr" onclick={() => pick(true)}>{tt('Зробити фото')}</button>{/if}
-      <button class={app.phone ? 'ghost' : 'pr'} onclick={() => pick(false)}>{tt('Вибрати знімок')}</button>
+      {#if app.phone}<button class="pr" onclick={() => cameraInput?.click()} disabled={opening}>{tt('Зробити фото')}</button>{/if}
+      <button class={app.phone ? 'ghost' : 'pr'} onclick={() => fileInput?.click()} disabled={opening}>{tt('Вибрати знімок')}</button>
     {:else if step === 'crop'}
       {#if !ok}<span class="warn">{tt('Кути перехрещуються: розставте їх по колу.')}</span>{/if}
       <button class="ghost" onclick={() => (step = 'pick')}>{tt('Інший знімок')}</button>
@@ -251,6 +268,13 @@
     font-size: 13px;
     line-height: 18px;
     color: var(--ink2);
+  }
+  .hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    opacity: 0;
+    pointer-events: none;
   }
   .area {
     display: flex;
