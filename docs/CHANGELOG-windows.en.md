@@ -1,3 +1,7 @@
+## 0.24.7 «Hyperion» · 29.11.2026 (web part 0.47.7)
+### Fixed
+- Receiving the photo in the scan window (from web 0.47.7).
+
 ## 0.24.6 «Hyperion» · 29.11.2026 (web part 0.47.6)
 ### Added
 - Document scanning from a photo: the sheet is straightened by its corners (from web 0.47.6).

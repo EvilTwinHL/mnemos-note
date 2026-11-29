@@ -1,3 +1,7 @@
+## 0.47.7 «Hyperion» · 29.11.2026
+### Fixed
+- Document scanning: on a phone the camera photo now reaches the scan window; if it cannot be opened, the window says so.
+
 ## 0.47.6 «Hyperion» · 29.11.2026
 ### Added
 - Document scanning: photograph a sheet, set its four corners, and a straightened black-and-white or colour picture goes into the note (phone: More → Scan a document…).
