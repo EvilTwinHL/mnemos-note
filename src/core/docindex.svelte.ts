@@ -18,6 +18,13 @@ const queue = new Map<string, string>()
 const failed = new Map<string, number>()
 let running = false
 
+/** pdf.js важкий (близько 2 МБ), тому підвантажується лише коли пошук дійшов до PDF */
+async function loadPdf() {
+  const [lib, worker] = await Promise.all([import('pdfjs-dist/legacy/build/pdf.min.mjs'), import('pdfjs-dist/legacy/build/pdf.worker.min.mjs?url')])
+  lib.GlobalWorkerOptions.workerSrc = worker.default
+  return lib
+}
+
 async function run() {
   running = true
   let read = 0
@@ -25,7 +32,7 @@ async function run() {
     try {
       const found = await imageBlob(id)
       if (found) {
-        const text = await fileText(name, await found.blob.arrayBuffer())
+        const text = await fileText(name, await found.blob.arrayBuffer(), loadPdf)
         texts.set(id, { text, low: text.toLowerCase() })
         read++
       } else failed.set(id, Date.now())
