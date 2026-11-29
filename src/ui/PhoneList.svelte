@@ -28,6 +28,7 @@
   import { hueFor } from '../core/hues'
   import { remindOf } from '../core/reminders'
   import { highlightSnippet } from '../core/search'
+  import { attachedTexts } from '../core/docindex.svelte'
   import CollIcon from './CollIcon.svelte'
   import Icon from './Icon.svelte'
   import TagMenu from './TagMenu.svelte'
@@ -143,8 +144,8 @@
             {#if selection.on}<span class="box" class:on={selection.ids.includes(n.id)} aria-hidden="true">{#if selection.ids.includes(n.id)}<Icon name="tick" size={13} />{/if}</span>{/if}{#if n.pinned}<Icon name="pin" size={16} />{/if}{#if n.fav}<Icon name="star" size={16} />{/if}
             {#if n.icon}<CollIcon col={{ icon: n.icon }} size={18} gap />{/if}<span>{noteTitle(n)}</span>
           </span>
-          {#if terms.length && highlightSnippet(n, terms)}
-            <span class="cv hl">{@html highlightSnippet(n, terms)}</span>
+          {#if terms.length && highlightSnippet(n, terms, attachedTexts)}
+            <span class="cv hl">{@html highlightSnippet(n, terms, attachedTexts)}</span>
           {:else if snippet(n)}<span class="cv">{snippet(n)}</span>{/if}
           <span class="cm">
             {#if folderLabel(n)}{@const fl = folderLabel(n)!}<span class="fd"><i style="background:{hueFor(fl.color, app.dark)}"></i>{fl.text}</span>{/if}

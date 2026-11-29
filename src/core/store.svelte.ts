@@ -1,6 +1,7 @@
 // Стан програми та всі операції ядра: нотатки, теки, пошук.
 import { nowStamp } from './clock'
 import { isEmptyQuery, matchesQuery, parseQuery, wikiTargets } from './search'
+import { attachedTexts } from './docindex.svelte'
 import { absorb, docOf, forget, seal } from './crdt'
 import { emit } from './events'
 import * as db from './storage'
@@ -1051,7 +1052,7 @@ export function searchNotes(query: string): Note[] {
   const pq = parseQuery(query)
   const tpl = templateIdSet()
   const pathNames = pathNamesOf()
-  return app.notes.filter((n) => n.deletedAt === null && !n.archived && !tpl.has(n.collectionId) && matchesQuery(n, pq, pathNames))
+  return app.notes.filter((n) => n.deletedAt === null && !n.archived && !tpl.has(n.collectionId) && matchesQuery(n, pq, pathNames, attachedTexts))
 }
 
 /** Слова запиту, які треба підсвічувати в списку */
@@ -1096,7 +1097,7 @@ export function visibleNotes(): Note[] {
       if (ids && !ids.has(n.collectionId)) return false
       if (tpl?.has(n.collectionId)) return false
       if (diary?.has(n.collectionId)) return false
-      if (filtered && !matchesQuery(n, pq, pathNames)) return false
+      if (filtered && !matchesQuery(n, pq, pathNames, attachedTexts)) return false
       return true
     })
     .sort((a, b) => Number(b.pinned) - Number(a.pinned) || cmp(a, b))

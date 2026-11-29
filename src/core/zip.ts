@@ -79,9 +79,23 @@ export function makeZip(files: ZipFile[]): Blob {
   return new Blob([...parts, ...central, end.buffer], { type: 'application/zip' })
 }
 
-async function inflate(data: Uint8Array): Promise<Uint8Array> {
+async function inflate(data: Uint8Array, max = Infinity): Promise<Uint8Array> {
   const stream = new Blob([data as BlobPart]).stream().pipeThrough(new DecompressionStream('deflate-raw'))
-  return new Uint8Array(await new Response(stream).arrayBuffer())
+  if (max === Infinity) return new Uint8Array(await new Response(stream).arrayBuffer())
+  const reader = stream.getReader()
+  const parts: Uint8Array[] = []
+  let size = 0
+  for (;;) {
+    const { done, value } = await reader.read()
+    if (done) break
+    size += value.length
+    if (size > max) {
+      await reader.cancel()
+      throw new Error('too big')
+    }
+    parts.push(value)
+  }
+  return new Uint8Array(await new Blob(parts as BlobPart[]).arrayBuffer())
 }
 
 export interface ZipEntry {
@@ -130,8 +144,8 @@ export function listZip(buf: ArrayBuffer): ZipEntry[] {
   return out
 }
 
-/** Витягує один файл із ZIP; null, якщо такого файлу немає */
-export async function readZipEntry(buf: ArrayBuffer, wanted: string): Promise<Uint8Array | null> {
+/** Витягує один файл із ZIP; null, якщо такого файлу немає. max: більший за стільки байтів не розпаковується (помилка) */
+export async function readZipEntry(buf: ArrayBuffer, wanted: string, max = Infinity): Promise<Uint8Array | null> {
   const view = new DataView(buf)
   const bytes = new Uint8Array(buf)
   let eocd = -1
@@ -158,7 +172,7 @@ export async function readZipEntry(buf: ArrayBuffer, wanted: string): Promise<Ui
       const start = off + 30 + view.getUint16(off + 26, true) + view.getUint16(off + 28, true)
       const data = bytes.subarray(start, start + csize)
       if (method === 0) return data.slice()
-      if (method === 8) return inflate(data)
+      if (method === 8) return inflate(data, max)
       throw new Error(tt('Непідтримуваний спосіб стиснення у файлі'))
     }
     p += 46 + nlen + elen + clen

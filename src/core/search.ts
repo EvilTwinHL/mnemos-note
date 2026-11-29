@@ -107,8 +107,18 @@ const HAS: Record<string, (n: Note) => boolean> = {
   archived: (n) => n.archived,
 }
 
-/** pathNames: назви колекцій від кореня до колекції нотатки (у нижньому регістрі) */
-export function matchesQuery(n: Note, p: ParsedQuery, pathNames: (collectionId: string) => string[]): boolean {
+/** Прочитаний текст прикріпленого файлу; low: той самий у нижньому регістрі */
+export interface FileText {
+  name: string
+  text: string
+  low: string
+}
+
+/**
+ * pathNames: назви колекцій від кореня до колекції нотатки (у нижньому регістрі).
+ * files: тексти прикріплених файлів; питаємо, лише коли слова немає в самій нотатці
+ */
+export function matchesQuery(n: Note, p: ParsedQuery, pathNames: (collectionId: string) => string[], files?: (n: Note) => FileText[]): boolean {
   if (p.modifiedSince !== undefined && n.updated < p.modifiedSince) return false
   if (p.createdSince !== undefined && n.created < p.createdSince) return false
   for (const t of p.tags) {
@@ -128,7 +138,8 @@ export function matchesQuery(n: Note, p: ParsedQuery, pathNames: (collectionId: 
   if (p.terms.length) {
     // Зашифрований текст не шукаємо: це лише набір символів
     const hay = `${n.title}\n${isCipher(n.text) ? '' : n.text}\n${n.tags.join(' ')}\n${n.source}`.toLowerCase()
-    if (!p.terms.every((t) => hay.includes(t))) return false
+    let docs: FileText[] | undefined
+    if (!p.terms.every((t) => hay.includes(t) || (docs ??= files?.(n) ?? []).some((d) => d.low.includes(t)))) return false
   }
   return true
 }
@@ -137,11 +148,15 @@ const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&
 
 /**
  * Уривок тексту навколо першого збігу з підсвіченими словами (безпечний HTML).
- * Повертає порожній рядок, якщо слів для пошуку немає.
+ * Повертає порожній рядок, якщо слів для пошуку немає. Якщо в тексті нотатки слів немає, а є в прикріпленому
+ * файлі, уривок береться з файлу й починається з його назви.
  */
-export function highlightSnippet(n: Note, terms: string[], radius = 70): string {
+export function highlightSnippet(n: Note, terms: string[], files?: (n: Note) => FileText[], radius = 70): string {
   if (!terms.length || isCipher(n.text)) return ''
-  const flat = n.text
+  const own = `${n.title}
+${n.text}`.toLowerCase()
+  const doc = terms.some((t) => own.includes(t)) ? undefined : files?.(n).find((d) => terms.some((t) => d.low.includes(t)))
+  const flat = (doc ? doc.text : n.text)
     .replace(/!\[[^\]]*\]\([^)]*\)/g, ' ')
     .replace(/[#>*`~|]+/g, ' ')
     .replace(/\[([ xX])\]/g, ' ')
@@ -154,7 +169,8 @@ export function highlightSnippet(n: Note, terms: string[], radius = 70): string 
     const i = low.indexOf(t)
     if (i !== -1 && (at === -1 || i < at)) at = i
   }
-  const start = at === -1 ? 0 : Math.max(0, at - radius / 2)
+  // Назва файлу вже займає місце в рядку, тож перед знайденим словом лишаємо менше
+  const start = at === -1 ? 0 : Math.max(0, at - (doc ? 12 : radius / 2))
   let part = flat.slice(start, start + radius * 2)
   if (!part) return ''
   const re = new RegExp(`(${terms.map((t) => t.replace(/[.*+?^$(){}|[\]\\]/g, '\\$&')).join('|')})`, 'gi')
@@ -162,7 +178,7 @@ export function highlightSnippet(n: Note, terms: string[], radius = 70): string 
     .split(re)
     .map((piece, i) => (i % 2 ? `<mark>${esc(piece)}</mark>` : esc(piece)))
     .join('')
-  return (start > 0 ? '…' : '') + part + (start + radius * 2 < flat.length ? '…' : '')
+  return (doc ? `📎 ${esc(doc.name)}: ` : '') + (start > 0 ? '…' : '') + part + (start + radius * 2 < flat.length ? '…' : '')
 }
 
 // ---------- Вкладені теги ----------

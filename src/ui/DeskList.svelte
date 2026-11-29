@@ -25,6 +25,7 @@
   import { remindOf } from '../core/reminders'
   import { isLocalOnly, type Note } from '../core/types'
   import { highlightSnippet } from '../core/search'
+  import { attachedTexts } from '../core/docindex.svelte'
   import CollIcon from './CollIcon.svelte'
   import Icon from './Icon.svelte'
   import TagStrip from './TagStrip.svelte'
@@ -118,8 +119,8 @@
         }}
       >
         <b>{#if selection.on}<span class="box" class:on={selection.ids.includes(n.id)} aria-hidden="true">{#if selection.ids.includes(n.id)}<Icon name="tick" size={11} />{/if}</span>{/if}{#if n.pinned}<Icon name="pin" size={13} />{/if}{#if n.fav}<Icon name="star" size={13} />{/if}{#if n.icon}<CollIcon col={{ icon: n.icon }} size={16} gap />{/if}{noteTitle(n)}</b>
-        {#if terms.length && highlightSnippet(n, terms)}
-          <small class="hl">{@html highlightSnippet(n, terms)}</small>
+        {#if terms.length && highlightSnippet(n, terms, attachedTexts)}
+          <small class="hl">{@html highlightSnippet(n, terms, attachedTexts)}</small>
         {:else}
           <small>{snippet(n) || tt('Порожня нотатка')}</small>
         {/if}
