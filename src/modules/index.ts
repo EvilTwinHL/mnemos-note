@@ -3,6 +3,7 @@ import { registerModule } from '../core/modules.svelte'
 import ai from './ai'
 import board from './board'
 import diary from './diary'
+import joint from './joint'
 import pasteClean from './paste-clean'
 import sync from './sync'
 import templates from './templates'
@@ -14,6 +15,7 @@ export function registerBuiltinModules() {
   registerModule(sync)
   registerModule(diary)
   registerModule(board)
+  registerModule(joint)
   registerModule(templates)
   registerModule(ai)
 }

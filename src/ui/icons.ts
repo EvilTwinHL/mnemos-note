@@ -7,6 +7,7 @@ export const ICONS: Record<string, string> = {
   module: '<rect x="4" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/><circle class="d" cx="16.5" cy="7.5" r="3"/>',
   search: '<circle cx="10.5" cy="10.5" r="6"/><path d="m15.2 15.2 4.8 4.8"/><circle class="d" cx="10.5" cy="10.5" r="1.8"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
+  users: '<circle cx="9" cy="8.5" r="3.5"/><path d="M3.5 19.5a5.5 5.5 0 0 1 11 0M15.5 5.3a3.5 3.5 0 0 1 0 6.4M17 14.4a5.5 5.5 0 0 1 3.5 5.1"/>',
   close: '<path d="m6.5 6.5 11 11M17.5 6.5l-11 11"/>',
   table: '<rect x="4" y="5" width="16" height="14" rx="2"/><path d="M4 10h16M4 14.5h16M10 5v14"/>',
   'chev-u': '<path d="m6 14.5 6-6 6 6"/>',

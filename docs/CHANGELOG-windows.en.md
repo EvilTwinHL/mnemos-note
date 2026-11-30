@@ -1,3 +1,7 @@
+## 0.25.0 «Perseus» · 30.11.2026 (web part 0.48.0)
+### Added
+- The “Shared” module (from web 0.48.0).
+
 ## 0.24.9 «Hyperion» · 30.11.2026 (web part 0.47.9)
 The whole Hyperion release (0.24.0–0.24.9).
 ### Security

@@ -7,14 +7,21 @@ import './assets/emoji-font.css'
 import { mount } from 'svelte'
 import './app.css'
 import App from './App.svelte'
-import { readShareRequest } from './core/sync.svelte'
+import { readJointRequest, readShareRequest } from './core/sync.svelte'
+import JointGuest from './modules/joint/JointGuest.svelte'
 import ShareView from './ui/ShareView.svelte'
 
 // Посилання #share=КОД відкриває лише читання однієї нотатки, без входу й без застосунку
 const share = readShareRequest()
-const app = share
-  ? mount(ShareView, { target: document.getElementById('app')!, props: share })
-  : mount(App, { target: document.getElementById('app')! })
+// #joint=КОД: спільний простір двох людей, теж без входу
+const joint = readJointRequest()
+// Щоб «На головний екран» запам'ятав саме це посилання, а не сам застосунок
+if (joint) document.querySelector('link[rel="manifest"]')?.remove()
+const app = joint
+  ? mount(JointGuest, { target: document.getElementById('app')!, props: joint })
+  : share
+    ? mount(ShareView, { target: document.getElementById('app')!, props: share })
+    : mount(App, { target: document.getElementById('app')! })
 
 if ('serviceWorker' in navigator) {
   if ('__TAURI_INTERNALS__' in window) {

@@ -3,6 +3,7 @@
 import { nowStamp, setSkew } from './clock'
 import { fromB64, toB64 } from './crdt-core'
 import type { TaskOp } from './sharetasks'
+import type { Item, Names } from './joint'
 import { decryptFile, encryptFile, ENC_MIME, fromRecoveryKey as parseRecovery, generateMasterKey, makeKeyBag, masterMatches, toRecoveryKey, unwrapMaster, type KeyBag } from './e2e-crypto'
 import {
   commitSent,
@@ -1043,6 +1044,37 @@ export async function createShare(noteId: string, title: string, text: string, t
   }
   if (res.needFiles) await uploadShareFiles(cfg, res.token, text)
   return { token: res.token, expires: res.expires, at: Date.now() }
+}
+
+/** Постійне посилання на спільний простір: одне на всі дні, без терміну дії */
+export async function createJointShare(): Promise<ShareInfo> {
+  const cfg = requireCfg()
+  // Книга простору має вже бути на сервері
+  await syncNow()
+  const res = await api<{ token: string; expires: null; joint?: boolean }>(cfg.url, '/share/create', { token: cfg.token, body: { noteId: 'joint-space', title: 'joint', text: '', ttlDays: null, edit: 'joint' } })
+  if (!res.joint) {
+    await revokeShare('joint-space')
+    throw new Error(tt('Сервер ще не вміє ділитися спільним простором: оновіть його'))
+  }
+  return { token: res.token, expires: null, at: Date.now(), edit: true }
+}
+
+export const jointLink = (token: string): string => shareLink(token).replace('#share=', '#joint=')
+
+export async function jointGet(token: string, url: string, since: number) {
+  return api<{ same?: boolean; since?: number; days?: Record<string, Item[]>; recipes?: Item[]; names?: Names | null }>(url, '/joint/get', { body: { token, since } })
+}
+
+export async function jointPut(token: string, url: string, day: string | null, item: Item) {
+  return api<{ items: Item[] }>(url, '/joint/put', { body: { token, day, item } })
+}
+
+/** Код із адреси (#joint=КОД), якщо сторінку відкрито як посилання на спільний простір */
+export function readJointRequest(): { token: string; url: string } | null {
+  if (typeof location === 'undefined' || !location.hash.startsWith('#joint=')) return null
+  const params = new URLSearchParams(location.hash.slice(1))
+  const token = params.get('joint')
+  return token ? { token, url: params.get('s') ?? DEFAULT_URL } : null
 }
 
 export async function revokeShare(noteId: string): Promise<void> {

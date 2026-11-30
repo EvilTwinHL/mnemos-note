@@ -1,3 +1,10 @@
+## 0.48.0 «Perseus» · 30.11.2026
+### Added
+- “Shared” module: a space shared with someone close. A day with Tasks, Menu, Shopping and Notes tabs, events above them, a calendar and a recipe book; you see who added and who did what.
+- A permanent link to the space: the person opens it without signing in and sees only the shared days. The service notes are hidden from your lists and from AI. Needs server 0.13.0.
+### Fixed
+- Pictures now show in a task list opened by link.
+
 ## 0.47.9 «Hyperion» · 30.11.2026
 The whole Hyperion release (0.47.0–0.47.9).
 ### Security

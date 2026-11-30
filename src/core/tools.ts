@@ -3,11 +3,12 @@ import { remindOf } from './reminders'
 import { wikiTargets } from './search'
 import { app, descendantIds } from './store.svelte'
 import { TEMPLATES_ID, type Note } from './types'
+import { isJointId } from './joint'
 
 import { tt } from './i18n'
 const live = (): Note[] => {
   const tpl = new Set(app.collections.some((c) => c.id === TEMPLATES_ID) ? descendantIds(TEMPLATES_ID) : [])
-  return app.notes.filter((n) => n.deletedAt === null && !tpl.has(n.collectionId))
+  return app.notes.filter((n) => n.deletedAt === null && !isJointId(n.id) && !tpl.has(n.collectionId))
 }
 
 // ---------- Граф зв'язків ----------
