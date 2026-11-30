@@ -1,5 +1,5 @@
-## 0.24.8 «Hyperion» · 29.11.2026 (web part 0.47.8)
-The whole Hyperion release (0.24.0–0.24.8).
+## 0.24.9 «Hyperion» · 30.11.2026 (web part 0.47.9)
+The whole Hyperion release (0.24.0–0.24.9).
 ### Security
 - The security fixes of web 0.47.2; only the app’s own scripts run.
 ### Added
@@ -8,12 +8,9 @@ The whole Hyperion release (0.24.0–0.24.8).
 - Search inside attached PDF, Word and text files (from web 0.47.5).
 - Document scanning from a photo: the sheet is straightened by its corners (from web 0.47.7).
 - The sign-in reminder and the pairing-code fix (from web 0.47.8).
+- Task list links (from web 0.47.9).
 ### Fixed
 - The diary, board and sync fixes of web 0.47.3.
-
-## 0.24.9 «Hyperion» · 30.11.2026 (web part 0.47.9)
-### Added
-- Task list links (from web 0.47.9).
 
 ## 0.23.19 «Chronos» · 26.11.2026 (web part 0.46.21)
 The whole Chronos release (0.23.0–0.23.19). Everything new in the web part is listed in its changelog.
