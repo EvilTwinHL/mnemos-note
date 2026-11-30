@@ -12,6 +12,12 @@
   const POLL = 10_000
   let title = $state(untrack(() => first.title))
   let text = $state(untrack(() => first.text))
+  let images = $state.raw(untrack(() => first.images))
+  /** Картинки приходять окремо від тексту: підставляємо їх прямо в нього */
+  const md = (part: string) => {
+    for (const [id, img] of Object.entries(images)) part = part.split(`(mn:${id})`).join(`(data:${img.mime};base64,${img.data})`)
+    return renderMarkdown(part)
+  }
   let version = untrack(() => first.updated ?? 0)
   let error = $state('')
   /** Посилання вимкнули чи воно вже не діє */
@@ -36,6 +42,7 @@
       if (n.same || pending) return
       title = n.title
       text = n.text
+      images = n.images
       version = n.updated ?? 0
     } catch (e) {
       if (isGone(e)) {
@@ -119,7 +126,7 @@
 {#if !gone}
   {#each parts as part, i (i)}
     {#if part.kind === 'text'}
-      <div class="md">{@html renderMarkdown(part.text)}</div>
+      <div class="md">{@html md(part.text)}</div>
     {:else if editing && editing.index === part.index}
       <form class="card" onsubmit={saveEdit}>
         <input bind:value={editing.next} maxlength={TITLE_MAX} aria-label={tt('Завдання')} />
@@ -147,7 +154,7 @@
         </label>
         <button class="pen" aria-label={tt('Змінити завдання')} onclick={() => startEdit(part.index, part.task)}>✎</button>
       </div>
-      {#if part.extra.trim()}<div class="md extra">{@html renderMarkdown(part.extra)}</div>{/if}
+      {#if part.extra.trim()}<div class="md extra">{@html md(part.extra)}</div>{/if}
     {/if}
   {/each}
 
