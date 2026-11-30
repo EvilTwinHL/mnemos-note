@@ -45,7 +45,14 @@ check('чужий вид у книзі', (await guest('/joint/put', { token, day
 check('погана дата', (await guest('/joint/put', { token, day: '../x', item: item('g004') })).status === 400)
 check('поганий запис', (await guest('/joint/put', { token, day: '2026-11-30', item: { id: 'g', text: '' } })).status === 400)
 check('чужий код', (await guest('/joint/get', { token: 'a'.repeat(24) })).status === 404)
+const photo = 'jf-' + Date.now().toString(36) + 'abcdefgh'
+check('фото від гостя', (await guest('/joint/file/put', { token, id: photo, mime: 'image/png', data: 'aGVsbG8=' })).status === 200 && (await guest('/joint/file/get', { token, id: photo })).data.data === 'aGVsbG8=')
+check('власник бачить те саме фото', (await api('/files/get', { id: photo })).data.data === 'aGVsbG8=')
+await api('/files/put', { id: 'private-photo-1', mime: 'image/png', data: 'c2VjcmV0' })
+check('інші файли власника недоступні', (await guest('/joint/file/get', { token, id: 'private-photo-1' })).status === 404)
+check('не картинку не прийняти', (await guest('/joint/file/put', { token, id: photo + 'x', mime: 'text/html', data: 'aGVsbG8=' })).status === 400 && (await guest('/joint/file/put', { token, id: 'private-photo-1', mime: 'image/png', data: 'aGVsbG8=' })).status === 400)
 await api('/share/revoke', { noteId: 'joint-space' })
+check('після вимкнення фото закриті', (await guest('/joint/file/get', { token, id: photo })).status === 404)
 check('вимкнене посилання', (await guest('/joint/get', { token })).status === 404 && (await guest('/joint/put', { token, day: '2026-11-30', item: item('g005') })).status === 404)
 
 console.log(failed ? `\nПровалено: ${failed}` : '\nУсе гаразд')

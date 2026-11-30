@@ -1,3 +1,7 @@
+## 0.25.1 «Perseus» · 01.12.2026 (web part 0.48.1)
+### Added
+- The reworked “Shared” module (from web 0.48.1).
+
 ## 0.25.0 «Perseus» · 30.11.2026 (web part 0.48.0)
 ### Added
 - The “Shared” module (from web 0.48.0).

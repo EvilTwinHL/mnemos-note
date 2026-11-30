@@ -3,7 +3,9 @@
   import { tt } from '../../core/i18n'
   import { listOf, SPACE_ID } from '../../core/joint'
   import { e2e } from '../../core/e2e.svelte'
+  import { jointFiles } from './files'
   import { app, notify, updateNote } from '../../core/store.svelte'
+  import { serverRequest } from '../../core/sync.svelte'
   import { createJointShare, jointLink, revokeShare, sync, type ShareInfo } from '../../core/sync.svelte'
   import Icon from '../../ui/Icon.svelte'
   import JointView from './JointView.svelte'
@@ -11,6 +13,11 @@
 
   // close передає оболонка інструмента; свій хрестик у неї вже є
   let {}: { close: () => void } = $props()
+
+  const files = jointFiles(
+    (id, mime, data) => serverRequest('/files/put', { id, mime, data }),
+    (id) => serverRequest<{ mime: string; data: string }>('/files/get', { id }),
+  )
 
   const days = $derived(ownDays())
   const space = $derived(spaceData())
@@ -110,7 +117,7 @@
     </div>
   {/if}
 
-  <JointView {days} {recipes} names={space.names ?? null} me="o" put={ownPut} />
+  <JointView {days} {recipes} names={space.names ?? null} me="o" put={ownPut} {files} {notify} />
 </div>
 
 <style>

@@ -18,13 +18,13 @@ import { tooMany } from './ai'
 import { aiCreateCode, aiCreateKey, aiHide, aiLog, aiPublic, aiRevoke, aiSaveConfig, aiState, type AiDeps } from './ai'
 
 /** Версія сервера й опис змін: docs/CHANGELOG-server.md. Змінюйте разом із журналом. */
-const SERVER_VERSION = '0.13.0'
+const SERVER_VERSION = '0.13.1'
 const SERVER_NAME = 'Mnemos Note sync'
 
 import { sendPush, type VapidKeys } from './webpush'
 import { applyText, docFrom, stateOf } from '../../src/core/crdt-core'
 import { applyTaskOp, type TaskOp } from '../../src/core/sharetasks'
-import { cleanItem, dayId, dayOfId, isIsoDay, jointOf, putItem, ROOT_COLLECTION, SPACE_ID, type Item, type JointData } from '../../src/core/joint'
+import { cleanItem, dayId, dayOfId, FILE_ID as JOINT_FILE, isIsoDay, jointOf, putItem, ROOT_COLLECTION, SPACE_ID, type Item, type JointData } from '../../src/core/joint'
 
 interface Env extends GoogleEnv {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -473,6 +473,30 @@ async function jointPut(req: Request, env: Env): Promise<Response> {
   if (await storeNotes(env.DB, open.owner, [changed], now)) return json({ error: 'У цій нотатці більше немає місця' }, 413)
   const saved = await liveNote(env, open.owner, id)
   return json({ items: jointOf(saved?.meta)?.items ?? next.items })
+}
+
+/** Фото страви від гостя. Лише картинки й лише з id «jf-…»: решту файлів профілю гість не бачить і не змінює */
+async function jointFilePut(req: Request, env: Env): Promise<Response> {
+  const { token, id, mime, data } = (await req.json().catch(() => ({}))) as { token?: string; id?: string; mime?: string; data?: string }
+  if (await tooMany(env.DB, req, 'joint', JOINT_LIMIT, TASK_WINDOW, true)) return json({ error: 'Забагато змін поспіль: зачекайте кілька хвилин' }, 429)
+  const open = await openJoint(env, token)
+  if (open instanceof Response) return open
+  if (typeof id !== 'string' || !JOINT_FILE.test(id) || typeof data !== 'string' || !/^[A-Za-z0-9+/]+={0,2}$/.test(data) || !/^image\/(webp|jpeg|png)$/.test(String(mime))) return json({ error: 'Некоректний файл' }, 400)
+  if (data.length > MAX_FILE_B64) return json({ error: 'Файл завеликий' }, 413)
+  if (await overQuota(env, open.owner, 'images')) return json({ error: KIND_FULL.images }, 413)
+  await env.DB.prepare('INSERT OR IGNORE INTO files (owner, id, mime, size, data, created) VALUES (?1, ?2, ?3, ?4, ?5, ?6)')
+    .bind(open.owner, id, mime, Math.floor((data.length * 3) / 4), data, Date.now())
+    .run()
+  return json({ ok: true })
+}
+
+async function jointFileGet(req: Request, env: Env): Promise<Response> {
+  const { token, id } = (await req.json().catch(() => ({}))) as { token?: string; id?: string }
+  const open = await openJoint(env, token)
+  if (open instanceof Response) return open
+  if (typeof id !== 'string' || !JOINT_FILE.test(id)) return json({ error: 'Файл не знайдено' }, 404)
+  const row = await env.DB.prepare("SELECT mime, data FROM files WHERE owner = ?1 AND id = ?2 AND mime LIKE 'image/%'").bind(open.owner, id).first()
+  return row ? json({ mime: row.mime, data: row.data }) : json({ error: 'Файл не знайдено' }, 404)
 }
 
 /** Нові ліміти для всіх профілів; порожнє тіло повертає значення сервера */
@@ -1349,6 +1373,8 @@ export default {
       // Спільний простір за постійним посиланням
       if (path === '/joint/get' && req.method === 'POST') return await jointGet(req, env)
       if (path === '/joint/put' && req.method === 'POST') return await jointPut(req, env)
+      if (path === '/joint/file/put' && req.method === 'POST') return await jointFilePut(req, env)
+      if (path === '/joint/file/get' && req.method === 'POST') return await jointFileGet(req, env)
 
       // Вхід через Google: ці запити без ключа, їх захищає перевірка токена Google та перелік дозволених адрес
       if (path === '/auth/config' && req.method === 'GET') return authConfig(env)

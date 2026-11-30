@@ -10,10 +10,27 @@ export interface Item {
   id: string
   kind: Kind
   text: string
-  /** Уточнення справи, склад і приготування страви */
+  /** Уточнення справи, склад і приготування страви (Markdown), опис події */
   more?: string
-  /** Час події, 18:30 */
+  /** Те саме другою мовою: показується нижче */
+  alt?: string
+  emoji?: string
+  /** Фото страви: ідентифікатори файлів «jf-…» */
+  imgs?: string[]
+  /** Час початку події, 18:30 */
   time?: string
+  end?: string
+  /** Тип події: без значення звичайна */
+  etype?: 'reminder' | 'task' | 'birthday'
+  color?: string
+  place?: string
+  /** За скільки хвилин нагадати власникові */
+  remind?: number
+  repeat?: 'daily' | 'weekly' | 'monthly' | 'yearly'
+  every?: number
+  weekdays?: number[]
+  until?: string
+  count?: number
   done?: boolean
   by: Who
   doneBy?: Who
@@ -44,7 +61,9 @@ export const dayOfId = (id: string): string | null => /^joint-day-(\d{4}-\d{2}-\
 export const isIsoDay = (v: unknown): v is string => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) && !Number.isNaN(Date.parse(`${v}T00:00:00Z`)) && new Date(`${v}T00:00:00Z`).toISOString().startsWith(v)
 
 export const TEXT_MAX = 500
-export const MORE_MAX = 4000
+export const MORE_MAX = 8000
+export const PHOTOS_MAX = 6
+export const FILE_ID = /^jf-[a-z0-9]{10,40}$/
 export const ITEMS_MAX = 400
 
 const KINDS: Kind[] = ['task', 'shop', 'menu', 'note', 'event', 'recipe']
@@ -60,13 +79,41 @@ export function cleanItem(raw: unknown): Item | null {
   const item: Item = { id: r.id, kind: r.kind as Kind, text, by: r.by === 'g' ? 'g' : 'o', created: Number(r.created) || 0, t: Number(r.t) || 0 }
   const more = block(r.more, MORE_MAX)
   if (more) item.more = more
-  if (typeof r.time === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(r.time)) item.time = r.time
+  const alt = item.kind === 'note' ? block(r.alt, MORE_MAX) : line(r.alt, TEXT_MAX)
+  if (alt) item.alt = alt
+  const emoji = line(r.emoji, 16)
+  if (emoji) item.emoji = emoji
+  const imgs = Array.isArray(r.imgs) ? r.imgs.filter((x) => typeof x === 'string' && FILE_ID.test(x)).slice(0, PHOTOS_MAX) : []
+  if (imgs.length) item.imgs = imgs
+  if (isTime(r.time)) item.time = r.time
+  if (item.kind === 'event') cleanEvent(item, r)
   if (r.done) {
     item.done = true
     item.doneBy = r.doneBy === 'g' ? 'g' : 'o'
   }
   if (r.del) item.del = true
   return item
+}
+
+const isTime = (v: unknown): v is string => typeof v === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(v)
+const whole = (v: unknown, min: number, max: number): v is number => typeof v === 'number' && Number.isInteger(v) && v >= min && v <= max
+
+/** Поля події: ті самі, що в щоденнику */
+function cleanEvent(item: Item, r: Partial<Item>) {
+  if (item.time && isTime(r.end)) item.end = r.end
+  if (r.etype === 'reminder' || r.etype === 'task' || r.etype === 'birthday') item.etype = r.etype
+  if (typeof r.color === 'string' && /^#[0-9a-fA-F]{6}$/.test(r.color)) item.color = r.color
+  const place = line(r.place, 200)
+  if (place) item.place = place
+  if (whole(r.remind, 0, 10080)) item.remind = r.remind
+  if (r.repeat === 'daily' || r.repeat === 'weekly' || r.repeat === 'monthly' || r.repeat === 'yearly') {
+    item.repeat = r.repeat
+    if (whole(r.every, 2, 99)) item.every = r.every
+    const days = Array.isArray(r.weekdays) ? [...new Set(r.weekdays.filter((d) => whole(d, 0, 6)))].sort() : []
+    if (r.repeat === 'weekly' && days.length) item.weekdays = days
+    if (isIsoDay(r.until)) item.until = r.until
+    else if (whole(r.count, 2, 999)) item.count = r.count
+  }
 }
 
 export function jointOf(meta: unknown): JointData | undefined {

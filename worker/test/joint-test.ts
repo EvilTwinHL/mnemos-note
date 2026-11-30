@@ -2,6 +2,7 @@
 // Запуск: npx tsx worker/test/joint-test.ts
 import { cleanItem, isIsoDay, listOf, mergeJoint, putItem, sameJoint, type Item, type JointData } from '../../src/core/joint'
 import { mergeNote } from '../src/merge'
+import { occurrences, remindAt } from '../../src/modules/joint/events'
 
 let failed = 0
 const check = (name: string, ok: boolean, extra: unknown = '') => {
@@ -37,6 +38,17 @@ const late = note([item('bbbb', { t: 5, created: 5 })], 5)
 const out = mergeNote(stored, late)
 check('сервер зливає навіть давнішу версію', (out?.meta as { joint: JointData }).joint.items.length === 2, out)
 check('без нового нічого не пише', mergeNote(stored, note([item('aaaa', { t: 10 })], 9)) === null)
+
+const ev = cleanItem(item('evev', { kind: 'event', time: '10:00', end: '11:30', repeat: 'weekly', every: 2, weekdays: [4, 0, 0, 9], until: '2027-01-01', remind: 15, color: 'red', etype: 'birthday', place: 'Дім' }))!
+check('поля події як у щоденнику', ev.end === '11:30' && ev.repeat === 'weekly' && ev.every === 2 && ev.weekdays?.join() === '0,4' && ev.until === '2027-01-01' && ev.remind === 15 && !ev.color && ev.etype === 'birthday' && ev.place === 'Дім', ev)
+check('повтор лише в подій', cleanItem(item('tttt', { repeat: 'daily' }))!.repeat === undefined)
+const rich = cleanItem(item('dddd', { kind: 'menu', alt: 'Köfte', emoji: '🍽️', imgs: ['jf-abcdefghij12', '../etc', 'plain-file-id'] }))!
+check('друга мова, смайл і лише свої фото', rich.alt === 'Köfte' && rich.emoji === '🍽️' && rich.imgs?.join() === 'jf-abcdefghij12', rich)
+
+const week = { '2026-11-30': [item('wkly', { kind: 'event', time: '18:00', repeat: 'weekly', remind: 30 })], '2026-12-07': [item('once', { kind: 'event' })] }
+const found = occurrences(week, '2026-12-01', '2026-12-14')
+check('повтор показується в наступні тижні', found.get('2026-12-07')?.map((o) => o.ev.id).join() === 'once,wkly' && found.get('2026-12-14')?.[0].source === '2026-11-30' && !found.has('2026-12-08'), [...found.keys()])
+check('нагадування за пів години', new Date(remindAt(found.get('2026-12-14')![0])!).getHours() === 17 && new Date(remindAt(found.get('2026-12-14')![0])!).getMinutes() === 30)
 
 console.log(failed ? `\nПровалено: ${failed}` : '\nУсе гаразд')
 process.exit(failed ? 1 : 0)

@@ -1,10 +1,20 @@
 <script lang="ts">
-  // «Спільні»: день із вкладками та календар. Той самий вигляд у власника (дані з його нотаток)
+  // «Спільні»: день із подіями та вкладками і календар. Той самий вигляд у власника (дані з його нотаток)
   // і в людини за посиланням (дані з сервера), тому звідки записи беруться, тут невідомо.
   import { untrack } from 'svelte'
-  import { LOCALE, tt } from '../../core/i18n'
-  import { hasContent, listOf, MORE_MAX, TEXT_MAX, type Item, type Kind, type Names, type Who } from '../../core/joint'
+  import { listOf, type Item, type Names, type Who } from '../../core/joint'
+  import { plainChars, renderMarkdown } from '../../core/markdown'
   import Icon from '../../ui/Icon.svelte'
+  import { cachedForecast, cityTime, loadForecast, weatherChip, weatherState, type City } from '../diary/weather.svelte'
+  import EntrySheet from './EntrySheet.svelte'
+  import { addDays, isoOf, occurrences, parseIso, type Occurrence } from './events'
+  import EventSheet from './EventSheet.svelte'
+  import type { JointFiles } from './files'
+  import Photo from './Photo.svelte'
+  import { locale, prefs } from './prefs.svelte'
+  import SettingsSheet from './SettingsSheet.svelte'
+  import { jt, type Word } from './words'
+  import './joint.css'
 
   let {
     days,
@@ -12,6 +22,8 @@
     names,
     me,
     put,
+    files,
+    notify,
   }: {
     days: Record<string, Item[]>
     recipes: Item[]
@@ -19,114 +31,132 @@
     me: Who
     /** day: null означає книгу рецептів */
     put: (day: string | null, item: Item) => void
+    files: JointFiles
+    notify: (message: string) => void
   } = $props()
 
-  const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
-  const parse = (s: string) => new Date(Number(s.slice(0, 4)), Number(s.slice(5, 7)) - 1, Number(s.slice(8, 10)))
-
   // Щоразу відкривається сьогоднішній день і вкладка «Справи»
-  const today = iso(new Date())
+  const today = isoOf(new Date())
   let day = $state(today)
   let tab = $state<'task' | 'menu' | 'shop' | 'note'>('task')
-  let month = $state(untrack(() => parse(day)))
+  let month = $state(untrack(() => parseIso(day)))
   let calOpen = $state(false)
   let book = $state(false)
+  let settings = $state(false)
+  let entry = $state.raw<{ item: Item; day: string | null; isNew: boolean; key: number } | null>(null)
+  let event = $state.raw<{ item: Item; day: string; isNew: boolean } | null>(null)
+  let opened = 0
 
-  const TABS = [
-    { id: 'task', label: tt('Справи'), add: tt('Нова справа') },
-    { id: 'menu', label: tt('Меню'), add: tt('Нова страва') },
-    { id: 'shop', label: tt('Покупки'), add: tt('Що купити') },
-    { id: 'note', label: tt('Записи'), add: tt('Новий запис') },
-  ] as const
+  const TABS: { id: 'task' | 'menu' | 'shop' | 'note'; word: Word; add: Word }[] = [
+    { id: 'task', word: 'tasks', add: 'addTask' },
+    { id: 'menu', word: 'menu', add: 'addDish' },
+    { id: 'shop', word: 'shop', add: 'addShop' },
+    { id: 'note', word: 'notes', add: 'addNote' },
+  ]
+  const current = $derived(TABS.find((t) => t.id === tab)!)
 
   const items = $derived(days[day] ?? [])
   const shown = $derived(listOf(items, tab))
-  const events = $derived(listOf(items, 'event'))
   const dishes = $derived(listOf(recipes, 'recipe'))
-  const left = (k: Kind) => listOf(items, k).filter((i) => !i.done).length
+  const left = (k: 'task' | 'shop') => listOf(items, k).filter((i) => !i.done).length
 
-  const heading = $derived(parse(day).toLocaleDateString(LOCALE, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }))
-  const monthName = $derived(month.toLocaleDateString(LOCALE, { month: 'long', year: 'numeric' }))
-  const weekdays = Array.from({ length: 7 }, (_, i) => new Date(2024, 0, 1 + i).toLocaleDateString(LOCALE, { weekday: 'short' }))
+  const heading = $derived(parseIso(day).toLocaleDateString(locale(), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }))
+  const monthName = $derived(month.toLocaleDateString(locale(), { month: 'long', year: 'numeric' }))
+  const weekdays = $derived(Array.from({ length: 7 }, (_, i) => new Date(2024, 0, 1 + i).toLocaleDateString(locale(), { weekday: 'short' })))
+
+  const todays = $derived(occurrences(days, day, day).get(day) ?? [])
   const grid = $derived.by(() => {
     const first = new Date(month.getFullYear(), month.getMonth(), 1)
-    const start = new Date(first.getFullYear(), first.getMonth(), 1 - ((first.getDay() + 6) % 7))
+    const start = addDays(first, -((first.getDay() + 6) % 7))
+    const marks = occurrences(days, isoOf(start), isoOf(addDays(start, 41)))
     return Array.from({ length: 42 }, (_, i) => {
-      const d = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i)
-      const key = iso(d)
-      return { key, num: d.getDate(), other: d.getMonth() !== month.getMonth(), full: hasContent(days[key]), event: listOf(days[key] ?? [], 'event').length > 0 }
+      const d = addDays(start, i)
+      const key = isoOf(d)
+      return { key, num: d.getDate(), other: d.getMonth() !== month.getMonth(), full: !!days[key]?.some((x) => !x.del && x.kind !== 'event'), event: marks.has(key) }
     })
   })
 
   function go(key: string) {
     day = key
-    month = parse(key)
+    month = parseIso(key)
     calOpen = false
-    editing = null
+    book = false
   }
-  const shift = (n: number) => {
-    const d = parse(day)
-    go(iso(new Date(d.getFullYear(), d.getMonth(), d.getDate() + n)))
-  }
+  const shift = (n: number) => go(isoOf(addDays(parseIso(day), n)))
   const turn = (n: number) => (month = new Date(month.getFullYear(), month.getMonth() + n, 1))
 
-  const name = (who: Who) => (who === 'o' ? names?.o : names?.g) || (who === me ? tt('Я') : tt('Партнер'))
+  // ---------- Погода й час ----------
 
-  // ---------- Зміни ----------
+  $effect(() => {
+    for (const c of prefs.cities) void loadForecast($state.snapshot(c))
+  })
+  function chip(c: City): string {
+    void weatherState.tick
+    const sky = weatherChip(cachedForecast(c, day))
+    const weather = sky ? sky.text.slice(0, sky.text.lastIndexOf(' · ')) : ''
+    const time = day === today ? cityTime(c) : ''
+    return [c.name, time, weather].filter(Boolean).join(' · ')
+  }
 
+  // ---------- Записи ----------
+
+  const name = (who: Who) => (who === 'o' ? names?.o : names?.g) || (who === me ? jt('me') : jt('partner'))
   const newId = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36)
-  const make = (kind: Kind, text: string, extra: Partial<Item> = {}): Item => ({ id: newId(), kind, text, by: me, created: Date.now(), t: Date.now(), ...extra })
+  const make = (kind: Item['kind'], text: string, extra: Partial<Item> = {}): Item => ({ id: newId(), kind, text, by: me, created: Date.now(), t: Date.now(), ...extra })
 
-  let text = $state('')
-  let eventText = $state('')
-  let eventTime = $state('')
-  let editing = $state<{ item: Item; text: string; more: string; time: string; day: string | null } | null>(null)
-  let confirmRemove = $state(false)
-
-  function add(e: Event) {
-    e.preventDefault()
-    if (!text.trim()) return
-    put(day, make(tab, text.trim()))
-    text = ''
+  const openEntry = (item: Item, where: string | null, isNew = false) => (entry = { item, day: where, isNew, key: ++opened })
+  function saveEntry(item: Item, again: boolean) {
+    if (!entry) return
+    put(entry.day, item)
+    if (again) entry = { ...entry, item: make(item.kind, '') }
+    else entry = null
   }
-
-  function addEvent(e: Event) {
-    e.preventDefault()
-    if (!eventText.trim()) return
-    put(day, make('event', eventText.trim(), eventTime ? { time: eventTime } : {}))
-    eventText = ''
-    eventTime = ''
+  function removeEntry() {
+    if (entry) put(entry.day, { ...entry.item, del: true })
+    entry = null
   }
-
   const toggle = (item: Item, done: boolean) => put(day, { ...item, done, doneBy: done ? me : undefined })
 
-  function edit(item: Item, where: string | null = day) {
-    confirmRemove = false
-    editing = { item, text: item.text, more: item.more ?? '', time: item.time ?? '', day: where }
-  }
-
-  function save(e: Event) {
-    e.preventDefault()
-    if (!editing || !editing.text.trim()) return
-    put(editing.day, { ...editing.item, text: editing.text.trim(), more: editing.more.trim() || undefined, time: editing.time || undefined })
-    editing = null
-  }
-
-  function remove() {
-    if (!editing) return
-    if (!confirmRemove) {
-      confirmRemove = true
-      return
+  function saveEvent(item: Item, date: string) {
+    if (!event) return
+    const from = event.day
+    if (event.isNew || date === from) put(date, item)
+    else {
+      // Перенесення на інший день: там новий запис, у старому позначка видалення
+      put(from, { ...event.item, del: true })
+      put(date, { ...item, id: newId() })
     }
-    put(editing.day, { ...editing.item, del: true })
-    editing = null
+    event = null
   }
+  function removeEvent() {
+    if (event) put(event.day, { ...event.item, del: true })
+    event = null
+  }
+  const openEvent = (o: Occurrence) => (event = { item: o.ev, day: o.source, isNew: false })
+  const COLORS = { reminder: '#E0792E', task: '#3E9B6B', birthday: '#DE6FA6', event: '#5E8FD6' }
+
+  // ---------- Страви ----------
 
   const inBook = (dish: Item) => dishes.some((r) => r.text.toLowerCase() === dish.text.toLowerCase())
-  const toBook = (dish: Item) => put(null, make('recipe', dish.text, dish.more ? { more: dish.more } : {}))
+  const copyOf = (d: Item): Partial<Item> => ({ alt: d.alt, more: d.more, emoji: d.emoji, imgs: d.imgs })
+  const toBook = (dish: Item) => put(null, make('recipe', dish.text, copyOf(dish)))
   const fromBook = (recipe: Item) => {
-    put(day, make('menu', recipe.text, recipe.more ? { more: recipe.more } : {}))
+    put(day, make('menu', recipe.text, copyOf(recipe)))
     book = false
+  }
+  /** Інгредієнти: пункти звичайних списків у тексті страви */
+  const ingredients = (dish: Item) =>
+    (dish.more ?? '')
+      .split('\n')
+      .map((l) => /^\s*[-*+]\s+(?:\[[ xX]\]\s+)?(.+)$/.exec(l)?.[1])
+      .filter((x): x is string => !!x)
+      .map((x) => plainChars(x.replace(/\*\*|__/g, '')).trim())
+      .filter(Boolean)
+  function toShop(dish: Item) {
+    const have = new Set(listOf(items, 'shop').map((i) => i.text.toLowerCase()))
+    const add = ingredients(dish).filter((t) => !have.has(t.toLowerCase()))
+    for (const text of add) put(day, make('shop', text.slice(0, 500)))
+    notify(jt('toShopDone') + add.length)
   }
 </script>
 
@@ -134,52 +164,35 @@
   <span class="dot" class:g={who === 'g'} title={name(who)} aria-label={name(who)}></span>
 {/snippet}
 
-{#snippet editor()}
-  {#if editing}
-    <form class="edit" onsubmit={save}>
-      {#if editing.item.kind === 'note'}
-        <textarea bind:value={editing.text} rows="5" maxlength={MORE_MAX} aria-label={tt('Запис')}></textarea>
-      {:else}
-        <input bind:value={editing.text} maxlength={TEXT_MAX} aria-label={tt('Назва')} />
-      {/if}
-      {#if editing.item.kind === 'event'}
-        <input type="time" bind:value={editing.time} aria-label={tt('Час')} />
-      {:else if editing.item.kind !== 'note'}
-        <textarea
-          bind:value={editing.more}
-          rows={editing.item.kind === 'menu' || editing.item.kind === 'recipe' ? 6 : 2}
-          maxlength={MORE_MAX}
-          placeholder={editing.item.kind === 'menu' || editing.item.kind === 'recipe' ? tt('Склад і приготування') : tt('Уточнення (необовʼязково)')}
-        ></textarea>
-      {/if}
-      <div class="row">
-        <button class="pr" type="submit">{tt('Зберегти')}</button>
-        <button class="ghost" type="button" onclick={() => (editing = null)}>{tt('Скасувати')}</button>
-        <button class="ghost danger" type="button" onclick={remove}>{confirmRemove ? tt('Точно видалити?') : tt('Видалити')}</button>
-      </div>
-    </form>
-  {/if}
-{/snippet}
-
-<div class="jv">
+<div class="jx jv">
   <section class="daybox">
     <header class="dh">
-      <button class="nav" aria-label={tt('Попередній день')} onclick={() => shift(-1)}><Icon name="chev-l" size={20} /></button>
+      <button class="btn sqr" aria-label={jt('prevDay')} onclick={() => shift(-1)}><Icon name="chev-l" size={20} /></button>
       <h2>{heading}</h2>
-      <button class="nav" aria-label={tt('Наступний день')} onclick={() => shift(1)}><Icon name="chev-r" size={20} /></button>
-      <button class="nav calbtn" class:on={calOpen} aria-label={tt('Календар')} aria-expanded={calOpen} onclick={() => (calOpen = !calOpen)}><Icon name="calendar" size={20} /></button>
+      <button class="btn sqr" aria-label={jt('nextDay')} onclick={() => shift(1)}><Icon name="chev-r" size={20} /></button>
+      <button class="btn sqr gear" aria-label={jt('settings')} onclick={() => (settings = true)}><Icon name="gear" size={19} /></button>
     </header>
-    {#if day !== today}<button class="back" onclick={() => go(today)}>{tt('До сьогодні')}</button>{/if}
+
+    <div class="tools">
+      <button class="btn calbtn" class:on={calOpen} aria-expanded={calOpen} onclick={() => (calOpen = !calOpen)}><Icon name="calendar" size={18} />{jt('calendar')}</button>
+      {#if day !== today}<button class="btn" onclick={() => go(today)}>{jt('today')}</button>{/if}
+    </div>
+
+    {#if prefs.cities.length}
+      <div class="weather">
+        {#each prefs.cities as c (c.name + c.lat)}<span>{chip(c)}</span>{/each}
+      </div>
+    {/if}
 
     <div class="calwrap" class:open={calOpen}>
       <div class="cal">
         <div class="ch">
-          <button class="nav" aria-label={tt('Попередній місяць')} onclick={() => turn(-1)}><Icon name="chev-l" size={18} /></button>
+          <button class="btn sqr" aria-label={jt('prevMonth')} onclick={() => turn(-1)}><Icon name="chev-l" size={18} /></button>
           <b>{monthName}</b>
-          <button class="nav" aria-label={tt('Наступний місяць')} onclick={() => turn(1)}><Icon name="chev-r" size={18} /></button>
+          <button class="btn sqr" aria-label={jt('nextMonth')} onclick={() => turn(1)}><Icon name="chev-r" size={18} /></button>
         </div>
         <div class="cg">
-          {#each weekdays as w (w)}<span class="wd">{w}</span>{/each}
+          {#each weekdays as w, i (i)}<span class="wd">{w}</span>{/each}
           {#each grid as c (c.key)}
             <button class="cd" class:other={c.other} class:sel={c.key === day} class:today={c.key === today} aria-label={c.key} aria-current={c.key === day ? 'date' : undefined} onclick={() => go(c.key)}>
               {c.num}<i class:full={c.full} class:ev={c.event}></i>
@@ -195,27 +208,32 @@
 
     <!-- Події видно завжди, хоч яка вкладка відкрита -->
     <div class="events">
-      <h3>{tt('Події')}</h3>
-      {#each events as ev (ev.id)}
-        {#if editing?.item.id === ev.id}
-          {@render editor()}
-        {:else}
-          <button class="ev" onclick={() => edit(ev)}>
-            <b>{ev.time ?? '—'}</b><span>{ev.text}</span>{@render dot(ev.by)}
-          </button>
-        {/if}
+      <div class="eh">
+        <h3>{jt('events')}</h3>
+        <button class="btn" onclick={() => (event = { item: make('event', ''), day, isNew: true })}><Icon name="plus" size={16} />{jt('addEvent')}</button>
+      </div>
+      {#each todays as o (o.ev.id + o.iso)}
+        <button class="ev" onclick={() => openEvent(o)}>
+          <span class="time">{#if o.ev.time}<b>{o.ev.time}</b>{#if o.ev.end}<small>{o.ev.end}</small>{/if}{:else}<small>{jt('allDay')}</small>{/if}</span>
+          <i style:background={o.ev.color ?? COLORS[o.ev.etype ?? 'event']}></i>
+          <span class="body">
+            <span class="name" class:struck={o.ev.done}>{o.ev.emoji ?? ''} {o.ev.text}</span>
+            {#if o.ev.alt}<span class="alt">{o.ev.alt}</span>{/if}
+            {#if o.ev.place}<small>📍 {o.ev.place}</small>{/if}
+          </span>
+          {#if o.ev.repeat}<small>↻</small>{/if}
+          {#if o.ev.remind !== undefined}<Icon name="bell" size={14} />{/if}
+          {@render dot(o.ev.by)}
+        </button>
+      {:else}
+        <p class="empty">{jt('noEvents')}</p>
       {/each}
-      <form class="evadd" onsubmit={addEvent}>
-        <input type="time" bind:value={eventTime} aria-label={tt('Час')} />
-        <input bind:value={eventText} maxlength={TEXT_MAX} placeholder={tt('Нова подія')} aria-label={tt('Нова подія')} />
-        <button class="sq" type="submit" aria-label={tt('Додати подію')} disabled={!eventText.trim()}><Icon name="plus" size={18} /></button>
-      </form>
     </div>
 
     <div class="tabs" role="tablist">
       {#each TABS as t (t.id)}
-        <button role="tab" aria-selected={tab === t.id} class:on={tab === t.id} onclick={() => ((tab = t.id), (editing = null), (book = false))}>
-          {t.label}{#if (t.id === 'task' || t.id === 'shop') && left(t.id)}<small>{left(t.id)}</small>{/if}
+        <button role="tab" aria-selected={tab === t.id} class:on={tab === t.id} onclick={() => ((tab = t.id), (book = false))}>
+          {jt(t.word)}{#if (t.id === 'task' || t.id === 'shop') && left(t.id)}<small>{left(t.id)}</small>{/if}
         </button>
       {/each}
     </div>
@@ -223,66 +241,74 @@
     <ul class="list">
       {#each shown as it (it.id)}
         <li>
-          {#if editing?.item.id === it.id}
-            {@render editor()}
-          {:else if it.kind === 'task' || it.kind === 'shop'}
+          {#if it.kind === 'task' || it.kind === 'shop'}
             <label class="check" class:done={it.done}>
               <input type="checkbox" checked={!!it.done} onchange={(e) => toggle(it, e.currentTarget.checked)} />
               <span class="body">
-                <span class="name">{it.text}</span>
+                <span class="name">{it.emoji ?? ''} {it.text}</span>
+                {#if it.alt}<span class="alt">{it.alt}</span>{/if}
                 {#if it.more}<span class="more">{it.more}</span>{/if}
                 <span class="by">{@render dot(it.by)}{name(it.by)}{#if it.done && it.doneBy}<span> · ✓ {name(it.doneBy)}</span>{/if}</span>
               </span>
             </label>
-            <button class="pen" aria-label={tt('Змінити')} onclick={() => edit(it)}><Icon name="pencil" size={17} /></button>
           {:else}
             <div class="body pad">
-              <span class="name" class:pre={it.kind === 'note'}>{it.text}</span>
-              {#if it.more}<span class="more">{it.more}</span>{/if}
+              <span class="name" class:pre={it.kind === 'note'} class:strong={it.kind === 'menu'}>{it.emoji ?? ''} {it.text}</span>
+              {#if it.alt}<span class="alt pre">{it.alt}</span>{/if}
+              {#if it.kind === 'menu'}
+                {#if it.more}<div class="rich">{@html renderMarkdown(it.more)}</div>{/if}
+                {#if it.imgs?.length}<div class="photos">{#each it.imgs as id (id)}<Photo {id} {files} />{/each}</div>{/if}
+              {/if}
               <span class="by">{@render dot(it.by)}{name(it.by)}</span>
-              {#if it.kind === 'menu' && !inBook(it)}<button class="link" onclick={() => toBook(it)}><Icon name="star" size={15} />{tt('До книги рецептів')}</button>{/if}
+              {#if it.kind === 'menu'}
+                <div class="acts">
+                  {#if !inBook(it)}<button class="btn" onclick={() => toBook(it)}><Icon name="star" size={15} />{jt('toBook')}</button>{/if}
+                  {#if ingredients(it).length}<button class="btn" onclick={() => toShop(it)}><Icon name="plus" size={15} />{jt('toShop')}</button>{/if}
+                </div>
+              {/if}
             </div>
-            <button class="pen" aria-label={tt('Змінити')} onclick={() => edit(it)}><Icon name="pencil" size={17} /></button>
           {/if}
+          <button class="pen" aria-label={jt('edit')} onclick={() => openEntry(it, day)}><Icon name="pencil" size={17} /></button>
         </li>
       {:else}
-        <li class="empty">{tt('Тут поки порожньо')}</li>
+        <li class="empty">{jt('empty')}</li>
       {/each}
     </ul>
 
-    <form class="add" onsubmit={add}>
-      {#if tab === 'note'}
-        <textarea bind:value={text} rows="2" maxlength={MORE_MAX} placeholder={TABS[3].add} aria-label={TABS[3].add}></textarea>
-      {:else}
-        <input bind:value={text} maxlength={TEXT_MAX} placeholder={TABS.find((t) => t.id === tab)?.add} aria-label={TABS.find((t) => t.id === tab)?.add} />
+    <div class="tools">
+      <button class="pr" onclick={() => openEntry(make(tab, ''), day, true)}><Icon name="plus" size={18} />{jt(current.add)}</button>
+      {#if tab === 'menu'}
+        <button class="btn" class:on={book} aria-expanded={book} onclick={() => (book = !book)}><Icon name="book" size={16} />{jt('book')} ({dishes.length})</button>
       {/if}
-      <button class="pr" type="submit" disabled={!text.trim()}>{tt('Додати')}</button>
-    </form>
+    </div>
 
-    {#if tab === 'menu'}
-      <button class="ghost bookbtn" aria-expanded={book} onclick={() => (book = !book)}><Icon name="book" size={16} />{tt('Книга рецептів')} ({dishes.length})</button>
-      {#if book}
-        <ul class="list">
-          {#each dishes as r (r.id)}
-            <li>
-              {#if editing?.item.id === r.id}
-                {@render editor()}
-              {:else}
-                <button class="pick" onclick={() => fromBook(r)}>
-                  <Icon name="plus" size={16} />
-                  <span class="body"><span class="name">{r.text}</span>{#if r.more}<span class="more clip">{r.more}</span>{/if}</span>
-                </button>
-                <button class="pen" aria-label={tt('Змінити')} onclick={() => edit(r, null)}><Icon name="pencil" size={17} /></button>
-              {/if}
-            </li>
-          {:else}
-            <li class="empty">{tt('Додайте страву в меню й натисніть «До книги рецептів»')}</li>
-          {/each}
-        </ul>
-      {/if}
+    {#if tab === 'menu' && book}
+      <ul class="list">
+        {#each dishes as r (r.id)}
+          <li>
+            <button class="pick" onclick={() => fromBook(r)}>
+              <Icon name="plus" size={16} />
+              <span class="body"><span class="name">{r.emoji ?? ''} {r.text}</span>{#if r.alt}<span class="alt">{r.alt}</span>{/if}</span>
+            </button>
+            <button class="pen" aria-label={jt('edit')} onclick={() => openEntry(r, null)}><Icon name="pencil" size={17} /></button>
+          </li>
+        {:else}
+          <li class="empty">{jt('bookEmpty')}</li>
+        {/each}
+      </ul>
     {/if}
   </section>
 </div>
+
+{#if entry}
+  {#key entry.key}
+    <EntrySheet item={entry.item} isNew={entry.isNew} {files} save={saveEntry} remove={removeEntry} close={() => (entry = null)} />
+  {/key}
+{/if}
+{#if event}
+  <EventSheet item={event.item} day={event.day} isNew={event.isNew} save={saveEvent} remove={removeEvent} close={() => (event = null)} />
+{/if}
+{#if settings}<SettingsSheet close={() => (settings = false)} />{/if}
 
 <style>
   .jv {
@@ -302,7 +328,7 @@
   /* Широкий екран: день ліворуч, календар праворуч і завжди відкритий */
   @container (min-width: 720px) {
     .daybox {
-      grid-template-columns: minmax(0, 1fr) 300px;
+      grid-template-columns: minmax(0, 1fr) 320px;
       column-gap: 24px;
     }
     .calwrap {
@@ -321,10 +347,40 @@
     display: block;
   }
   .dh,
-  .ch {
+  .ch,
+  .eh {
     display: flex;
     align-items: center;
-    gap: 4px;
+    gap: 8px;
+  }
+  .tools:empty {
+    display: none;
+  }
+  .tools,
+  .acts,
+  .photos {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .acts {
+    margin-top: 6px;
+  }
+  .calbtn.on {
+    background: var(--inv);
+    color: var(--oninv);
+  }
+  .weather {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .weather span {
+    font-size: 13px;
+    padding: 5px 10px;
+    border-radius: 10px;
+    background: var(--fl2);
+    font-variant-numeric: tabular-nums;
   }
   h2 {
     flex: 1;
@@ -340,43 +396,13 @@
     text-transform: uppercase;
   }
   h3 {
+    flex: 1;
     margin: 0;
     font-size: 12px;
     font-weight: 700;
     color: var(--ink2);
     text-transform: uppercase;
     letter-spacing: 0.04em;
-  }
-  .nav,
-  .pen,
-  .sq {
-    width: 40px;
-    height: 40px;
-    flex: none;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    border-radius: 12px;
-    color: var(--ink2);
-  }
-  .nav:hover,
-  .pen:hover,
-  .nav.on {
-    background: var(--hv);
-  }
-  .back,
-  .link {
-    justify-self: center;
-    font-size: 13px;
-    color: var(--ink2);
-    text-decoration: underline;
-  }
-  .link {
-    display: flex;
-    align-items: center;
-    gap: 4px;
-    align-self: flex-start;
-    margin-top: 4px;
   }
   .cal,
   .events {
@@ -395,6 +421,7 @@
     grid-template-columns: repeat(7, minmax(0, 1fr));
     gap: 2px;
     text-align: center;
+    margin-top: 6px;
   }
   .wd {
     font-size: 11px;
@@ -402,7 +429,7 @@
     padding: 4px 0;
   }
   .cd {
-    height: 38px;
+    height: 40px;
     border-radius: 10px;
     display: flex;
     flex-direction: column;
@@ -462,47 +489,29 @@
     align-items: center;
     gap: 10px;
     text-align: left;
-    padding: 4px 2px;
-    font-size: 15px;
+    padding: 6px 2px;
   }
-  .ev b {
-    min-width: 44px;
-    font-variant-numeric: tabular-nums;
-  }
-  .ev span:not(.dot) {
-    flex: 1;
-    min-width: 0;
-    overflow-wrap: anywhere;
-  }
-  .evadd,
-  .add {
+  .time {
+    width: 52px;
+    flex: none;
     display: flex;
-    gap: 8px;
-    align-items: flex-end;
+    flex-direction: column;
+    font-variant-numeric: tabular-nums;
+    font-size: 14px;
   }
-  .evadd input[type='time'] {
-    width: 108px;
+  .time small,
+  .ev small {
+    font-size: 11px;
+    color: var(--ink2);
+  }
+  .ev i {
+    width: 4px;
+    align-self: stretch;
+    border-radius: 2px;
     flex: none;
   }
-  input:not([type='checkbox']),
-  textarea {
-    width: 100%;
-    min-width: 0;
-    border-radius: 12px;
-    border: 1px solid var(--cbd);
-    background: var(--cfield);
-    padding: 8px 12px;
-    font: inherit;
-    font-size: 16px;
-    outline: none;
-  }
-  textarea {
-    resize: vertical;
-  }
-  .sq {
-    border: 1px solid var(--cbd);
-    background: var(--cbtn);
-    color: var(--ink);
+  .struck {
+    text-decoration: line-through;
   }
   .tabs {
     display: grid;
@@ -513,7 +522,7 @@
     padding: 4px;
   }
   .tabs button {
-    height: 36px;
+    height: 40px;
     border-radius: 10px;
     font-weight: 600;
     font-size: 13px;
@@ -522,6 +531,7 @@
     justify-content: center;
     gap: 4px;
     white-space: nowrap;
+    overflow: hidden;
   }
   .tabs button.on {
     background: var(--fl);
@@ -543,7 +553,8 @@
     border-bottom: 1px solid var(--bd);
   }
   .empty {
-    padding: 14px 2px;
+    margin: 0;
+    padding: 8px 2px;
     color: var(--ink2);
     font-size: 14px;
     border-bottom: 0;
@@ -580,6 +591,9 @@
     font-size: 16px;
     line-height: 22px;
   }
+  .strong {
+    font-weight: 700;
+  }
   .more {
     font-size: 14px;
     line-height: 20px;
@@ -589,13 +603,6 @@
   .pre {
     white-space: pre-wrap;
   }
-  .clip {
-    display: -webkit-box;
-    -webkit-line-clamp: 2;
-    line-clamp: 2;
-    -webkit-box-orient: vertical;
-    overflow: hidden;
-  }
   .by {
     display: flex;
     align-items: center;
@@ -604,51 +611,19 @@
     color: var(--ink2);
   }
   .done .name,
+  .done .alt,
   .done .more {
     text-decoration: line-through;
     color: var(--ink2);
   }
-  .edit {
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    padding: 8px 0;
-  }
-  .row {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
-  }
-  .pr,
-  .ghost {
-    height: 40px;
-    padding: 0 16px;
-    border-radius: 20px;
-    font-weight: 600;
+  .pen {
+    width: 40px;
+    height: 44px;
     flex: none;
-  }
-  .pr {
-    background: var(--mk);
-    color: var(--onmk);
-    border: 1.5px solid var(--ink);
-  }
-  .pr:disabled,
-  .sq:disabled {
-    opacity: 0.5;
-  }
-  .ghost {
-    background: var(--cbtn);
-    border: 1px solid var(--cbd);
-  }
-  .danger {
-    color: var(--dg);
-    margin-left: auto;
-  }
-  .bookbtn {
-    justify-self: start;
     display: flex;
     align-items: center;
-    gap: 8px;
+    justify-content: center;
+    border-radius: 12px;
+    color: var(--ink2);
   }
 </style>

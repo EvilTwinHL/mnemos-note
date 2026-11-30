@@ -1,0 +1,93 @@
+<script lang="ts">
+  // Коліщатко: у людини за посиланням мова, тема й міста; у власника міста (мова й тема з налаштувань застосунку)
+  import { searchCity, type City } from '../diary/weather.svelte'
+  import { applyTheme, LANGUAGES, prefs, savePrefs, type JointTheme } from './prefs.svelte'
+  import Sheet from './Sheet.svelte'
+  import { jt, type Word } from './words'
+
+  let { close }: { close: () => void } = $props()
+
+  const THEMES: [JointTheme, Word][] = [['auto', 'tAuto'], ['light', 'tLight'], ['dark', 'tDark']]
+  const change = () => {
+    savePrefs()
+    applyTheme()
+  }
+
+  let query = $state('')
+  let found = $state.raw<City[] | null>(null)
+  let searched = $state(false)
+
+  async function search(e: Event) {
+    e.preventDefault()
+    if (!query.trim()) return
+    found = await searchCity(query)
+    searched = true
+  }
+  function pick(c: City) {
+    prefs.cities = [...prefs.cities, c].slice(0, 2)
+    found = null
+    searched = false
+    query = ''
+    savePrefs()
+  }
+  function drop(i: number) {
+    prefs.cities = prefs.cities.filter((_, k) => k !== i)
+    savePrefs()
+  }
+</script>
+
+<Sheet title={jt('settings')} {close}>
+  {#if prefs.guest}
+    <div class="lbl">{jt('language')}
+      <div class="chips">
+        {#each LANGUAGES as l (l.key)}<button class="btn" class:on={prefs.lang === l.key} onclick={() => ((prefs.lang = l.key), change())}>{l.label}</button>{/each}
+      </div>
+    </div>
+    <div class="lbl">{jt('theme')}
+      <div class="chips">
+        {#each THEMES as [v, w] (v)}<button class="btn" class:on={prefs.theme === v} onclick={() => ((prefs.theme = v), change())}>{jt(w)}</button>{/each}
+      </div>
+    </div>
+  {/if}
+
+  <div class="lbl">{jt('weather')}</div>
+  {#each prefs.cities as c, i (c.name + c.lat)}
+    <div class="line city">
+      <span class="grow">{i ? jt('city2') : jt('city1')}: <b>{c.name}</b>{#if c.region}<small> · {c.region}</small>{/if}</span>
+      <button class="btn" onclick={() => drop(i)}>{jt('remove')}</button>
+    </div>
+  {/each}
+  {#if prefs.cities.length < 2}
+    <form class="line" onsubmit={search}>
+      <input class="grow" bind:value={query} placeholder={prefs.cities.length ? jt('city2') : jt('city1')} aria-label={jt('findCity')} />
+      <button class="btn" type="submit" disabled={!query.trim()}>{jt('findCity')}</button>
+    </form>
+    {#each found ?? [] as c (c.name + c.lat + c.lon)}
+      <button class="btn pick" onclick={() => pick(c)}>{c.name}<small>{c.region}</small></button>
+    {:else}
+      {#if searched}<p>{jt('noCity')}</p>{/if}
+    {/each}
+  {/if}
+
+  {#snippet footer()}
+    <button class="pr" onclick={close}>{jt('close')}</button>
+  {/snippet}
+</Sheet>
+
+<style>
+  .city {
+    align-items: center;
+  }
+  small {
+    color: var(--ink2);
+    font-weight: 400;
+  }
+  .pick {
+    justify-content: flex-start;
+  }
+  p {
+    margin: 0;
+    font-size: 13px;
+    color: var(--ink2);
+  }
+</style>

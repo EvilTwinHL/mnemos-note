@@ -1069,6 +1069,14 @@ export async function jointPut(token: string, url: string, day: string | null, i
   return api<{ items: Item[] }>(url, '/joint/put', { body: { token, day, item } })
 }
 
+export async function jointFilePut(token: string, url: string, id: string, mime: string, data: string) {
+  await api(url, '/joint/file/put', { body: { token, id, mime, data } })
+}
+
+export async function jointFileGet(token: string, url: string, id: string) {
+  return api<{ mime: string; data: string }>(url, '/joint/file/get', { body: { token, id } })
+}
+
 /** Код із адреси (#joint=КОД), якщо сторінку відкрито як посилання на спільний простір */
 export function readJointRequest(): { token: string; url: string } | null {
   if (typeof location === 'undefined' || !location.hash.startsWith('#joint=')) return null

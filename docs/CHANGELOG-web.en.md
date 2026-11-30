@@ -1,3 +1,10 @@
+## 0.48.1 «Perseus» · 01.12.2026
+### Added
+- Shared: events as in the diary (types, 24-hour time, repeats, reminders, place, colour), separate windows for entries and dishes, emoji, a second language, photos and formatting in dishes, ingredients to shopping.
+- Shared: settings with language (Ukrainian, Turkish, English), theme, weather and time for two cities. Needs server 0.13.1.
+### Fixed
+- Shared: fields of the same size on phones and Windows, a visible calendar button.
+
 ## 0.48.0 «Perseus» · 30.11.2026
 ### Added
 - “Shared” module: a space shared with someone close. A day with Tasks, Menu, Shopping and Notes tabs, events above them, a calendar and a recipe book; you see who added and who did what.

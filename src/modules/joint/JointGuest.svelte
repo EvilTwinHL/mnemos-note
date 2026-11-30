@@ -1,13 +1,31 @@
 <script lang="ts">
   // Сторінка за постійним посиланням #joint=КОД: без входу. Записи на пристрої не зберігаються:
   // кожна зміна йде на сервер, а чужі зміни підтягуються, поки сторінка відкрита.
-  import { onMount } from 'svelte'
-  import { tt } from '../../core/i18n'
+  import { onMount, untrack } from 'svelte'
   import { listOf, type Item, type Names } from '../../core/joint'
-  import { jointGet, jointPut } from '../../core/sync.svelte'
+  import { jointFileGet, jointFilePut, jointGet, jointPut } from '../../core/sync.svelte'
+  import { jointFiles } from './files'
   import JointView from './JointView.svelte'
+  import { applyTheme, prefs } from './prefs.svelte'
+  import { jt } from './words'
 
   let { token, url }: { token: string; url: string } = $props()
+
+  // Сторінка гостя: мова й тема з її власних налаштувань
+  prefs.guest = true
+  applyTheme()
+
+  const files = jointFiles(
+    (id, mime, data) => jointFilePut(untrack(() => token), untrack(() => url), id, mime, data),
+    (id) => jointFileGet(untrack(() => token), untrack(() => url), id),
+  )
+  let notice = $state('')
+  let noticeTimer: ReturnType<typeof setTimeout> | undefined
+  function notify(message: string) {
+    notice = message
+    clearTimeout(noticeTimer)
+    noticeTimer = setTimeout(() => (notice = ''), 3000)
+  }
 
   const POLL = 10_000
   let days = $state.raw<Record<string, Item[]>>({})
@@ -22,7 +40,9 @@
   let queue: Promise<unknown> = Promise.resolve()
 
   const shown = $derived(listOf(recipes, 'recipe'))
-  const message = (e: unknown) => (e instanceof Error ? e.message : String(e))
+  /** 404 і 410: посилання вимкнули; решта: немає зв'язку чи сервер не прийняв */
+  const lost = (e: unknown) => [404, 410].includes((e as { status?: number }).status ?? 0)
+  const message = (e: unknown) => (lost(e) ? jt('gone') : jt('failed'))
 
   async function refresh(force = false) {
     if (gone || pending) return
@@ -37,7 +57,7 @@
       names = r.names ?? null
     } catch (e) {
       error = message(e)
-      if ((e as { status?: number }).status === 404 || (e as { status?: number }).status === 410) gone = true
+      if (lost(e)) gone = true
     }
   }
 
@@ -82,14 +102,14 @@
 <main class="jg">
   <div class="wrap">
     <div class="top">
-      <b>{tt('Спільні')}</b>
-      <span aria-live="polite">{pending ? tt('Зберігається…') : ''}</span>
+      <b>{jt('shared')}</b>
+      <span aria-live="polite">{pending ? jt('saving') : notice}</span>
     </div>
     {#if error}<p class="err" role="alert">{error}</p>{/if}
     {#if !loaded && !error}
-      <p class="st">{tt('Завантаження…')}</p>
+      <p class="st">{jt('loading')}</p>
     {:else if loaded && !gone}
-      <JointView {days} recipes={shown} {names} me="g" {put} />
+      <JointView {days} recipes={shown} {names} me="g" {put} {files} {notify} />
     {/if}
   </div>
 </main>

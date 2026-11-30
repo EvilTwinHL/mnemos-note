@@ -17,7 +17,7 @@ const urls = new Map<string, string>()
 const isRaster = (type: string) => /^image\/(png|jpe?g|webp|gif|bmp|heic|heif|avif)$/i.test(type)
 
 /** Зменшує картинку й перекодовує у WebP (або JPEG), поки вона не стане меншою за ~1 МБ */
-async function compress(blob: Blob): Promise<Blob> {
+export async function compress(blob: Blob): Promise<Blob> {
   // GIF з анімацією не чіпаємо, якщо він малий
   if (blob.type === 'image/gif' && blob.size <= MAX_BYTES) return blob
   const bmp = await createImageBitmap(blob)
