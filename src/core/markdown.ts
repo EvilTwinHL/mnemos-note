@@ -11,7 +11,7 @@ const ENTITIES: Record<string, string> = { nbsp: '\u00a0', lt: '<', gt: '>', amp
 /** Повертає знаки такими, як їх набрали (для простого тексту, Word і коротких описів) */
 export const plainChars = (s: string): string => s.replace(/\\([\\`*_{}[\]()#+\-.!|~>])|&(nbsp|lt|gt|amp|quot);/g, (_, ch: string | undefined, name: string) => ch ?? ENTITIES[name])
 
-function inline(raw: string): string {
+export function inline(raw: string): string {
   // Службові знаки нижче позначають сховані шматки: у самому тексті їх бути не повинно
   let s = esc(raw.replace(/[\u0000-\u0002]/g, ''))
   const codes: string[] = []

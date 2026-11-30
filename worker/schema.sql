@@ -102,7 +102,9 @@ CREATE TABLE IF NOT EXISTS shares (
   title TEXT NOT NULL,
   text TEXT NOT NULL,
   created INTEGER NOT NULL,
-  expires INTEGER
+  expires INTEGER,
+  -- 1: людина за посиланням редагує список завдань живої нотатки (text тоді порожній)
+  edit INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS shares_note ON shares (owner, note_id);
 

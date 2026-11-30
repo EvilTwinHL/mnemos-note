@@ -25,6 +25,10 @@ The whole Hyperion release (0.47.0–0.47.8).
 - The note details line in the list is easier to read.
 - A device connected with a code or link now signs into the profile, so settings (diary, theme, modules) sync.
 
+## 0.47.9 «Hyperion» · 30.11.2026
+### Added
+- Share → “Keep the task list”: whoever has the link ticks, adds, edits and deletes tasks without signing in, and the changes sync with your note. Needs server 0.12.5; not available with end-to-end encryption.
+
 ## 0.46.21 «Chronos» · 26.11.2026
 The whole Chronos release (0.46.0–0.46.21).
 ### Added

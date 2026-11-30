@@ -4,6 +4,12 @@ The server version is in `worker/src/index.ts` (`SERVER_VERSION`) and available 
 The server is versioned separately from the web version and the Windows app. Significant releases have a codename (see [VERSIONING.md](VERSIONING.md)).
 Entries before 0.6.0 were restored retrospectively from the development history, so no dates are given.
 
+## 0.12.5 «Hyperion» · 30.11.2026
+### Added
+- Task list links: new address /share/task. Before updating your own server apply the migration worker/migrations/006-share-edit.sql.
+### Fixed
+- AI connector: stricter text check.
+
 ## 0.12.4 «Hyperion» · 28.11.2026
 The whole Hyperion release (0.12.0–0.12.4).
 ### Security

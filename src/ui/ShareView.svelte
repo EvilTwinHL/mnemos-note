@@ -3,9 +3,10 @@
   import { onMount } from 'svelte'
   import { longDate } from '../core/format'
   import { renderMarkdown } from '../core/markdown'
-  import { fetchShare } from '../core/sync.svelte'
+  import { fetchShare, type SharedNote } from '../core/sync.svelte'
+  import ShareTasks from './ShareTasks.svelte'
 
-  // Сторінка читання за посиланням #share=КОД: без входу, лише одна нотатка. Вся розмітка екранується.
+  // Сторінка за посиланням #share=КОД: без входу, лише одна нотатка (читання або список завдань). Вся розмітка екранується.
   let { token, url }: { token: string; url: string } = $props()
 
   let title = $state('')
@@ -13,10 +14,15 @@
   let when = $state(0)
   let error = $state('')
   let loading = $state(true)
+  let tasks = $state.raw<SharedNote | null>(null)
 
   onMount(async () => {
     try {
       const n = await fetchShare(token, url)
+      if (n.edit) {
+        tasks = n
+        return
+      }
       title = n.title
       when = n.created
       // Картинки приходять разом із нотаткою: підставляємо їх прямо в текст
@@ -33,7 +39,9 @@
 
 <main class="sv">
   <article>
-    {#if loading}
+    {#if tasks}
+      <ShareTasks {token} {url} first={tasks} />
+    {:else if loading}
       <p class="st">{tt('Завантаження…')}</p>
     {:else if error}
       <h1>{tt('Нотатку не відкрито')}</h1>

@@ -11,6 +11,10 @@ The whole Hyperion release (0.24.0–0.24.8).
 ### Fixed
 - The diary, board and sync fixes of web 0.47.3.
 
+## 0.24.9 «Hyperion» · 30.11.2026 (web part 0.47.9)
+### Added
+- Task list links (from web 0.47.9).
+
 ## 0.23.19 «Chronos» · 26.11.2026 (web part 0.46.21)
 The whole Chronos release (0.23.0–0.23.19). Everything new in the web part is listed in its changelog.
 - A “Save as” window when saving files.
