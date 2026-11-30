@@ -1,6 +1,6 @@
 [package]
 name = "mynote"
-version = "0.25.1"
+version = "0.25.2"
 description = "Mnemos Note: особисті нотатки"
 authors = ["Mnemos Note"]
 edition = "2021"

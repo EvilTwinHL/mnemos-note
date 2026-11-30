@@ -2,7 +2,7 @@
 // Запуск: npx tsx worker/test/joint-test.ts
 import { cleanItem, isIsoDay, listOf, mergeJoint, putItem, sameJoint, type Item, type JointData } from '../../src/core/joint'
 import { mergeNote } from '../src/merge'
-import { occurrences, remindAt } from '../../src/modules/joint/events'
+import { momentOf, occurrences, remindAt } from '../../src/modules/joint/events'
 
 let failed = 0
 const check = (name: string, ok: boolean, extra: unknown = '') => {
@@ -49,6 +49,14 @@ const week = { '2026-11-30': [item('wkly', { kind: 'event', time: '18:00', repea
 const found = occurrences(week, '2026-12-01', '2026-12-14')
 check('повтор показується в наступні тижні', found.get('2026-12-07')?.map((o) => o.ev.id).join() === 'once,wkly' && found.get('2026-12-14')?.[0].source === '2026-11-30' && !found.has('2026-12-08'), [...found.keys()])
 check('нагадування за пів години', new Date(remindAt(found.get('2026-12-14')![0])!).getHours() === 17 && new Date(remindAt(found.get('2026-12-14')![0])!).getMinutes() === 30)
+
+check('21:00 у Стамбулі це 20:00 у Львові взимку', momentOf('2026-12-01', '21:00', 'Europe/Istanbul') === Date.UTC(2026, 11, 1, 18) && momentOf('2026-12-01', '20:00', 'Europe/Kyiv') === Date.UTC(2026, 11, 1, 18))
+check('улітку різниці немає', momentOf('2027-07-01', '21:00', 'Europe/Istanbul') === momentOf('2027-07-01', '21:00', 'Europe/Kyiv'))
+const zoned = occurrences({ '2026-12-01': [item('zzzz', { kind: 'event', time: '21:00', tz: 'Europe/Istanbul' })] }, '2026-11-30', '2026-12-02')
+const shown = [...zoned.values()][0][0]
+check('кожен бачить свій місцевий час', shown.time === new Date(Date.UTC(2026, 11, 1, 18)).toTimeString().slice(0, 5), shown)
+check('пояс зберігається лише з часом і лише правильний', cleanItem(item('evtz', { kind: 'event', time: '10:00', tz: 'Europe/Istanbul' }))!.tz === 'Europe/Istanbul' && !cleanItem(item('evtz', { kind: 'event', tz: 'Europe/Istanbul' }))!.tz && !cleanItem(item('evtz', { kind: 'event', time: '10:00', tz: '<x>' }))!.tz)
+check('спільні міста зливаються', mergeJoint({ items: [], cities: { list: [], t: 1 } }, { items: [], cities: { list: [{ name: 'Lviv', lat: 1, lon: 2 }], t: 2 } }).cities?.list.length === 1)
 
 console.log(failed ? `\nПровалено: ${failed}` : '\nУсе гаразд')
 process.exit(failed ? 1 : 0)

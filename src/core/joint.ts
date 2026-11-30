@@ -20,6 +20,8 @@ export interface Item {
   /** Час початку події, 18:30 */
   time?: string
   end?: string
+  /** Часовий пояс, у якому вказано час (Europe/Istanbul) */
+  tz?: string
   /** Тип події: без значення звичайна */
   etype?: 'reminder' | 'task' | 'birthday'
   color?: string
@@ -47,9 +49,19 @@ export interface Names {
   t: number
 }
 
+/** Місто для часу й погоди; спільний список задає власник */
+export interface Place {
+  name: string
+  region?: string
+  lat: number
+  lon: number
+  tz?: string
+}
+
 export interface JointData {
   items: Item[]
   names?: Names
+  cities?: { list: Place[]; t: number }
 }
 
 export const SPACE_ID = 'joint-space'
@@ -100,6 +112,7 @@ const whole = (v: unknown, min: number, max: number): v is number => typeof v ==
 
 /** Поля події: ті самі, що в щоденнику */
 function cleanEvent(item: Item, r: Partial<Item>) {
+  if (item.time && typeof r.tz === 'string' && r.tz.length <= 64 && /^[A-Za-z_]+(\/[A-Za-z0-9_+-]+){0,2}$/.test(r.tz)) item.tz = r.tz
   if (item.time && isTime(r.end)) item.end = r.end
   if (r.etype === 'reminder' || r.etype === 'task' || r.etype === 'birthday') item.etype = r.etype
   if (typeof r.color === 'string' && /^#[0-9a-fA-F]{6}$/.test(r.color)) item.color = r.color
@@ -138,12 +151,13 @@ export function mergeJoint(a: JointData, b: JointData): JointData {
   }
   const items = [...byId.values()].sort((x, y) => x.created - y.created || x.id.localeCompare(y.id))
   const names = !a.names ? b.names : !b.names ? a.names : a.names.t >= b.names.t ? a.names : b.names
-  return names ? { items, names } : { items }
+  const cities = !a.cities ? b.cities : !b.cities ? a.cities : a.cities.t >= b.cities.t ? a.cities : b.cities
+  return { items, ...(names ? { names } : {}), ...(cities ? { cities } : {}) }
 }
 
 export function sameJoint(a: JointData | undefined, b: JointData | undefined): boolean {
   if (!a || !b) return a === b
-  if (a.items.length !== b.items.length || key(a.names) !== key(b.names)) return false
+  if (a.items.length !== b.items.length || key(a.names) !== key(b.names) || (a.cities?.t ?? 0) !== (b.cities?.t ?? 0)) return false
   const other = new Map(b.items.map((i) => [i.id, key(i)]))
   return a.items.every((i) => other.get(i.id) === key(i))
 }

@@ -18,7 +18,7 @@ import { tooMany } from './ai'
 import { aiCreateCode, aiCreateKey, aiHide, aiLog, aiPublic, aiRevoke, aiSaveConfig, aiState, type AiDeps } from './ai'
 
 /** Версія сервера й опис змін: docs/CHANGELOG-server.md. Змінюйте разом із журналом. */
-const SERVER_VERSION = '0.13.1'
+const SERVER_VERSION = '0.13.2'
 const SERVER_NAME = 'Mnemos Note sync'
 
 import { sendPush, type VapidKeys } from './webpush'
@@ -444,7 +444,7 @@ async function jointGet(req: Request, env: Env): Promise<Response> {
     if (iso && data && !note.deletedAt) days[iso] = data.items
   }
   const book = jointOf(open.space.meta)
-  return json({ since: mark, days, recipes: book?.items ?? [], names: book?.names ?? null })
+  return json({ since: mark, days, recipes: book?.items ?? [], names: book?.names ?? null, cities: book?.cities?.list ?? [] })
 }
 
 const JOINT_LIMIT = 300 // змін з однієї адреси за вікно

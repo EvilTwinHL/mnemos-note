@@ -4,6 +4,10 @@ The server version is in `worker/src/index.ts` (`SERVER_VERSION`) and available 
 The server is versioned separately from the web version and the Windows app. Significant releases have a codename (see [VERSIONING.md](VERSIONING.md)).
 Entries before 0.6.0 were restored retrospectively from the development history, so no dates are given.
 
+## 0.13.2 «Perseus» · 01.12.2026
+### Added
+- Shared space: event time zone and shared cities.
+
 ## 0.13.1 «Perseus» · 30.11.2026
 ### Added
 - Dish photos in the shared space: new addresses /joint/file/put and /joint/file/get; event fields in entries.

@@ -2,10 +2,12 @@
   // Коліщатко: у людини за посиланням мова, тема й міста; у власника міста (мова й тема з налаштувань застосунку)
   import { searchCity, type City } from '../diary/weather.svelte'
   import { applyTheme, LANGUAGES, prefs, savePrefs, type JointTheme } from './prefs.svelte'
+  import { askEnglish, cityName } from './cities.svelte'
   import Sheet from './Sheet.svelte'
   import { jt, type Word } from './words'
 
-  let { close }: { close: () => void } = $props()
+  let { cities, setCities, close }: { cities: City[]; setCities: (list: City[]) => void; close: () => void } = $props()
+  $effect(() => cities.forEach(askEnglish))
 
   const THEMES: [JointTheme, Word][] = [['auto', 'tAuto'], ['light', 'tLight'], ['dark', 'tDark']]
   const change = () => {
@@ -20,19 +22,17 @@
   async function search(e: Event) {
     e.preventDefault()
     if (!query.trim()) return
-    found = await searchCity(query)
+    found = await searchCity(query, 'en')
     searched = true
   }
   function pick(c: City) {
-    prefs.cities = [...prefs.cities, c].slice(0, 2)
+    setCities([...cities, c].slice(0, 2))
     found = null
     searched = false
     query = ''
-    savePrefs()
   }
   function drop(i: number) {
-    prefs.cities = prefs.cities.filter((_, k) => k !== i)
-    savePrefs()
+    setCities(cities.filter((_, k) => k !== i))
   }
 </script>
 
@@ -51,15 +51,16 @@
   {/if}
 
   <div class="lbl">{jt('weather')}</div>
-  {#each prefs.cities as c, i (c.name + c.lat)}
+  {#if !prefs.guest || cities.length}<p>{jt('sharedCities')}</p>{/if}
+  {#each cities as c, i (c.name + c.lat)}
     <div class="line city">
-      <span class="grow">{i ? jt('city2') : jt('city1')}: <b>{c.name}</b>{#if c.region}<small> · {c.region}</small>{/if}</span>
+      <span class="grow">{i ? jt('city2') : jt('city1')}: <b>{cityName(c)}</b>{#if c.region}<small> · {c.region}</small>{/if}</span>
       <button class="btn" onclick={() => drop(i)}>{jt('remove')}</button>
     </div>
   {/each}
-  {#if prefs.cities.length < 2}
+  {#if cities.length < 2}
     <form class="line" onsubmit={search}>
-      <input class="grow" bind:value={query} placeholder={prefs.cities.length ? jt('city2') : jt('city1')} aria-label={jt('findCity')} />
+      <input class="grow" bind:value={query} placeholder={cities.length ? jt('city2') : jt('city1')} aria-label={jt('findCity')} />
       <button class="btn" type="submit" disabled={!query.trim()}>{jt('findCity')}</button>
     </form>
     {#each found ?? [] as c (c.name + c.lat + c.lon)}

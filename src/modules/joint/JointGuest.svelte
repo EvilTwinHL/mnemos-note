@@ -2,7 +2,8 @@
   // Сторінка за постійним посиланням #joint=КОД: без входу. Записи на пристрої не зберігаються:
   // кожна зміна йде на сервер, а чужі зміни підтягуються, поки сторінка відкрита.
   import { onMount, untrack } from 'svelte'
-  import { listOf, type Item, type Names } from '../../core/joint'
+  import { listOf, type Item, type Names, type Place } from '../../core/joint'
+  import { applyWebUpdate, startWebUpdateChecks, webUpdate } from '../../core/webupdate.svelte'
   import { jointFileGet, jointFilePut, jointGet, jointPut } from '../../core/sync.svelte'
   import { jointFiles } from './files'
   import JointView from './JointView.svelte'
@@ -31,6 +32,7 @@
   let days = $state.raw<Record<string, Item[]>>({})
   let recipes = $state.raw<Item[]>([])
   let names = $state.raw<Names | null>(null)
+  let cities = $state.raw<Place[]>([])
   let since = 0
   let loaded = $state(false)
   let error = $state('')
@@ -55,6 +57,7 @@
       days = r.days ?? {}
       recipes = r.recipes ?? []
       names = r.names ?? null
+      cities = r.cities ?? []
     } catch (e) {
       error = message(e)
       if (lost(e)) gone = true
@@ -89,10 +92,13 @@
 
   onMount(() => {
     void refresh()
+    // Вийшла нова версія сторінки: пропонуємо оновити
+    const stopUpdates = startWebUpdateChecks()
     const tick = () => document.visibilityState === 'visible' && refresh()
     const timer = setInterval(tick, POLL)
     document.addEventListener('visibilitychange', tick)
     return () => {
+      stopUpdates()
       clearInterval(timer)
       document.removeEventListener('visibilitychange', tick)
     }
@@ -109,12 +115,44 @@
     {#if !loaded && !error}
       <p class="st">{jt('loading')}</p>
     {:else if loaded && !gone}
-      <JointView {days} recipes={shown} {names} me="g" {put} {files} {notify} />
+      <JointView {days} recipes={shown} {names} me="g" {put} {files} {notify} shared={cities} />
     {/if}
   </div>
+
+  {#if webUpdate.available && !webUpdate.dismissed}
+    <div class="jx upd" role="status">
+      <b>{jt('newVersion')}{webUpdate.version ? ` ${webUpdate.version}` : ''}</b>
+      <button class="btn" onclick={() => (webUpdate.dismissed = true)}>{jt('later')}</button>
+      <button class="pr" onclick={applyWebUpdate}>{jt('update')}</button>
+    </div>
+  {/if}
 </main>
 
 <style>
+  .upd {
+    position: fixed;
+    z-index: 60;
+    left: 12px;
+    right: 12px;
+    bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+    max-width: 460px;
+    margin: 0 auto;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+    padding: 12px;
+    border-radius: 18px;
+    border: 1px solid var(--bd);
+    background: var(--fl);
+    box-shadow: var(--sh2);
+  }
+  .upd b {
+    flex: 1;
+    min-width: 160px;
+    font-size: 14px;
+  }
   .jg {
     position: fixed;
     inset: 0;

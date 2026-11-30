@@ -9,7 +9,8 @@
   import { createJointShare, jointLink, revokeShare, sync, type ShareInfo } from '../../core/sync.svelte'
   import Icon from '../../ui/Icon.svelte'
   import JointView from './JointView.svelte'
-  import { ownDays, ownPut, setNames, spaceData } from './owner'
+  import { ownDays, ownPut, setCities, setNames, spaceData } from './owner'
+  import { prefs } from './prefs.svelte'
 
   // close передає оболонка інструмента; свій хрестик у неї вже є
   let {}: { close: () => void } = $props()
@@ -24,6 +25,11 @@
   const recipes = $derived(listOf(space.items, 'recipe'))
   const note = $derived(app.notes.find((n) => n.id === SPACE_ID))
   const share = $derived(note?.meta?.share as ShareInfo | undefined)
+
+  // Міста власника людина за посиланням бачить, доки не вибере власні
+  $effect(() => {
+    if (note && !space.cities && prefs.cities.length) setCities($state.snapshot(prefs.cities))
+  })
 
   let open = $state(false)
   let mine = $state('')
@@ -117,7 +123,7 @@
     </div>
   {/if}
 
-  <JointView {days} {recipes} names={space.names ?? null} me="o" put={ownPut} {files} {notify} />
+  <JointView {days} {recipes} names={space.names ?? null} me="o" put={ownPut} {files} {notify} shared={space.cities?.list ?? []} share={setCities} />
 </div>
 
 <style>

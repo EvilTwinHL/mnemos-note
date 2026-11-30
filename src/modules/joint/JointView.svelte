@@ -6,12 +6,13 @@
   import { plainChars, renderMarkdown } from '../../core/markdown'
   import Icon from '../../ui/Icon.svelte'
   import { cachedForecast, cityTime, loadForecast, weatherChip, weatherState, type City } from '../diary/weather.svelte'
+  import { askEnglish, cityName, zonesOf } from './cities.svelte'
   import EntrySheet from './EntrySheet.svelte'
-  import { addDays, isoOf, occurrences, parseIso, type Occurrence } from './events'
+  import { addDays, deviceZone, isoOf, occurrences, parseIso, type Occurrence } from './events'
   import EventSheet from './EventSheet.svelte'
   import type { JointFiles } from './files'
   import Photo from './Photo.svelte'
-  import { locale, prefs } from './prefs.svelte'
+  import { locale, prefs, savePrefs } from './prefs.svelte'
   import SettingsSheet from './SettingsSheet.svelte'
   import { jt, type Word } from './words'
   import './joint.css'
@@ -24,6 +25,8 @@
     put,
     files,
     notify,
+    shared,
+    share,
   }: {
     days: Record<string, Item[]>
     recipes: Item[]
@@ -33,7 +36,20 @@
     put: (day: string | null, item: Item) => void
     files: JointFiles
     notify: (message: string) => void
+    /** Спільні міста простору */
+    shared: City[]
+    /** Є лише у власника: зберегти спільні міста */
+    share?: (list: City[]) => void
   } = $props()
+
+  // Власник міняє спільний список; людина за посиланням бачить його, доки не вибере власні міста
+  const cities = $derived(share ? (shared.length ? shared : prefs.cities) : prefs.cities.length ? prefs.cities : shared)
+  function setCities(list: City[]) {
+    prefs.cities = list
+    savePrefs()
+    share?.(list)
+  }
+  const zones = $derived(zonesOf(cities))
 
   // Щоразу відкривається сьогоднішній день і вкладка «Справи»
   const today = isoOf(new Date())
@@ -44,7 +60,7 @@
   let book = $state(false)
   let settings = $state(false)
   let entry = $state.raw<{ item: Item; day: string | null; isNew: boolean; key: number } | null>(null)
-  let event = $state.raw<{ item: Item; day: string; isNew: boolean } | null>(null)
+  let event = $state.raw<{ item: Item; day: string; isNew: boolean; at?: Occurrence } | null>(null)
   let opened = 0
 
   const TABS: { id: 'task' | 'menu' | 'shop' | 'note'; word: Word; add: Word }[] = [
@@ -72,7 +88,9 @@
     return Array.from({ length: 42 }, (_, i) => {
       const d = addDays(start, i)
       const key = isoOf(d)
-      return { key, num: d.getDate(), other: d.getMonth() !== month.getMonth(), full: !!days[key]?.some((x) => !x.del && x.kind !== 'event'), event: marks.has(key) }
+      // Крапки подій тими самими кольорами, що й самі події (не більше трьох різних)
+      const colors = [...new Set((marks.get(key) ?? []).map((o) => colorOf(o.ev)))].slice(0, 3)
+      return { key, num: d.getDate(), other: d.getMonth() !== month.getMonth(), full: !!days[key]?.some((x) => !x.del && x.kind !== 'event'), colors }
     })
   })
 
@@ -85,17 +103,24 @@
   const shift = (n: number) => go(isoOf(addDays(parseIso(day), n)))
   const turn = (n: number) => (month = new Date(month.getFullYear(), month.getMonth() + n, 1))
 
+  const COLORS = { reminder: '#E0792E', task: '#3E9B6B', birthday: '#DE6FA6', event: '#5E8FD6' }
+  function colorOf(ev: Item) {
+    return ev.color ?? COLORS[ev.etype ?? 'event']
+  }
+
   // ---------- Погода й час ----------
 
   $effect(() => {
-    for (const c of prefs.cities) void loadForecast($state.snapshot(c))
+    for (const c of cities) {
+      void loadForecast($state.snapshot(c))
+      askEnglish(c)
+    }
   })
   function chip(c: City): string {
     void weatherState.tick
     const sky = weatherChip(cachedForecast(c, day))
     const weather = sky ? sky.text.slice(0, sky.text.lastIndexOf(' · ')) : ''
-    const time = day === today ? cityTime(c) : ''
-    return [c.name, time, weather].filter(Boolean).join(' · ')
+    return [cityName(c), cityTime(c), weather].filter(Boolean).join(' · ')
   }
 
   // ---------- Записи ----------
@@ -132,8 +157,8 @@
     if (event) put(event.day, { ...event.item, del: true })
     event = null
   }
-  const openEvent = (o: Occurrence) => (event = { item: o.ev, day: o.source, isNew: false })
-  const COLORS = { reminder: '#E0792E', task: '#3E9B6B', birthday: '#DE6FA6', event: '#5E8FD6' }
+  const openEvent = (o: Occurrence) => (event = { item: o.ev, day: o.source, isNew: false, at: o })
+  const newEvent = () => (event = { item: make('event', '', { tz: deviceZone() }), day, isNew: true })
 
   // ---------- Страви ----------
 
@@ -175,12 +200,13 @@
 
     <div class="tools">
       <button class="btn calbtn" class:on={calOpen} aria-expanded={calOpen} onclick={() => (calOpen = !calOpen)}><Icon name="calendar" size={18} />{jt('calendar')}</button>
+      <button class="btn" onclick={newEvent}><Icon name="plus" size={16} />{jt('addEvent')}</button>
       {#if day !== today}<button class="btn" onclick={() => go(today)}>{jt('today')}</button>{/if}
     </div>
 
-    {#if prefs.cities.length}
+    {#if cities.length}
       <div class="weather">
-        {#each prefs.cities as c (c.name + c.lat)}<span>{chip(c)}</span>{/each}
+        {#each cities as c (c.name + c.lat)}<span>{chip(c)}</span>{/each}
       </div>
     {/if}
 
@@ -195,7 +221,10 @@
           {#each weekdays as w, i (i)}<span class="wd">{w}</span>{/each}
           {#each grid as c (c.key)}
             <button class="cd" class:other={c.other} class:sel={c.key === day} class:today={c.key === today} aria-label={c.key} aria-current={c.key === day ? 'date' : undefined} onclick={() => go(c.key)}>
-              {c.num}<i class:full={c.full} class:ev={c.event}></i>
+              {c.num}
+              <span class="marks">
+                {#each c.colors as color (color)}<i style:background={color}></i>{:else}<i class:full={c.full}></i>{/each}
+              </span>
             </button>
           {/each}
         </div>
@@ -208,14 +237,11 @@
 
     <!-- Події видно завжди, хоч яка вкладка відкрита -->
     <div class="events">
-      <div class="eh">
-        <h3>{jt('events')}</h3>
-        <button class="btn" onclick={() => (event = { item: make('event', ''), day, isNew: true })}><Icon name="plus" size={16} />{jt('addEvent')}</button>
-      </div>
+      <h3>{jt('events')}</h3>
       {#each todays as o (o.ev.id + o.iso)}
         <button class="ev" onclick={() => openEvent(o)}>
-          <span class="time">{#if o.ev.time}<b>{o.ev.time}</b>{#if o.ev.end}<small>{o.ev.end}</small>{/if}{:else}<small>{jt('allDay')}</small>{/if}</span>
-          <i style:background={o.ev.color ?? COLORS[o.ev.etype ?? 'event']}></i>
+          <span class="time">{#if o.time}<b>{o.time}</b>{#if o.end}<small>{o.end}</small>{/if}{:else}<small>{jt('allDay')}</small>{/if}</span>
+          <i style:background={colorOf(o.ev)}></i>
           <span class="body">
             <span class="name" class:struck={o.ev.done}>{o.ev.emoji ?? ''} {o.ev.text}</span>
             {#if o.ev.alt}<span class="alt">{o.ev.alt}</span>{/if}
@@ -306,9 +332,9 @@
   {/key}
 {/if}
 {#if event}
-  <EventSheet item={event.item} day={event.day} isNew={event.isNew} save={saveEvent} remove={removeEvent} close={() => (event = null)} />
+  <EventSheet item={event.item} day={event.day} isNew={event.isNew} at={event.at} {zones} save={saveEvent} remove={removeEvent} close={() => (event = null)} />
 {/if}
-{#if settings}<SettingsSheet close={() => (settings = false)} />{/if}
+{#if settings}<SettingsSheet {cities} {setCities} close={() => (settings = false)} />{/if}
 
 <style>
   .jv {
@@ -347,8 +373,7 @@
     display: block;
   }
   .dh,
-  .ch,
-  .eh {
+  .ch {
     display: flex;
     align-items: center;
     gap: 8px;
@@ -396,7 +421,6 @@
     text-transform: uppercase;
   }
   h3 {
-    flex: 1;
     margin: 0;
     font-size: 12px;
     font-weight: 700;
@@ -438,6 +462,11 @@
     font-size: 13px;
     border: 1px solid transparent;
   }
+  .marks {
+    display: flex;
+    gap: 2px;
+    height: 5px;
+  }
   .cd i {
     width: 5px;
     height: 5px;
@@ -445,9 +474,6 @@
   }
   .cd i.full {
     background: var(--ink2);
-  }
-  .cd i.ev {
-    background: var(--dg);
   }
   .cd.other {
     opacity: 0.4;
@@ -504,7 +530,7 @@
     font-size: 11px;
     color: var(--ink2);
   }
-  .ev i {
+  button.ev > i {
     width: 4px;
     align-self: stretch;
     border-radius: 2px;
@@ -534,8 +560,12 @@
     overflow: hidden;
   }
   .tabs button.on {
-    background: var(--fl);
+    background: var(--inv);
+    color: var(--oninv);
     box-shadow: var(--sh);
+  }
+  .tabs button.on small {
+    color: var(--oninv);
   }
   .tabs small {
     font-size: 11px;

@@ -1,7 +1,7 @@
 // Власник простору: записи живуть у його службових нотатках (офлайн, синхронізуються як усі),
 // а в теках «Спільні / рік / місяць», яких серед звичайних нотаток не видно.
 import { nowStamp } from '../../core/clock'
-import { dayId, dayOfId, jointOf, ROOT_COLLECTION, SPACE_ID, type Item, type JointData, type Names } from '../../core/joint'
+import { dayId, dayOfId, jointOf, ROOT_COLLECTION, SPACE_ID, type Item, type JointData, type Names, type Place } from '../../core/joint'
 import { app, createNote, ensureCollection, updateNote } from '../../core/store.svelte'
 
 export function ownDays(): Record<string, Item[]> {
@@ -45,6 +45,11 @@ export function ownPut(day: string | null, raw: Item) {
   }
   if (day === null) write(SPACE_ID, 'Спільні', ensureSpace, change)
   else write(dayId(day), day, () => monthFolder(day), change)
+}
+
+export function setCities(list: Place[]) {
+  const cities = { list: JSON.parse(JSON.stringify(list)) as Place[], t: nowStamp() }
+  write(SPACE_ID, 'Спільні', ensureSpace, (data) => ({ ...data, cities }))
 }
 
 export function setNames(o: string, g: string) {

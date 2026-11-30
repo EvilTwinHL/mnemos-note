@@ -1,3 +1,7 @@
+## 0.25.2 «Perseus» · 01.12.2026 (web part 0.48.2)
+### Changed
+- Shared: event time zones and a refined look (from web 0.48.2).
+
 ## 0.25.1 «Perseus» · 30.11.2026 (web part 0.48.1)
 ### Added
 - The reworked “Shared” module (from web 0.48.1).

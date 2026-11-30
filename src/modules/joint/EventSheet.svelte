@@ -5,7 +5,8 @@
   import { HUES } from '../../core/hues'
   import { applyPreset, presetOf, type Repeat, type RepeatPreset } from '../diary/repeat'
   import EmojiPick from './EmojiPick.svelte'
-  import { parseIso } from './events'
+  import { zoneLabel, type Zone } from './cities.svelte'
+  import { deviceZone, occurrenceOn, parseIso, type Occurrence } from './events'
   import { locale, prefs } from './prefs.svelte'
   import Sheet from './Sheet.svelte'
   import TimeSelect from './TimeSelect.svelte'
@@ -15,6 +16,8 @@
     item,
     day,
     isNew,
+    at,
+    zones,
     save,
     remove,
     close,
@@ -23,6 +26,10 @@
     /** День, у якому подію записано */
     day: string
     isNew: boolean
+    /** Повтор, на який натиснули: його день і час очима того, хто дивиться */
+    at?: Occurrence
+    /** Пояси, за якими можна вказати час */
+    zones: Zone[]
     save: (item: Item, day: string) => void
     remove: () => void
     close: () => void
@@ -35,6 +42,12 @@
   let mode = $state<RepeatPreset>(untrack(() => presetOf(item)))
   let endMode = $state<'never' | 'until' | 'count'>(untrack(() => (item.until ? 'until' : item.count ? 'count' : 'never')))
   let sure = $state(false)
+  /** Пояс, у якому вказано час */
+  const tz = $derived(ev.tz ?? deviceZone())
+  const choices = $derived(zones.some((z) => z.tz === tz) ? zones : [...zones, { tz, label: zoneLabel(tz, zones) }])
+  /** Те, що бачить цей пристрій, і те саме за поясом події */
+  const seen = $derived(occurrenceOn($state.snapshot(ev), day, at?.own ?? date))
+  const foreign = $derived(!!ev.time && !!ev.tz && ev.tz !== deviceZone() && seen.time !== ev.time)
 
   const TYPES: { key: Item['etype']; word: Word; color: string }[] = [
     { key: undefined, word: 'kEvent', color: '#5E8FD6' },
@@ -79,15 +92,16 @@
   function submit() {
     if (!ev.text.trim() || !date) return
     const out: Item = { ...$state.snapshot(ev), text: ev.text.trim() }
-    if (allDay) out.time = out.end = undefined
+    if (allDay) out.time = out.end = out.tz = undefined
     else {
       out.time ??= '09:00'
+      out.tz = tz
       if (out.end && out.end <= out.time) out.end = undefined
     }
     save(out, date)
   }
 
-  const dateLong = $derived(parseIso(date).toLocaleDateString(locale(), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }))
+  const dateLong = $derived(parseIso(seen.iso).toLocaleDateString(locale(), { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }))
   const repeatLine = $derived.by(() => {
     if (!ev.repeat) return ''
     const p = presetOf(ev)
@@ -113,7 +127,8 @@
         <b class:struck={ev.done}>{ev.emoji ?? ''} {ev.text}</b>
         {#if ev.alt}<span class="alt">{ev.alt}</span>{/if}
         <span>{dateLong}</span>
-        <span>{ev.time ? (ev.end ? `${ev.time}–${ev.end}` : ev.time) : jt('allDay')}</span>
+        <span>{seen.time ? (seen.end ? `${seen.time}–${seen.end}` : seen.time) : jt('allDay')}</span>
+        {#if foreign}<span class="hint">{zoneLabel(ev.tz!, zones)}: {ev.end ? `${ev.time}–${ev.end}` : ev.time}</span>{/if}
         {#if ev.remind !== undefined}<span>🔔 {jt(REMIND.find((r) => r[0] === ev.remind)?.[1] ?? 'remind')}</span>{/if}
         {#if repeatLine}<span>↻ {repeatLine}</span>{/if}
         {#if ev.place}<span>📍 {ev.place}</span>{/if}
@@ -141,6 +156,14 @@
         <div class="lbl">{jt('start')}<TimeSelect label={jt('start')} value={ev.time ?? '09:00'} onchange={(v) => (ev.time = v || undefined)} /></div>
         <div class="lbl">{jt('end')}<TimeSelect label={jt('end')} value={ev.end ?? ''} onchange={(v) => (ev.end = v || undefined)} /></div>
       </div>
+      {#if choices.length > 1}
+        <div class="lbl">{jt('zone')}
+          <div class="chips" role="radiogroup" aria-label={jt('zone')}>
+            {#each choices as z (z.tz)}<button type="button" class="btn" class:on={tz === z.tz} role="radio" aria-checked={tz === z.tz} onclick={() => (ev.tz = z.tz)}>{z.label}</button>{/each}
+          </div>
+          {#if foreign}<span class="hint">{jt('me')}: {seen.time}</span>{/if}
+        </div>
+      {/if}
     {/if}
     <div class="two">
       <label class="lbl">{jt('remind')}

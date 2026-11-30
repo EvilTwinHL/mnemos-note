@@ -3,7 +3,7 @@
 import { nowStamp, setSkew } from './clock'
 import { fromB64, toB64 } from './crdt-core'
 import type { TaskOp } from './sharetasks'
-import type { Item, Names } from './joint'
+import type { Item, Names, Place } from './joint'
 import { decryptFile, encryptFile, ENC_MIME, fromRecoveryKey as parseRecovery, generateMasterKey, makeKeyBag, masterMatches, toRecoveryKey, unwrapMaster, type KeyBag } from './e2e-crypto'
 import {
   commitSent,
@@ -1062,7 +1062,7 @@ export async function createJointShare(): Promise<ShareInfo> {
 export const jointLink = (token: string): string => shareLink(token).replace('#share=', '#joint=')
 
 export async function jointGet(token: string, url: string, since: number) {
-  return api<{ same?: boolean; since?: number; days?: Record<string, Item[]>; recipes?: Item[]; names?: Names | null }>(url, '/joint/get', { body: { token, since } })
+  return api<{ same?: boolean; since?: number; days?: Record<string, Item[]>; recipes?: Item[]; names?: Names | null; cities?: Place[] }>(url, '/joint/get', { body: { token, since } })
 }
 
 export async function jointPut(token: string, url: string, day: string | null, item: Item) {

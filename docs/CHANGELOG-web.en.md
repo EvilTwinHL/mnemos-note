@@ -1,3 +1,9 @@
+## 0.48.2 «Perseus» · 01.12.2026
+### Added
+- Shared: an event’s time is given for a chosen city and each person sees it in their own time zone. Shared cities for time and weather; an update prompt on the linked page. Needs server 0.13.2.
+### Changed
+- Shared: calendar dots take the event colour, selected buttons and tabs are high-contrast, “Add event” sits next to “Calendar”, city names are in English.
+
 ## 0.48.1 «Perseus» · 30.11.2026
 ### Added
 - Shared: events as in the diary (types, 24-hour time, repeats, reminders, place, colour), separate windows for entries and dishes, emoji, a second language, photos and formatting in dishes, ingredients to shopping.

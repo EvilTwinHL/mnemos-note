@@ -45,6 +45,12 @@
   border-color: var(--inv);
   color: var(--oninv);
 }
+/* Натиснуте й вибране: контрастне, як у застосунку (на темному світле, на світлому темне) */
+.jx .btn.on {
+  background: var(--inv);
+  border-color: var(--inv);
+  color: var(--oninv);
+}
 .jx .btn:disabled,
 .jx .pr:disabled {
   opacity: 0.45;
