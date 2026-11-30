@@ -2,7 +2,7 @@
   // «Спільні»: день із подіями та вкладками і календар. Той самий вигляд у власника (дані з його нотаток)
   // і в людини за посиланням (дані з сервера), тому звідки записи беруться, тут невідомо.
   import { untrack } from 'svelte'
-  import { listOf, type Item, type Names, type Who } from '../../core/joint'
+  import { listOf, moveItems, type Item, type Names, type Who } from '../../core/joint'
   import { plainChars, renderMarkdown } from '../../core/markdown'
   import Icon from '../../ui/Icon.svelte'
   import { cachedForecast, cityTime, loadForecast, weatherChip, weatherState, type City } from '../diary/weather.svelte'
@@ -13,6 +13,7 @@
   import type { JointFiles } from './files'
   import Photo from './Photo.svelte'
   import { locale, prefs, savePrefs } from './prefs.svelte'
+  import { sortable } from './sortable'
   import SettingsSheet from './SettingsSheet.svelte'
   import { jt, type Word } from './words'
   import './joint.css'
@@ -160,6 +161,19 @@
   const openEvent = (o: Occurrence) => (event = { item: o.ev, day: o.source, isNew: false, at: o })
   const newEvent = () => (event = { item: make('event', '', { tz: deviceZone() }), day, isNew: true })
 
+  // ---------- Перестановка ----------
+
+  const reorder = (list: Item[], where: string | null) => (from: number, to: number) => {
+    for (const item of moveItems(list, from, to)) put(where, item)
+  }
+  /** Події дня нумеруються всі: вони можуть бути записані в різні дні (повтори) */
+  function reorderEvents(from: number, to: number) {
+    const next = [...todays]
+    const [moved] = next.splice(from, 1)
+    next.splice(to, 0, moved)
+    next.forEach((o, i) => o.ev.order !== i + 1 && put(o.source, { ...o.ev, order: i + 1 }))
+  }
+
   // ---------- Страви ----------
 
   const inBook = (dish: Item) => dishes.some((r) => r.text.toLowerCase() === dish.text.toLowerCase())
@@ -187,6 +201,10 @@
 
 {#snippet dot(who: Who)}
   <span class="dot" class:g={who === 'g'} title={name(who)} aria-label={name(who)}></span>
+{/snippet}
+
+{#snippet grip()}
+  <button class="grip" data-handle aria-label={jt('move')} title={jt('move')}>⠿</button>
 {/snippet}
 
 <div class="jx jv">
@@ -238,7 +256,9 @@
     <!-- Події видно завжди, хоч яка вкладка відкрита -->
     <div class="events">
       <h3>{jt('events')}</h3>
+      <div class="evlist" use:sortable={reorderEvents}>
       {#each todays as o (o.ev.id + o.iso)}
+        <div class="evrow" data-row>
         <button class="ev" onclick={() => openEvent(o)}>
           <span class="time">{#if o.time}<b>{o.time}</b>{#if o.end}<small>{o.end}</small>{/if}{:else}<small>{jt('allDay')}</small>{/if}</span>
           <i style:background={colorOf(o.ev)}></i>
@@ -251,9 +271,12 @@
           {#if o.ev.remind !== undefined}<Icon name="bell" size={14} />{/if}
           {@render dot(o.ev.by)}
         </button>
+        {#if todays.length > 1}{@render grip()}{/if}
+        </div>
       {:else}
         <p class="empty">{jt('noEvents')}</p>
       {/each}
+      </div>
     </div>
 
     <div class="tabs" role="tablist">
@@ -264,9 +287,9 @@
       {/each}
     </div>
 
-    <ul class="list">
+    <ul class="list" use:sortable={reorder(shown, day)}>
       {#each shown as it (it.id)}
-        <li>
+        <li data-row>
           {#if it.kind === 'task' || it.kind === 'shop'}
             <label class="check" class:done={it.done}>
               <input type="checkbox" checked={!!it.done} onchange={(e) => toggle(it, e.currentTarget.checked)} />
@@ -295,6 +318,7 @@
             </div>
           {/if}
           <button class="pen" aria-label={jt('edit')} onclick={() => openEntry(it, day)}><Icon name="pencil" size={17} /></button>
+          {#if shown.length > 1}{@render grip()}{/if}
         </li>
       {:else}
         <li class="empty">{jt('empty')}</li>
@@ -309,14 +333,15 @@
     </div>
 
     {#if tab === 'menu' && book}
-      <ul class="list">
+      <ul class="list" use:sortable={reorder(dishes, null)}>
         {#each dishes as r (r.id)}
-          <li>
+          <li data-row>
             <button class="pick" onclick={() => fromBook(r)}>
               <Icon name="plus" size={16} />
               <span class="body"><span class="name">{r.emoji ?? ''} {r.text}</span>{#if r.alt}<span class="alt">{r.alt}</span>{/if}</span>
             </button>
             <button class="pen" aria-label={jt('edit')} onclick={() => openEntry(r, null)}><Icon name="pencil" size={17} /></button>
+            {#if dishes.length > 1}{@render grip()}{/if}
           </li>
         {:else}
           <li class="empty">{jt('bookEmpty')}</li>
@@ -509,6 +534,31 @@
     display: flex;
     flex-direction: column;
     gap: 6px;
+  }
+  .evrow {
+    display: flex;
+    align-items: center;
+    border-radius: 10px;
+  }
+  .evrow .ev {
+    flex: 1;
+    min-width: 0;
+  }
+  /* За ручку тягнуть пальцем, тож прокрутка на ній вимкнена */
+  .grip {
+    width: 34px;
+    height: 44px;
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 10px;
+    color: var(--ink2);
+    font-size: 18px;
+    cursor: grab;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
   }
   .ev {
     display: flex;

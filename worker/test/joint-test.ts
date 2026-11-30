@@ -1,6 +1,6 @@
 // «Спільні»: перевірка записів, злиття двох версій дня та злиття на сервері.
 // Запуск: npx tsx worker/test/joint-test.ts
-import { cleanItem, isIsoDay, listOf, mergeJoint, putItem, sameJoint, type Item, type JointData } from '../../src/core/joint'
+import { cleanItem, isIsoDay, listOf, mergeJoint, moveItems, putItem, sameJoint, type Item, type JointData } from '../../src/core/joint'
 import { mergeNote } from '../src/merge'
 import { momentOf, occurrences, remindAt } from '../../src/modules/joint/events'
 
@@ -57,6 +57,16 @@ const shown = [...zoned.values()][0][0]
 check('кожен бачить свій місцевий час', shown.time === new Date(Date.UTC(2026, 11, 1, 18)).toTimeString().slice(0, 5), shown)
 check('пояс зберігається лише з часом і лише правильний', cleanItem(item('evtz', { kind: 'event', time: '10:00', tz: 'Europe/Istanbul' }))!.tz === 'Europe/Istanbul' && !cleanItem(item('evtz', { kind: 'event', tz: 'Europe/Istanbul' }))!.tz && !cleanItem(item('evtz', { kind: 'event', time: '10:00', tz: '<x>' }))!.tz)
 check('спільні міста зливаються', mergeJoint({ items: [], cities: { list: [], t: 1 } }, { items: [], cities: { list: [{ name: 'Lviv', lat: 1, lon: 2 }], t: 2 } }).cities?.list.length === 1)
+
+const rows = [item('r1aa', { created: 10 }), item('r2aa', { created: 20 }), item('r3aa', { created: 30 })]
+const apply = (list: Item[], changed: Item[]) => listOf(list.map((x) => changed.find((c) => c.id === x.id) ?? x), 'task').map((x) => x.id).join()
+check('пересунути вниз і вгору', apply(rows, moveItems(rows, 0, 2)) === 'r2aa,r3aa,r1aa' && apply(rows, moveItems(rows, 2, 0)) === 'r3aa,r1aa,r2aa')
+check('між двома змінюється лише один запис', moveItems(rows, 2, 1).length === 1 && apply(rows, moveItems(rows, 2, 1)) === 'r1aa,r3aa,r2aa')
+const same = [item('s1aa'), item('s2aa'), item('s3aa')]
+check('однаковий час створення теж переставляється', apply(same, moveItems(same, 2, 0)) === 's3aa,s1aa,s2aa', moveItems(same, 2, 0))
+check('місце зберігається', cleanItem(item('oooo', { order: 5.5 }))!.order === 5.5 && cleanItem(item('oooo', { order: NaN }))!.order === undefined)
+const dayEvents = (list: Item[]) => occurrences({ '2026-12-01': list }, '2026-12-01', '2026-12-01').get('2026-12-01')!.map((o) => o.ev.id).join()
+check('переставлені вручну події тримають порядок, нова стає за часом', dayEvents([item('late', { kind: 'event', time: '18:00', order: 1 }), item('soon', { kind: 'event', time: '09:00', order: 2 })]) === 'late,soon' && dayEvents([item('nine', { kind: 'event', time: '09:00' }), item('noon', { kind: 'event', time: '12:00' })]) === 'nine,noon' && dayEvents([item('late', { kind: 'event', time: '18:00', order: 1 }), item('soon', { kind: 'event', time: '09:00', order: 2 }), item('newx', { kind: 'event', time: '08:00' })]) === 'newx,late,soon')
 
 console.log(failed ? `\nПровалено: ${failed}` : '\nУсе гаразд')
 process.exit(failed ? 1 : 0)

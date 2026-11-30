@@ -1,3 +1,7 @@
+## 0.25.3 «Perseus» · 01.12.2026 (web part 0.48.3)
+### Added
+- Shared: reordering of entries (from web 0.48.3).
+
 ## 0.25.2 «Perseus» · 01.12.2026 (web part 0.48.2)
 ### Changed
 - Shared: event time zones and a refined look (from web 0.48.2).

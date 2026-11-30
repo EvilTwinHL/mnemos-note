@@ -120,6 +120,7 @@ const WORDS = {
   update: ['Оновити', 'Güncelle', 'Update'],
   later: ['Пізніше', 'Sonra', 'Later'],
   sharedCities: ['Ці міста бачить і людина за посиланням, доки не вибере власні', 'Bu şehirler, kendi şehrinizi seçene kadar gösterilir', 'These cities are shown until you choose your own'],
+  move: ['Перемістити', 'Taşı', 'Move'],
   saving: ['Зберігається…', 'Kaydediliyor…', 'Saving…'],
   loading: ['Завантаження…', 'Yükleniyor…', 'Loading…'],
   gone: ['Посилання більше не діє', 'Bağlantı artık geçerli değil', 'This link no longer works'],

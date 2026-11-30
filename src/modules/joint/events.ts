@@ -78,7 +78,21 @@ export function occurrences(days: Record<string, Item[]>, from: string, to: stri
       for (const d of range) if (matches(ev, start, d)) push(occurrenceOn(ev, source, isoOf(d)))
     }
   }
-  for (const list of out.values()) list.sort((a, b) => (a.time ?? '').localeCompare(b.time ?? '') || a.ev.created - b.ev.created)
+  for (const [iso, list] of out) out.set(iso, arrange(list))
+  return out
+}
+
+/**
+ * Порядок подій дня: за часом, а переставлені вручну тримаються свого порядку.
+ * Нова подія стає перед першою переставленою з пізнішим часом.
+ */
+function arrange(list: Occurrence[]): Occurrence[] {
+  const byTime = (a: Occurrence, b: Occurrence) => (a.time ?? '').localeCompare(b.time ?? '') || a.ev.created - b.ev.created
+  const out = list.filter((o) => o.ev.order !== undefined).sort((a, b) => a.ev.order! - b.ev.order! || byTime(a, b))
+  for (const o of list.filter((x) => x.ev.order === undefined).sort(byTime)) {
+    const at = out.findIndex((x) => byTime(o, x) < 0)
+    out.splice(at < 0 ? out.length : at, 0, o)
+  }
   return out
 }
 

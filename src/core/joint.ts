@@ -37,6 +37,8 @@ export interface Item {
   by: Who
   doneBy?: Who
   created: number
+  /** Місце в списку після перетягування; без нього записи йдуть за часом створення */
+  order?: number
   /** Час останньої зміни */
   t: number
   /** Видалений запис лишається позначкою, щоб злиття його не повернуло */
@@ -89,6 +91,7 @@ export function cleanItem(raw: unknown): Item | null {
   const text = r.kind === 'note' ? block(r.text, MORE_MAX) : line(r.text, TEXT_MAX)
   if (!text && !r.del) return null
   const item: Item = { id: r.id, kind: r.kind as Kind, text, by: r.by === 'g' ? 'g' : 'o', created: Number(r.created) || 0, t: Number(r.t) || 0 }
+  if (typeof r.order === 'number' && Number.isFinite(r.order)) item.order = r.order
   const more = block(r.more, MORE_MAX)
   if (more) item.more = more
   const alt = item.kind === 'note' ? block(r.alt, MORE_MAX) : line(r.alt, TEXT_MAX)
@@ -162,10 +165,27 @@ export function sameJoint(a: JointData | undefined, b: JointData | undefined): b
   return a.items.every((i) => other.get(i.id) === key(i))
 }
 
+const place = (i: Item) => i.order ?? i.created
+
+/** Записи, яким треба дати нове місце, щоб рядок from опинився на позиції to */
+export function moveItems(list: Item[], from: number, to: number): Item[] {
+  if (from === to || !list[from] || to < 0 || to >= list.length) return []
+  const next = [...list]
+  const [moved] = next.splice(from, 1)
+  next.splice(to, 0, moved)
+  const before = next[to - 1]
+  const after = next[to + 1]
+  const order = !before ? place(after) - 1000 : !after ? place(before) + 1000 : (place(before) + place(after)) / 2
+  if ((!before || place(before) < order) && (!after || order < place(after))) return [{ ...moved, order }]
+  // Між сусідами не лишилося місця (однаковий час створення): нумеруємо весь список заново
+  const base = Math.min(...list.map(place))
+  return next.map((item, i) => ({ ...item, order: base + i * 1000 })).filter((item) => list.find((x) => x.id === item.id)!.order !== item.order)
+}
+
 /** Записи одного виду без видалених; події за часом */
 export function listOf(items: Item[], kind: Kind): Item[] {
   const out = items.filter((i) => i.kind === kind && !i.del)
-  return kind === 'event' ? out.sort((a, b) => (a.time ?? '99').localeCompare(b.time ?? '99') || a.created - b.created) : out
+  return kind === 'event' ? out.sort((a, b) => (a.time ?? '99').localeCompare(b.time ?? '99') || a.created - b.created) : out.sort((a, b) => place(a) - place(b) || a.id.localeCompare(b.id))
 }
 
 export const hasContent = (items: Item[] | undefined): boolean => !!items?.some((i) => !i.del)

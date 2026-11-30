@@ -1,3 +1,7 @@
+## 0.48.3 «Perseus» · 01.12.2026
+### Added
+- Shared: events, tasks, shopping, dishes, notes and recipes can be reordered by dragging a handle. Needs server 0.13.3.
+
 ## 0.48.2 «Perseus» · 01.12.2026
 ### Added
 - Shared: an event’s time is given for a chosen city and each person sees it in their own time zone. Shared cities for time and weather; an update prompt on the linked page. Needs server 0.13.2.
