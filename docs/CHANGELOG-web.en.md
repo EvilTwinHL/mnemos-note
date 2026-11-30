@@ -1,4 +1,4 @@
-## 0.48.1 «Perseus» · 01.12.2026
+## 0.48.1 «Perseus» · 30.11.2026
 ### Added
 - Shared: events as in the diary (types, 24-hour time, repeats, reminders, place, colour), separate windows for entries and dishes, emoji, a second language, photos and formatting in dishes, ingredients to shopping.
 - Shared: settings with language (Ukrainian, Turkish, English), theme, weather and time for two cities. Needs server 0.13.1.
