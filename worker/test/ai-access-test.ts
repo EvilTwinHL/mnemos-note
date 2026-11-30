@@ -32,6 +32,7 @@ const all = { ...cfg, all: true, folders: {} }
 folders.set('dsub', { id: 'dsub', parentId: 'dia' })
 check('підтека щоденника та перенесена сторінка дня закриті без права', !noteOpen(all, note('dsub'), folders, diary) && !noteOpen(all, note('work', 'diary-2026-11-27'), folders, diary))
 check('текст ШІ нічого не завантажує', harmless('![x](https://e.example/?d=1) <img src=x> ![a][r] ![ok](mn:abc123) <b> a<2') === '[x](https://e.example/?d=1) &lt;img src=x> [a][r] ![ok](mn:abc123) <b> a<2')
+check('подвоєний знак не робить картинку', !harmless('!![x](https://e.example/?d=1) !!![y][r]').includes('!['))
 check('адреси повернення лише сторінки входу', redirectAllowed('https://claude.ai/api/mcp/auth_callback') && redirectAllowed('https://chatgpt.com/connector/oauth/AbC_1') && redirectAllowed('http://localhost:5123/callback') && !redirectAllowed('https://claude.ai/redirect?u=evil') && !redirectAllowed('https://chatgpt.com/g/x') && !redirectAllowed('https://gemini.google.com/x') && redirectAllowed('https://my.example/cb', 'https://my.example/cb'))
 
 const dirty = cleanAiConfig({ rights: { edit: 'yes', trash: true }, all: 1, folders: { a: 'true', b: true }, extra: 1 })

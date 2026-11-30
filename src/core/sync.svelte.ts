@@ -2,6 +2,7 @@
 // Працює офлайн: без інтернету зміни просто чекають, а при появі зв'язку підуть самі.
 import { nowStamp, setSkew } from './clock'
 import { fromB64, toB64 } from './crdt-core'
+import type { TaskOp } from './sharetasks'
 import { decryptFile, encryptFile, ENC_MIME, fromRecoveryKey as parseRecovery, generateMasterKey, makeKeyBag, masterMatches, toRecoveryKey, unwrapMaster, type KeyBag } from './e2e-crypto'
 import {
   commitSent,
@@ -1011,6 +1012,8 @@ export interface ShareInfo {
   expires: number | null
   /** Коли зроблено знімок */
   at: number
+  /** Список завдань: людина за посиланням відмічає й додає завдання в живій нотатці */
+  edit?: boolean
 }
 
 /** Зашифрований профіль: посилання відкрите, тож картинки й записи нотатки надсилаються для нього у відкритому вигляді */
@@ -1024,10 +1027,20 @@ async function uploadShareFiles(cfg: Config, token: string, text: string) {
   }
 }
 
-/** Створює (чи оновлює) посилання для читання зі знімком нотатки; ttlDays: null без обмеження */
-export async function createShare(noteId: string, title: string, text: string, ttlDays: number | null): Promise<ShareInfo> {
+/** Створює (чи оновлює) посилання: знімок для читання або список завдань; ttlDays: null без обмеження */
+export async function createShare(noteId: string, title: string, text: string, ttlDays: number | null, edit = false): Promise<ShareInfo> {
   const cfg = requireCfg()
-  const res = await api<{ token: string; expires: number | null; needFiles?: boolean }>(cfg.url, '/share/create', { token: cfg.token, body: { noteId, title, text, ttlDays } })
+  // Список завдань працює з нотаткою на сервері, тож спершу надсилаємо туди останні зміни
+  if (edit) await syncNow()
+  const res = await api<{ token: string; expires: number | null; needFiles?: boolean; edit?: boolean }>(cfg.url, '/share/create', { token: cfg.token, body: { noteId, title, text: edit ? '' : text, ttlDays, edit } })
+  if (edit) {
+    // Старий сервер не знає про списки завдань і зробив би порожній знімок: прибираємо його
+    if (!res.edit) {
+      await revokeShare(noteId)
+      throw new Error(tt('Сервер ще не вміє ділитися списком завдань: оновіть його'))
+    }
+    return { token: res.token, expires: res.expires, at: Date.now(), edit: true }
+  }
   if (res.needFiles) await uploadShareFiles(cfg, res.token, text)
   return { token: res.token, expires: res.expires, at: Date.now() }
 }
@@ -1048,7 +1061,28 @@ export function shareLink(token: string): string {
 
 /** Читання за посиланням: без ключа, лише за кодом */
 export async function fetchShare(token: string, url = DEFAULT_URL) {
-  return api<{ title: string; text: string; created: number; expires: number | null; images: Record<string, { mime: string; data: string }> }>(url, '/share/get', { body: { token } })
+  return api<SharedNote>(url, '/share/get', { body: { token } })
+}
+
+export interface SharedNote {
+  title: string
+  text: string
+  created: number
+  expires: number | null
+  images: Record<string, { mime: string; data: string }>
+  /** Посилання зі списком завдань; updated: час останньої зміни нотатки */
+  edit?: boolean
+  updated?: number
+}
+
+/** Список завдань: свіжий стан, якщо нотатка змінилась після since */
+export async function pollShare(token: string, url: string, since: number) {
+  return api<SharedNote & { same?: boolean }>(url, '/share/get', { body: { token, since } })
+}
+
+/** Дія з одним завданням; відповідає новим текстом нотатки */
+export async function shareTask(token: string, url: string, op: TaskOp) {
+  return api<{ title: string; text: string; updated: number }>(url, '/share/task', { body: { token, op } })
 }
 
 /** Код із адреси (#share=КОД), якщо сторінку відкрито як посилання на нотатку */

@@ -18,10 +18,12 @@ import { tooMany } from './ai'
 import { aiCreateCode, aiCreateKey, aiHide, aiLog, aiPublic, aiRevoke, aiSaveConfig, aiState, type AiDeps } from './ai'
 
 /** Версія сервера й опис змін: docs/CHANGELOG-server.md. Змінюйте разом із журналом. */
-const SERVER_VERSION = '0.12.4'
+const SERVER_VERSION = '0.12.5'
 const SERVER_NAME = 'Mnemos Note sync'
 
 import { sendPush, type VapidKeys } from './webpush'
+import { applyText, docFrom, stateOf } from '../../src/core/crdt-core'
+import { applyTaskOp, type TaskOp } from '../../src/core/sharetasks'
 
 interface Env extends GoogleEnv {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -609,6 +611,8 @@ async function e2eEnable(req: Request, env: Env, owner: string): Promise<Respons
   if (!res.meta?.changes) return json({ error: 'Шифрування вже ввімкнено' }, 409)
   // Зашифрований профіль конектору ШІ недоступний: підключення відкликаються
   await env.DB.prepare('DELETE FROM ai_grants WHERE owner = ?1').bind(owner).run()
+  // Списки завдань за посиланням теж: сервер більше не може читати ці нотатки
+  await env.DB.prepare('DELETE FROM shares WHERE owner = ?1 AND edit = 1').bind(owner).run()
   return json({ ok: true })
 }
 
@@ -662,8 +666,13 @@ async function getFile(req: Request, env: Env, owner: string): Promise<Response>
 
 // Посилання для читання: знімок нотатки за довгим випадковим кодом (його не підібрати), з терміном дії
 async function shareCreate(req: Request, env: Env, owner: string): Promise<Response> {
-  const { noteId, title, text, ttlDays } = (await req.json().catch(() => ({}))) as { noteId?: string; title?: string; text?: string; ttlDays?: number | null }
+  const { noteId, title, text, ttlDays, edit } = (await req.json().catch(() => ({}))) as { noteId?: string; title?: string; text?: string; ttlDays?: number | null; edit?: boolean }
   if (typeof noteId !== 'string' || !noteId || noteId.length > 80 || typeof text !== 'string' || text.length > MAX_ROW) return json({ error: 'Некоректний запит' }, 400)
+  const live = edit === true
+  if (live) {
+    if (await hasKeybag(env, owner)) return json({ error: 'У зашифрованому профілі список завдань за посиланням недоступний' }, 400)
+    if (!(await liveNote(env, owner, noteId))) return json({ error: 'Нотатки ще немає на сервері: дочекайтеся синхронізації' }, 409)
+  }
   const now = Date.now()
   const others = await env.DB.prepare('SELECT COUNT(*) AS n FROM shares WHERE owner = ?1 AND note_id != ?2 AND (expires IS NULL OR expires > ?3)').bind(owner, noteId, now).first()
   if (Number(others?.n ?? 0) >= MAX_SHARES) return json({ error: 'Забагато посилань: вимкніть непотрібні' }, 429)
@@ -673,8 +682,9 @@ async function shareCreate(req: Request, env: Env, owner: string): Promise<Respo
   await env.DB.batch([
     dropShareFiles(env, owner, noteId),
     env.DB.prepare('DELETE FROM shares WHERE owner = ?1 AND note_id = ?2').bind(owner, noteId),
-    env.DB.prepare('INSERT INTO shares (token, owner, note_id, title, text, created, expires) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)').bind(token, owner, noteId, String(title ?? '').slice(0, 300), text, now, expires),
+    env.DB.prepare('INSERT INTO shares (token, owner, note_id, title, text, created, expires, edit) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)').bind(token, owner, noteId, String(title ?? '').slice(0, 300), live ? '' : text, now, expires, live ? 1 : 0),
   ])
+  if (live) return json({ token, expires, edit: true })
   // Зашифрований профіль: сервер не може прочитати файли, тож застосунок надішле їхні відкриті копії для посилання
   return json({ token, expires, needFiles: await hasKeybag(env, owner) })
 }
@@ -708,15 +718,50 @@ async function shareRevoke(req: Request, env: Env, owner: string): Promise<Respo
   return json({ ok: true })
 }
 
-/** Відкрите читання за кодом: без ключа, лише одна нотатка й її картинки */
-async function shareGet(req: Request, env: Env): Promise<Response> {
-  const { token } = (await req.json().catch(() => ({}))) as { token?: string }
+/** Нотатка, яку можна показувати й змінювати за посиланням: є на сервері, не в кошику й не під паролем */
+async function liveNote(env: Env, owner: string, noteId: string): Promise<Entity | null> {
+  const row = await env.DB.prepare('SELECT data FROM notes WHERE owner = ?1 AND id = ?2').bind(owner, noteId).first()
+  if (!row) return null
+  const note = JSON.parse(String(row.data)) as Entity
+  return note.deletedAt || String(note.text ?? '').startsWith(LOCK_PREFIX) ? null : note
+}
+
+interface ShareRow {
+  owner: string
+  note_id: string
+  title: string
+  text: string
+  created: number
+  expires: number | null
+  edit: number
+}
+
+/** Посилання за кодом, якщо воно чинне; інакше готова відповідь із поясненням */
+async function openShare(env: Env, token: unknown): Promise<ShareRow | Response> {
   if (typeof token !== 'string' || token.length < 16 || token.length > 64) return json({ error: 'Посилання недійсне' }, 404)
-  const row = await env.DB.prepare('SELECT owner, title, text, created, expires FROM shares WHERE token = ?1').bind(token).first()
+  const row = (await env.DB.prepare('SELECT owner, note_id, title, text, created, expires, edit FROM shares WHERE token = ?1').bind(token).first()) as ShareRow | null
   if (!row) return json({ error: 'Посилання недійсне або вимкнене' }, 404)
   if (row.expires && Number(row.expires) < Date.now()) {
     await env.DB.batch([env.DB.prepare('DELETE FROM share_files WHERE token = ?1').bind(token), env.DB.prepare('DELETE FROM shares WHERE token = ?1').bind(token)])
     return json({ error: 'Термін дії посилання минув' }, 410)
+  }
+  return row
+}
+
+/** Відкрите читання за кодом: без ключа, лише одна нотатка й її картинки */
+async function shareGet(req: Request, env: Env): Promise<Response> {
+  const { token, since } = (await req.json().catch(() => ({}))) as { token?: string; since?: number }
+  const row = await openShare(env, token)
+  if (row instanceof Response) return row
+  let version = 0
+  if (row.edit) {
+    const note = (await hasKeybag(env, row.owner)) ? null : await liveNote(env, row.owner, row.note_id)
+    if (!note) return json({ error: 'Нотатка більше недоступна' }, 404)
+    version = stamp(note)
+    // Сторінка гостя перепитує щокілька секунд: без змін не надсилаємо нічого зайвого
+    if (since === version) return json({ same: true })
+    row.title = String(note.title ?? '')
+    row.text = String(note.text ?? '')
   }
   const images: Record<string, { mime: string; data: string }> = {}
   for (const id of sharedIds(String(row.text))) {
@@ -726,7 +771,38 @@ async function shareGet(req: Request, env: Env): Promise<Response> {
       (await env.DB.prepare("SELECT mime, data FROM files WHERE owner = ?1 AND id = ?2 AND mime != ?3 AND mime != 'application/octet-stream'").bind(row.owner, id, ENC_MIME).first())
     if (f) images[id] = { mime: String(f.mime), data: String(f.data) }
   }
-  return json({ title: row.title, text: row.text, created: row.created, expires: row.expires, images })
+  return json({ ...(row.edit ? { edit: true, updated: version } : {}), title: row.title, text: row.text, created: row.created, expires: row.expires, images })
+}
+
+const TASK_LIMIT = 150 // дій з однієї адреси за вікно
+const TASK_WINDOW = 10 * 60_000
+const TASK_TEXT_MAX = 200_000
+
+/** Дія гостя з одним завданням: сервер сам змінює текст і зливає його з нотаткою, як правку з іншого пристрою */
+async function shareTask(req: Request, env: Env): Promise<Response> {
+  const { token, op } = (await req.json().catch(() => ({}))) as { token?: string; op?: TaskOp }
+  if (await tooMany(env.DB, req, 'share-task', TASK_LIMIT, TASK_WINDOW, true)) return json({ error: 'Забагато змін поспіль: зачекайте кілька хвилин' }, 429)
+  const row = await openShare(env, token)
+  if (row instanceof Response) return row
+  if (!row.edit) return json({ error: 'Це посилання лише для читання' }, 403)
+  const note = (await hasKeybag(env, row.owner)) ? null : await liveNote(env, row.owner, row.note_id)
+  if (!note) return json({ error: 'Нотатка більше недоступна' }, 404)
+  if (!op || typeof op !== 'object') return json({ error: 'Некоректний запит' }, 400)
+  const before = String(note.text ?? '')
+  const text = applyTaskOp(before, op)
+  if (text === null) return json({ error: 'Список уже змінився: перевірте його й спробуйте ще раз' }, 409)
+  const now = Date.now()
+  const updated = Math.max(now, stamp(note) + 1)
+  if (text !== before) {
+    const grows = text.length > before.length
+    if (grows && (text.length > TASK_TEXT_MAX || (await overQuota(env, row.owner, 'notes')))) return json({ error: 'У цій нотатці більше немає місця' }, 413)
+    const doc = docFrom(note.ystate, before)
+    applyText(doc, text)
+    if (await storeNotes(env.DB, row.owner, [{ ...note, text, ystate: stateOf(doc), updated }], now)) return json({ error: 'У цій нотатці більше немає місця' }, 413)
+  }
+  const saved = await liveNote(env, row.owner, row.note_id)
+  if (!saved) return json({ error: 'Нотатка більше недоступна' }, 404)
+  return json({ title: String(saved.title ?? ''), text: String(saved.text ?? ''), updated: stamp(saved) })
 }
 
 async function listVersions(req: Request, env: Env, owner: string): Promise<Response> {
@@ -1204,6 +1280,8 @@ export default {
 
       // Відкрите читання нотатки за посиланням (код довгий і випадковий)
       if (path === '/share/get' && req.method === 'POST') return await shareGet(req, env)
+      // Список завдань за посиланням: лише дії з завданнями, обмежені за частотою
+      if (path === '/share/task' && req.method === 'POST') return await shareTask(req, env)
 
       // Вхід через Google: ці запити без ключа, їх захищає перевірка токена Google та перелік дозволених адрес
       if (path === '/auth/config' && req.method === 'GET') return authConfig(env)

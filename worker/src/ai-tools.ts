@@ -69,7 +69,7 @@ const plain = (text: string) => text.replace(/!\[([^\]]*)\]\([^)]*\)/g, (_, alt:
  * через адресу картинки. Зовнішні картинки стають звичайними посиланнями, теги з вбудованим вмістом показуються текстом.
  */
 export const harmless = (text: string) =>
-  text.replace(/!\[(?![^\[\]]*\]\(mn:[A-Za-z0-9_-]+\))/g, '[').replace(/<(?=\/?\s*(?:img|image|picture|source|video|audio|track|iframe|frame|object|embed|svg|link|style|meta|base|input)\b)/gi, '&lt;')
+  text.replace(/!+\[(?![^\[\]]*\]\(mn:[A-Za-z0-9_-]+\))/g, '[').replace(/<(?=\/?\s*(?:img|image|picture|source|video|audio|track|iframe|frame|object|embed|svg|link|style|meta|base|input)\b)/gi, '&lt;')
 
 const brief = (n: AiNoteData, path: (id: string) => string) => ({
   id: n.id,

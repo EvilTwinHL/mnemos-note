@@ -28,7 +28,7 @@ Your own server: [SELF-HOSTING.md](SELF-HOSTING.md).
 - Diary pages merge item by item (events, habits, mood, attached notes; `src/core/daymerge.ts`), so a change on one device does not erase another’s.
 - Deletions reach all devices.
 - Pictures and recordings travel separately (`/files/put`, `/files/get`). Profile settings: `/profile/sync`.
-- A “Share” link is a snapshot of a note (`/share/…`).
+- A “Share” link is either a read-only snapshot of a note or a task list (`/share/…`). In a task list, whoever has the link ticks, adds and edits the tasks of the live note: the server applies each action to the text and merges it with the owner's edits. Not available with end-to-end encryption.
 - With end-to-end encryption the server sees only ciphertext and does not merge: [ENCRYPTION.md](ENCRYPTION.md).
 - Reminders while the app is closed: [PUSH.md](PUSH.md).
 - Storage use: `GET /usage`. The optional [AI connector](AI-CONNECTOR.md): `/mcp`, `/oauth/…`, `/ai/…`.

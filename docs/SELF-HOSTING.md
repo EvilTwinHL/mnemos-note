@@ -121,7 +121,7 @@ npm run deploy:sync
 npm run deploy:web
 ```
 
-Read the release notes before updating: some files in `worker/migrations/` must be applied once, in order (`001-profiles`, `002-push`, `003-e2e`, `004-share-files`, `005-ai`), if your database was created before them.
+Read the release notes before updating: some files in `worker/migrations/` must be applied once, in order (`001-profiles`, `002-push`, `003-e2e`, `004-share-files`, `005-ai`, `006-share-edit`), if your database was created before them.
 
 ## Storage limits
 The `vars` in `worker/wrangler.jsonc` set the limits of each profile in MB (`LIMIT_NOTES_MB`, `LIMIT_IMAGES_MB`, `LIMIT_FILES_MB`, `LIMIT_AUDIO_MB`; remove a line or set 0 for no limit) and `DB_LIMIT_MB`, the size of the whole database that the administrator sees (500 on the free D1 plan). The administrator can change the profile limits in the app.

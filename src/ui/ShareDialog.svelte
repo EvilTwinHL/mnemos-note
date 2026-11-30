@@ -4,9 +4,10 @@
   import { dlgx } from './dlgclose'
   import { dateTime } from '../core/format'
   import { app, notify, updateNote } from '../core/store.svelte'
+  import { e2e } from '../core/e2e.svelte'
   import { createShare, revokeShare, shareLink, sync, type ShareInfo } from '../core/sync.svelte'
 
-  // Поділитися нотаткою: сервер зберігає знімок тексту, і за посиланням його може прочитати будь-хто (без входу, лише читання).
+  // Поділитися нотаткою: знімок тексту для читання або «Список завдань», де людина відмічає й додає завдання в живій нотатці.
   // Посилання діє обмежений час, його можна оновити свіжою версією або вимкнути.
   const note = $derived(app.notes.find((n) => n.id === app.shareFor))
   const info = $derived((note?.meta?.share as ShareInfo | undefined) ?? undefined)
@@ -14,6 +15,9 @@
   const expired = $derived(!!info?.expires && info.expires < Date.now())
 
   let ttl = $state<string>('7')
+  let mode = $state<'read' | 'tasks'>('read')
+  /** У зашифрованому профілі сервер не читає нотаток, тож список завдань неможливий */
+  const canEdit = $derived(e2e.status !== 'on' && e2e.status !== 'locked')
   let busy = $state(false)
   let error = $state('')
 
@@ -24,7 +28,8 @@
     busy = true
     error = ''
     try {
-      const s = await createShare(note.id, note.meta?.diary ? showDayTitle(note.title) : note.title, note.text, ttl === 'none' ? null : Number(ttl))
+      const edit = info && !expired ? !!info.edit : mode === 'tasks' && canEdit
+      const s = await createShare(note.id, note.meta?.diary ? showDayTitle(note.title) : note.title, note.text, ttl === 'none' ? null : Number(ttl), edit)
       updateNote(note.id, { meta: { ...note.meta, share: s } })
     } catch (e) {
       error = e instanceof Error ? e.message : String(e)
@@ -64,7 +69,11 @@
 <div class="dlg box" use:dlgx role="dialog" aria-modal="true" aria-label={tt('Поділитися нотаткою')}>
   <div class="hd">
     <h2>{tt('Поділитися нотаткою')}</h2>
-    <p>{tt('Створюється знімок нотатки «{n}» для читання за посиланням. Входити не треба, редагувати чужі не зможуть. Картинки показуються теж, прикріплені файли не передаються.', { n: note?.title || tt('Без назви') })}</p>
+    {#if (info && !expired ? info.edit : mode === 'tasks')}
+      <p>{tt('Той, хто має посилання на нотатку «{n}», бачить її всю й може відмічати, додавати, змінювати та видаляти завдання. Решту тексту змінити не можна. Входити не треба.', { n: note?.title || tt('Без назви') })}</p>
+    {:else}
+      <p>{tt('Створюється знімок нотатки «{n}» для читання за посиланням. Входити не треба, редагувати чужі не зможуть. Картинки показуються теж, прикріплені файли не передаються.', { n: note?.title || tt('Без назви') })}</p>
+    {/if}
   </div>
 
   {#if !sync.configured}
@@ -73,21 +82,34 @@
     {#if info && !expired}
       <div class="sec col">
         <label>
-          <span>{tt('Посилання для читання')}</span>
+          <span>{info.edit ? tt('Посилання на список завдань') : tt('Посилання для читання')}</span>
           <input readonly value={link} onfocus={(e) => e.currentTarget.select()} />
         </label>
         <p class="hint">
-          {tt('Знімок від {dateTime}{n}. Після змін у нотатці натисніть «Оновити знімок».', { dateTime: dateTime(info.at), n: info.expires ? tt(', діє до {dateTime}', { dateTime: dateTime(info.expires) }) : tt(', без обмеження терміну') })}
+          {#if info.edit}
+            {tt('Зміни з обох боків зʼявляються самі{n}. Попередні варіанти тексту є в історії версій.', { n: info.expires ? tt(', діє до {dateTime}', { dateTime: dateTime(info.expires) }) : tt(', без обмеження терміну') })}
+          {:else}
+            {tt('Знімок від {dateTime}{n}. Після змін у нотатці натисніть «Оновити знімок».', { dateTime: dateTime(info.at), n: info.expires ? tt(', діє до {dateTime}', { dateTime: dateTime(info.expires) }) : tt(', без обмеження терміну') })}
+          {/if}
         </p>
         <div class="row">
           <button class="pr" onclick={copy}>{tt('Копіювати')}</button>
-          <button class="ghost" onclick={create} disabled={busy}>{tt('Оновити знімок')}</button>
+          {#if !info.edit}<button class="ghost" onclick={create} disabled={busy}>{tt('Оновити знімок')}</button>{/if}
           <button class="ghost danger" onclick={stop} disabled={busy}>{tt('Вимкнути')}</button>
         </div>
       </div>
     {:else}
       <div class="sec col">
         {#if expired}<p class="hint">{tt('Попереднє посилання вже не діє.')}</p>{/if}
+        {#if canEdit}
+          <label>
+            <span>{tt('Що зможе людина')}</span>
+            <select bind:value={mode}>
+              <option value="read">{tt('Лише читати')}</option>
+              <option value="tasks">{tt('Вести список завдань')}</option>
+            </select>
+          </label>
+        {/if}
         <label>
           <span>{tt('Скільки діє посилання')}</span>
           <select bind:value={ttl}>
