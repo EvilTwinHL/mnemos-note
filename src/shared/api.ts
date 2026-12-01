@@ -66,6 +66,18 @@ export const jointGet = (token: string, url: string, since: number) =>
 
 export const jointPut = (token: string, url: string, day: string | null, item: Item, from?: string) => api<{ items: Item[] }>(url, '/joint/put', { token, day, item, from })
 
+// Сповіщення на телефоні людини за посиланням: ключ сервера, підписка пристрою, найближчі нагадування
+export const jointPushKey = (url: string) => api<{ key: string | null }>(url, '/joint/push/key', {})
+export const jointPushSubscribe = async (token: string, url: string, sub: object): Promise<void> => {
+  await api(url, '/joint/push/subscribe', { ...sub, token })
+}
+export const jointPushUnsubscribe = async (token: string, url: string, endpoint: string): Promise<void> => {
+  await api(url, '/joint/push/unsubscribe', { token, endpoint })
+}
+export const jointPushEvents = async (token: string, url: string, items: { k: string; at: number; t: string }[]): Promise<void> => {
+  await api(url, '/joint/push/events', { token, items })
+}
+
 export const jointFilePut = async (token: string, url: string, id: string, mime: string, data: string): Promise<void> => {
   await api(url, '/joint/file/put', { token, id, mime, data })
 }

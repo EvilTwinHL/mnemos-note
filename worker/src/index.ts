@@ -18,7 +18,7 @@ import { tooMany } from './ai'
 import { aiCreateCode, aiCreateKey, aiHide, aiLog, aiPublic, aiRevoke, aiSaveConfig, aiState, type AiDeps } from './ai'
 
 /** Версія сервера й опис змін: docs/CHANGELOG-server.md. Змінюйте разом із журналом. */
-const SERVER_VERSION = '0.13.7'
+const SERVER_VERSION = '0.13.8'
 const SERVER_NAME = 'Mnemos Note sync'
 
 import { sendPush, type VapidKeys } from './webpush'
@@ -820,7 +820,7 @@ async function shareFile(req: Request, env: Env, owner: string): Promise<Respons
 async function shareRevoke(req: Request, env: Env, owner: string): Promise<Response> {
   const { noteId } = (await req.json().catch(() => ({}))) as { noteId?: string }
   if (typeof noteId !== 'string' || !noteId) return json({ error: 'Некоректний запит' }, 400)
-  await env.DB.batch([dropShareFiles(env, owner, noteId), env.DB.prepare('DELETE FROM shares WHERE owner = ?1 AND note_id = ?2').bind(owner, noteId)])
+  await env.DB.batch([dropShareFiles(env, owner, noteId), env.DB.prepare('DELETE FROM shares WHERE owner = ?1 AND note_id = ?2').bind(owner, noteId), ...(noteId === SPACE_ID ? dropGuestPush(env, owner) : [])])
   return json({ ok: true })
 }
 
@@ -1230,7 +1230,7 @@ async function adminUnallow(req: Request, env: Env): Promise<Response> {
   // Ключі цього профілю перестають діяти: доступ припиняється одразу
   const u = (await env.DB.prepare('SELECT id FROM users WHERE email = ?1').bind(email).first()) as { id: string } | null
   if (u && !isBootstrapAdmin(env, email) && (await configValue(env, 'open_registration')) !== '1') {
-    await env.DB.batch(['devices', 'ai_grants', 'ai_pending', 'push_subs', 'share_files', 'shares'].map((t) => env.DB.prepare('DELETE FROM ' + t + ' WHERE owner = ?1').bind(u.id)))
+    await env.DB.batch([...['devices', 'ai_grants', 'ai_pending', 'push_subs', 'share_files', 'shares'].map((t) => env.DB.prepare('DELETE FROM ' + t + ' WHERE owner = ?1').bind(u.id)), ...dropGuestPush(env, u.id)])
   }
   return adminState(env)
 }
@@ -1249,7 +1249,7 @@ async function profileDelete(req: Request, env: Env, owner: string): Promise<Res
   const exists = await env.DB.prepare('SELECT 1 AS x FROM users WHERE id = ?1').bind(owner).first()
   if (!exists) return json({ error: 'Профіль не знайдено' }, 404)
   const tables = ['notes', 'collections', 'tombstones', 'files', 'note_versions', 'shares', 'devices', 'pair_codes', 'push_subs', 'reminders', 'note_log', 'keybag', 'share_files', 'ai_access', 'ai_grants', 'ai_pending', 'ai_log']
-  await env.DB.batch([...tables.map((t) => env.DB.prepare('DELETE FROM ' + t + ' WHERE owner = ?1').bind(owner)), env.DB.prepare('DELETE FROM users WHERE id = ?1').bind(owner)])
+  await env.DB.batch([...tables.map((t) => env.DB.prepare('DELETE FROM ' + t + ' WHERE owner = ?1').bind(owner)), ...dropGuestPush(env, owner), env.DB.prepare('DELETE FROM users WHERE id = ?1').bind(owner)])
   return json({ ok: true })
 }
 
@@ -1257,8 +1257,13 @@ async function profileDelete(req: Request, env: Env, owner: string): Promise<Res
 const vapidOf = (env: Env): VapidKeys | null =>
   env.VAPID_PUBLIC && env.VAPID_PRIVATE ? { publicKey: env.VAPID_PUBLIC, privateJwk: env.VAPID_PRIVATE, subject: 'https://github.com/EvilTwinHL/mnemos-note' } : null
 
+type SubBody = { endpoint?: string; keys?: { p256dh?: string; auth?: string } }
+
 async function pushSubscribe(req: Request, env: Env, owner: string): Promise<Response> {
-  const body = await readBody<{ endpoint?: string; keys?: { p256dh?: string; auth?: string } }>(req)
+  return saveSubscription(env, owner, await readBody<SubBody>(req), 20)
+}
+
+async function saveSubscription(env: Env, owner: string, body: SubBody | null, max: number): Promise<Response> {
   const endpoint = body?.endpoint
   const p256dh = body?.keys?.p256dh
   const auth = body?.keys?.auth
@@ -1266,8 +1271,8 @@ async function pushSubscribe(req: Request, env: Env, owner: string): Promise<Res
     return json({ error: 'Некоректна підписка' }, 400)
   }
   await env.DB.prepare('INSERT OR REPLACE INTO push_subs (owner, endpoint, p256dh, auth, created) VALUES (?1, ?2, ?3, ?4, ?5)').bind(owner, endpoint, p256dh, auth, Date.now()).run()
-  // Не більше 20 пристроїв на профіль: найстаріші підписки прибираються
-  await env.DB.prepare('DELETE FROM push_subs WHERE owner = ?1 AND endpoint NOT IN (SELECT endpoint FROM push_subs WHERE owner = ?1 ORDER BY created DESC LIMIT 20)').bind(owner).run()
+  // Обмежена кількість пристроїв: найстаріші підписки прибираються
+  await env.DB.prepare('DELETE FROM push_subs WHERE owner = ?1 AND endpoint NOT IN (SELECT endpoint FROM push_subs WHERE owner = ?1 ORDER BY created DESC LIMIT ?2)').bind(owner, max).run()
   return json({ ok: true })
 }
 
@@ -1283,7 +1288,12 @@ async function pushUnsubscribe(req: Request, env: Env, owner: string): Promise<R
  * а сервер замінює ним попередній (рядки з префіксом «ev:» у таблиці reminders) і розсилає push у свій час.
  */
 async function pushEvents(req: Request, env: Env, owner: string): Promise<Response> {
-  const body = await readBody<{ items?: { k?: unknown; at?: unknown; t?: unknown }[] }>(req)
+  return saveEvents(env, owner, await readBody<EventsBody>(req))
+}
+
+type EventsBody = { items?: { k?: unknown; at?: unknown; t?: unknown }[] }
+
+async function saveEvents(env: Env, owner: string, body: EventsBody | null): Promise<Response> {
   if (!Array.isArray(body?.items)) return json({ error: 'Некоректний запит' }, 400)
   const now = Date.now()
   const rows: { id: string; at: number; title: string }[] = []
@@ -1300,6 +1310,30 @@ async function pushEvents(req: Request, env: Env, owner: string): Promise<Respon
   ])
   return json({ ok: true, count: rows.length })
 }
+
+/**
+ * Сповіщення людини за постійним посиланням «Спільних»: підписка й нагадування лежать під ключем «g:власник»
+ * (без входу й профілю). Сторінка гостя сама рахує найближчі нагадування й передає їх сюди, як застосунок власника.
+ */
+const GUEST_DEVICES = 6
+async function jointPush(req: Request, env: Env, what: 'subscribe' | 'unsubscribe' | 'events'): Promise<Response> {
+  const body = (await req.json().catch(() => null)) as (SubBody & EventsBody & { token?: string }) | null
+  if (await tooMany(env.DB, req, 'joint-push', 120, TASK_WINDOW, true)) return json({ error: 'Забагато змін поспіль: зачекайте кілька хвилин' }, 429)
+  const open = await openJoint(env, body?.token)
+  if (open instanceof Response) return open
+  const key = 'g:' + open.owner
+  if (what === 'subscribe') return saveSubscription(env, key, body, GUEST_DEVICES)
+  if (what === 'events') return saveEvents(env, key, body)
+  if (typeof body?.endpoint !== 'string') return json({ error: 'Некоректний запит' }, 400)
+  await env.DB.prepare('DELETE FROM push_subs WHERE owner = ?1 AND endpoint = ?2').bind(key, body.endpoint).run()
+  return json({ ok: true })
+}
+
+/** Усе, що стосується сповіщень гостя цього профілю: коли профіль чи посилання зникають */
+const dropGuestPush = (env: Env, owner: string): D1PreparedStatement[] => [
+  env.DB.prepare('DELETE FROM push_subs WHERE owner = ?1').bind('g:' + owner),
+  env.DB.prepare('DELETE FROM reminders WHERE owner = ?1').bind('g:' + owner),
+]
 
 /**
  * Таймер (щохвилини): надсилає push про нагадування. Бере й ті, чий час настане до наступного запуску, і чекає
@@ -1330,7 +1364,7 @@ async function sendDueReminders(env: Env): Promise<void> {
         p256dh: string
         auth: string
       }[]
-      const payload = JSON.stringify({ t: r.title, id: r.note_id })
+      const payload = JSON.stringify({ t: r.title, id: r.note_id, ...(r.owner.startsWith('g:') ? { g: 1 } : {}) })
       for (const s of subs) {
         try {
           const status = await sendPush(s, payload, vapid)
@@ -1394,6 +1428,10 @@ export default {
       if (path === '/joint/put' && req.method === 'POST') return await jointPut(req, env)
       if (path === '/joint/file/put' && req.method === 'POST') return await jointFilePut(req, env)
       if (path === '/joint/file/get' && req.method === 'POST') return await jointFileGet(req, env)
+      if (path === '/joint/push/key') return json({ key: env.VAPID_PUBLIC ?? null })
+      if (path === '/joint/push/subscribe' && req.method === 'POST') return await jointPush(req, env, 'subscribe')
+      if (path === '/joint/push/unsubscribe' && req.method === 'POST') return await jointPush(req, env, 'unsubscribe')
+      if (path === '/joint/push/events' && req.method === 'POST') return await jointPush(req, env, 'events')
 
       // Вхід через Google: ці запити без ключа, їх захищає перевірка токена Google та перелік дозволених адрес
       if (path === '/auth/config' && req.method === 'GET') return authConfig(env)

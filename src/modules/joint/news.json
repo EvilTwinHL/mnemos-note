@@ -1,5 +1,17 @@
 [
   {
+    "version": "1.3.0",
+    "uk": [
+      "Сповіщення про події: у налаштуваннях можна ввімкнути, і нагадування приходитимуть на телефон, навіть коли сторінку закрито."
+    ],
+    "tr": [
+      "Etkinlik bildirimleri: ayarlardan açabilirsin; hatırlatmalar sayfa kapalıyken de telefona gelir."
+    ],
+    "en": [
+      "Event notifications: turn them on in settings, and reminders reach your phone even when the page is closed."
+    ]
+  },
+  {
     "version": "1.2.0",
     "uk": [
       "Завдання, що повторюються, можна скопіювати на наступні дні: «Копіювати на наступні дні» у вікні запису, одразу як невиконані."

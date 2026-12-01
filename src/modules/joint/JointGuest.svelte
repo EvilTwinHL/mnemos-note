@@ -6,6 +6,7 @@
   import { jointFileGet, jointFilePut, jointGet, jointPut } from '../../shared/api'
   import { applySharedUpdate, sharedUpdate, startSharedUpdateChecks } from '../../shared/update.svelte'
   import { jointFiles } from './files'
+  import { guestPush, refreshGuestPush, startGuestPush, syncGuestPush } from './guestpush.svelte'
   import JointView from './JointView.svelte'
   import news from './news.json'
   import { newsSince } from './news'
@@ -121,7 +122,14 @@
     })
   }
 
+  // Сповіщення про події: після кожної зміни днів сервер отримує свіжий список нагадувань
+  $effect(() => {
+    syncGuestPush(days)
+  })
+
   onMount(() => {
+    startGuestPush(untrack(() => token), untrack(() => url))
+    void refreshGuestPush()
     void refresh()
     // Вийшла нова версія сторінки: пропонуємо оновити
     const stopUpdates = startSharedUpdateChecks()

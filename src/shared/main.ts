@@ -13,6 +13,15 @@ import ShareView from '../ui/ShareView.svelte'
 import { readJointRequest, readShareRequest } from './api'
 
 const target = document.getElementById('app')!
+// Відкрито без коду (наприклад, зі сповіщення): беремо посилання «Спільних», яке тут уже відкривали
+if (!location.hash) {
+  try {
+    const last = localStorage.getItem('mynote.joint.link')
+    if (last?.startsWith('#joint=')) location.hash = last
+  } catch {
+    /* сховище може бути недоступним */
+  }
+}
 const joint = readJointRequest()
 const share = readShareRequest()
 
