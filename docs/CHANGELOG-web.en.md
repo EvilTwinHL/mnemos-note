@@ -1,3 +1,9 @@
+## 0.48.6 «Perseus» · 01.12.2026
+### Added
+- Shared: under each entry you see who added, ticked, changed or moved it, and when. Needs server 0.13.5.
+### Fixed
+- Shared: only the box ticks; tapping the text opens the entry and no longer changes the mark.
+
 ## 0.48.5 «Perseus» · 01.12.2026
 ### Added
 - Shared: a task, shopping item, dish or note can be moved to another day.

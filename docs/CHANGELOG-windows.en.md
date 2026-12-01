@@ -1,3 +1,7 @@
+## 0.25.6 «Perseus» · 01.12.2026 (web part 0.48.6)
+### Added
+- Shared: a history of actions on each entry (from web 0.48.6).
+
 ## 0.25.5 «Perseus» · 01.12.2026 (web part 0.48.5)
 ### Added
 - Shared: moving entries to another day (from web 0.48.5).

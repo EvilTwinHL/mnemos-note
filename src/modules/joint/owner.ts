@@ -1,7 +1,7 @@
 // Власник простору: записи живуть у його службових нотатках (офлайн, синхронізуються як усі),
 // а в теках «Спільні / рік / місяць», яких серед звичайних нотаток не видно.
 import { nowStamp } from '../../core/clock'
-import { dayId, dayOfId, jointOf, ROOT_COLLECTION, SPACE_ID, type Item, type JointData, type Names, type Place } from '../../core/joint'
+import { dayId, dayOfId, deeds, jointOf, ROOT_COLLECTION, SPACE_ID, type Item, type JointData, type Names, type Place } from '../../core/joint'
 import { app, createNote, ensureCollection, updateNote } from '../../core/store.svelte'
 
 export function ownDays(): Record<string, Item[]> {
@@ -36,11 +36,16 @@ function write(id: string, title: string, folder: () => string, change: (data: J
 
 export const ensureSpace = () => ensureCollection({ id: ROOT_COLLECTION, name: 'Спільні', parentId: null }).id
 
-export function ownPut(day: string | null, raw: Item) {
+export function ownPut(day: string | null, raw: Item, from?: string) {
+  // Перенесення з іншого дня: історію беремо з запису, який там лежить
+  const origin = from ? ownDays()[from]?.find((i) => i.id === raw.id) : undefined
   const change = (data: JointData): JointData => {
     const prev = data.items.find((i) => i.id === raw.id)
     // Копія без реактивних обгорток; час зміни за годинником сервера
     const item: Item = JSON.parse(JSON.stringify({ ...raw, t: Math.max(nowStamp(), (prev?.t ?? 0) + 1) }))
+    const log = deeds(origin ?? prev, item, 'o', item.t, !!origin)
+    if (log.length) item.log = JSON.parse(JSON.stringify(log))
+    else delete item.log
     return { ...data, items: prev ? data.items.map((i) => (i.id === item.id ? item : i)) : [...data.items, item] }
   }
   if (day === null) write(SPACE_ID, 'Спільні', ensureSpace, change)

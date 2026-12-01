@@ -1,5 +1,20 @@
 [
   {
+    "version": "0.48.6",
+    "uk": [
+      "Під кожним записом видно, хто його додав, відмітив, змінив чи переніс і коли.",
+      "Позначає лише квадратик: дотик до тексту відкриває запис і нічого не змінює."
+    ],
+    "tr": [
+      "Her kaydın altında kimin eklediği, işaretlediği, değiştirdiği veya taşıdığı ve ne zaman yaptığı görünür.",
+      "Artık yalnızca kutu işaretler: metne dokunmak kaydı açar ve hiçbir şeyi değiştirmez."
+    ],
+    "en": [
+      "Under each entry you see who added, ticked, changed or moved it, and when.",
+      "Only the box ticks now: tapping the text opens the entry and changes nothing."
+    ]
+  },
+  {
     "version": "0.48.5",
     "uk": [
       "Справу, покупку, страву чи запис можна перенести на інший день: відкрийте його олівцем.",

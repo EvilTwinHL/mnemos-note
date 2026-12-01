@@ -153,6 +153,14 @@
   }
   const toggle = (item: Item, done: boolean) => put(day, { ...item, done, doneBy: done ? me : undefined })
 
+  const DID = { done: ['✓', 'didDone'], undone: ['↩', 'didUndone'], note: ['💬', 'didNote'], edit: ['✎', 'didEdit'], move: ['→', 'didMove'] } as const
+  /** Сьогодні лише година, раніше ще й день */
+  function when(t: number): string {
+    const d = new Date(t)
+    const time = d.toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit', hour12: false })
+    return isoOf(d) === today ? time : `${d.toLocaleDateString(locale(), { day: 'numeric', month: 'short' })} ${time}`
+  }
+
   function saveEvent(item: Item, date: string) {
     if (!event) return
     const from = event.day
@@ -211,6 +219,18 @@
 
 {#snippet dot(who: Who)}
   <span class="dot" class:g={who === 'g'} title={name(who)} aria-label={name(who)}></span>
+{/snippet}
+
+<!-- Хто додав запис і що з ним робили потім (останні чотири дії) -->
+{#snippet story(it: Item)}
+  <span class="by">{@render dot(it.by)}{name(it.by)}: {jt('addedBy')}{it.created > 1e12 ? ` · ${when(it.created)}` : ''}</span>
+  {#if it.log?.length}
+    {#each it.log.slice(-4) as d (d.t + d.w + d.a)}
+      <span class="by">{@render dot(d.w)}{DID[d.a][0]} {name(d.w)}: {jt(DID[d.a][1])} · {when(d.t)}</span>
+    {/each}
+  {:else if it.done && it.doneBy}
+    <span class="by">{@render dot(it.doneBy)}✓ {name(it.doneBy)}: {jt('didDone')}</span>
+  {/if}
 {/snippet}
 
 {#snippet grip()}
@@ -301,15 +321,16 @@
       {#each shown as it (it.id)}
         <li data-row>
           {#if it.kind === 'task' || it.kind === 'shop'}
-            <label class="check" class:done={it.done}>
-              <input type="checkbox" checked={!!it.done} onchange={(e) => toggle(it, e.currentTarget.checked)} />
-              <span class="body">
+            <!-- Позначає лише сам квадратик: дотик до тексту відкриває запис і нічого не змінює -->
+            <div class="check" class:done={it.done}>
+              <label class="box"><input type="checkbox" checked={!!it.done} aria-label={it.text} onchange={(e) => toggle(it, e.currentTarget.checked)} /></label>
+              <button class="body" onclick={() => openEntry(it, day)}>
                 <span class="name">{it.emoji ?? ''} {it.text}</span>
                 {#if it.alt}<span class="alt">{it.alt}</span>{/if}
                 {#if it.more}<span class="more">{it.more}</span>{/if}
-                <span class="by">{@render dot(it.by)}{name(it.by)}{#if it.done && it.doneBy}<span> · ✓ {name(it.doneBy)}</span>{/if}</span>
-              </span>
-            </label>
+                {@render story(it)}
+              </button>
+            </div>
           {:else}
             <div class="body pad">
               <span class="name" class:pre={it.kind === 'note'} class:strong={it.kind === 'menu'}>{it.emoji ?? ''} {it.text}</span>
@@ -318,7 +339,7 @@
                 {#if it.more}<div class="rich">{@html renderMarkdown(it.more)}</div>{/if}
                 {#if it.imgs?.length}<div class="photos">{#each it.imgs as id (id)}<Photo {id} {files} />{/each}</div>{/if}
               {/if}
-              <span class="by">{@render dot(it.by)}{name(it.by)}</span>
+              {@render story(it)}
               {#if it.kind === 'menu'}
                 <div class="acts">
                   {#if !inBook(it)}<button class="btn" onclick={() => toBook(it)}><Icon name="star" size={15} />{jt('toBook')}</button>{/if}
@@ -658,6 +679,26 @@
     padding: 10px 0;
     cursor: pointer;
     text-align: left;
+  }
+  .check {
+    gap: 0;
+    padding: 0;
+    cursor: default;
+  }
+  .box {
+    width: 40px;
+    flex: none;
+    display: flex;
+    justify-content: flex-start;
+    align-items: flex-start;
+    padding-top: 11px;
+    min-height: 44px;
+    cursor: pointer;
+  }
+  button.body {
+    padding: 10px 0;
+    text-align: left;
+    align-items: flex-start;
   }
   .check input {
     width: 22px;

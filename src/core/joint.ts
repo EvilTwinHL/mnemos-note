@@ -6,6 +6,14 @@ export type Kind = 'task' | 'shop' | 'menu' | 'note' | 'event' | 'recipe'
 /** o: власник, g: людина за посиланням */
 export type Who = 'o' | 'g'
 
+/** Що зробили з записом; створення видно з by й created */
+export type Act = 'done' | 'undone' | 'note' | 'edit' | 'move'
+export interface Deed {
+  w: Who
+  a: Act
+  t: number
+}
+
 export interface Item {
   id: string
   kind: Kind
@@ -36,6 +44,8 @@ export interface Item {
   done?: boolean
   by: Who
   doneBy?: Who
+  /** Останні дії над записом: хто, що і коли */
+  log?: Deed[]
   created: number
   /** Місце в списку після перетягування; без нього записи йдуть за часом створення */
   order?: number
@@ -77,6 +87,10 @@ export const isIsoDay = (v: unknown): v is string => typeof v === 'string' && /^
 export const TEXT_MAX = 500
 export const MORE_MAX = 8000
 export const PHOTOS_MAX = 6
+export const LOG_MAX = 8
+const ACTS: Act[] = ['done', 'undone', 'note', 'edit', 'move']
+/** Та сама дія тієї самої людини за цей час записується один раз */
+const SAME_DEED = 5 * 60_000
 export const FILE_ID = /^jf-[a-z0-9]{10,40}$/
 export const ITEMS_MAX = 400
 
@@ -107,6 +121,8 @@ export function cleanItem(raw: unknown): Item | null {
     item.doneBy = r.doneBy === 'g' ? 'g' : 'o'
   }
   if (r.del) item.del = true
+  const log = Array.isArray(r.log) ? r.log.filter((d) => d && (d.w === 'o' || d.w === 'g') && ACTS.includes(d.a) && Number.isFinite(d.t)).slice(-LOG_MAX) : []
+  if (log.length) item.log = log.map((d) => ({ w: d.w, a: d.a, t: d.t }))
   return item
 }
 
@@ -137,7 +153,43 @@ export function jointOf(meta: unknown): JointData | undefined {
   return j && Array.isArray(j.items) ? j : undefined
 }
 
-const key = (v: unknown) => JSON.stringify(v, Object.keys((v ?? {}) as object).sort())
+/** Однаковий запис дає однаковий рядок, хоч у якому порядку поля (разом із вкладеними) */
+const key = (v: unknown): string =>
+  v === null || typeof v !== 'object'
+    ? String(JSON.stringify(v))
+    : Array.isArray(v)
+      ? `[${v.map(key).join()}]`
+      : `{${Object.keys(v)
+          .filter((k) => (v as Record<string, unknown>)[k] !== undefined)
+          .sort()
+          .map((k) => `${k}:${key((v as Record<string, unknown>)[k])}`)
+          .join()}}`
+
+/** Дії з обох версій запису, найдавніші перші */
+function mergeLog(a: Deed[] = [], b: Deed[] = []): Deed[] {
+  const all = new Map([...a, ...b].map((d) => [`${d.t}|${d.w}|${d.a}`, d]))
+  return [...all.keys()].sort().map((k) => all.get(k)!).slice(-LOG_MAX)
+}
+
+/**
+ * Дії після зміни запису. before: яким він був (під час перенесення: той самий запис у попередньому дні).
+ * Перегляд і перестановка рядків дією не вважаються.
+ */
+export function deeds(before: Item | undefined, next: Item, who: Who, now: number, moved: boolean): Deed[] {
+  let log = [...(before?.log ?? [])]
+  if (next.del) return log
+  const add = (a: Act) => {
+    log = [...log.filter((d) => !(d.w === who && d.a === a && now - d.t < SAME_DEED)), { w: who, a, t: now }]
+  }
+  if (moved) add('move')
+  if (before && !before.del) {
+    if (!!next.done !== !!before.done) add(next.done ? 'done' : 'undone')
+    if ((next.more ?? '') !== (before.more ?? '')) add('note')
+    const face = (i: Item) => key([i.text, i.alt ?? '', i.emoji ?? '', i.imgs ?? [], i.time ?? '', i.end ?? ''])
+    if (face(next) !== face(before)) add('edit')
+  }
+  return log.slice(-LOG_MAX)
+}
 
 /** Котра з двох версій запису перемагає: новіша; за однакового часу видалення, далі однаково на всіх пристроях */
 function winner(a: Item, b: Item): Item {
@@ -150,7 +202,11 @@ export function mergeJoint(a: JointData, b: JointData): JointData {
   const byId = new Map<string, Item>()
   for (const it of [...a.items, ...b.items]) {
     const have = byId.get(it.id)
-    byId.set(it.id, have ? winner(have, it) : it)
+    if (!have) byId.set(it.id, it)
+    else {
+      const log = mergeLog(have.log, it.log)
+      byId.set(it.id, log.length ? { ...winner(have, it), log } : winner(have, it))
+    }
   }
   const items = [...byId.values()].sort((x, y) => x.created - y.created || x.id.localeCompare(y.id))
   const names = !a.names ? b.names : !b.names ? a.names : a.names.t >= b.names.t ? a.names : b.names
@@ -199,5 +255,9 @@ export function putItem(data: JointData, raw: Item, who: Who, now: number, origi
   const item = cleanItem({ ...raw, by: base?.by ?? who, created: base?.created ?? now, t: Math.max(now, (prev?.t ?? 0) + 1) })
   if (!item || (prev && prev.kind !== item.kind)) return null
   if (item.done) item.doneBy = base?.done ? base.doneBy : who
+  // Історію складає той, хто записує: надіслану гостем не беремо
+  const log = deeds(origin ?? prev, item, who, item.t, !!origin)
+  if (log.length) item.log = log
+  else delete item.log
   return { ...data, items: prev ? data.items.map((i) => (i.id === item.id ? item : i)) : [...data.items, item] }
 }

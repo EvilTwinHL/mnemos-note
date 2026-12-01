@@ -75,8 +75,18 @@ const arrived = putItem({ items: [] }, { ...source, by: 'g' }, 'g', 100, source)
 check('перенесений запис зберігає автора й виконавця', arrived.by === 'o' && arrived.doneBy === 'o' && arrived.created === 7, arrived)
 const back = putItem({ items: [item('mvmv', { del: true, t: 200 })] }, source, 'g', 100)!.items[0]
 check('повернення в той самий день оживляє запис', !back.del && back.t === 201, back)
-check('новини лише новіші за поточну версію', newsSince(news, '0.48.4', 'tr').length === 3 && newsSince(news, '0.48.5', 'en').length === 0 && newsSince('x', '0', 'uk').length === 0)
+check('новини лише новіші за поточну версію', newsSince(news, '0.48.4', 'tr').length === 5 && newsSince(news, news[0].version, 'en').length === 0 && newsSince('x', '0', 'uk').length === 0)
 check('кожна новина є трьома мовами', news.every((n) => n.uk.length === n.tr.length && n.tr.length === n.en.length))
+
+const made = item('logg', { by: 'o', created: 1e12 + 1, t: 1e12 + 1 })
+const ticked1 = putItem({ items: [made] }, { ...made, done: true, more: 'прийде в четвер' }, 'g', 1e12 + 1000)!.items[0]
+check('видно, хто відмітив і додав опис', ticked1.log?.map((d) => d.w + d.a).join() === 'gdone,gnote', ticked1.log)
+const reread = putItem({ items: [ticked1] }, { ...ticked1, order: 5 }, 'o', 1e12 + 2000)!.items[0]
+check('перестановка не є дією', reread.log?.length === 2 && reread.doneBy === 'g', reread)
+const forged = putItem({ items: [made] }, { ...made, log: [{ w: 'o', a: 'done', t: 1 }] }, 'g', 1e12 + 3000)!.items[0]
+check('надіслану історію не беремо', !forged.log, forged)
+const both = mergeJoint({ items: [{ ...ticked1, t: 5 }] }, { items: [{ ...made, t: 9, text: 'нова', log: [{ w: 'o', a: 'edit', t: 1e12 + 4000 }] }] }).items[0]
+check('злиття зберігає дії обох', both.log?.length === 3 && both.text === 'нова', both.log)
 
 console.log(failed ? `\nПровалено: ${failed}` : '\nУсе гаразд')
 process.exit(failed ? 1 : 0)
