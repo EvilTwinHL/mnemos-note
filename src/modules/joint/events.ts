@@ -55,6 +55,15 @@ export function occurrenceOn(ev: Item, source: string, own: string): Occurrence 
   return { ev, source, own, iso: isoOf(start), time: clock(start), end }
 }
 
+/** Дні після from: count днів підряд або лише будні (пн–пт) */
+export function nextDays(from: string, count: number, weekdaysOnly: boolean): string[] {
+  const out: string[] = []
+  for (let d = addDays(parseIso(from), 1); out.length < count && isoOf(d) < '9999'; d = addDays(d, 1)) {
+    if (!weekdaysOnly || (d.getDay() !== 0 && d.getDay() !== 6)) out.push(isoOf(d))
+  }
+  return out
+}
+
 /** Події за період: день → повтори, спершу на весь день, далі за часом */
 export function occurrences(days: Record<string, Item[]>, from: string, to: string): Map<string, Occurrence[]> {
   const out = new Map<string, Occurrence[]>()

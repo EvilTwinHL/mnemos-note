@@ -4,7 +4,7 @@ import { cleanItem, isIsoDay, listOf, mergeJoint, moveItems, putItem, sameJoint,
 import { newsSince } from '../../src/modules/joint/news'
 import news from '../../src/modules/joint/news.json'
 import { mergeNote } from '../src/merge'
-import { momentOf, occurrences, remindAt } from '../../src/modules/joint/events'
+import { momentOf, nextDays, occurrences, remindAt } from '../../src/modules/joint/events'
 
 let failed = 0
 const check = (name: string, ok: boolean, extra: unknown = '') => {
@@ -87,6 +87,8 @@ const forged = putItem({ items: [made] }, { ...made, log: [{ w: 'o', a: 'done', 
 check('надіслану історію не беремо', !forged.log, forged)
 const both = mergeJoint({ items: [{ ...ticked1, t: 5 }] }, { items: [{ ...made, t: 9, text: 'нова', log: [{ w: 'o', a: 'edit', t: 1e12 + 4000 }] }] }).items[0]
 check('злиття зберігає дії обох', both.log?.length === 3 && both.text === 'нова', both.log)
+
+check('копії на наступні дні', nextDays('2026-12-04', 3, false).join() === '2026-12-05,2026-12-06,2026-12-07' && nextDays('2026-12-04', 3, true).join() === '2026-12-07,2026-12-08,2026-12-09' && nextDays('2026-12-31', 1, false)[0] === '2027-01-01')
 
 console.log(failed ? `\nПровалено: ${failed}` : '\nУсе гаразд')
 process.exit(failed ? 1 : 0)
