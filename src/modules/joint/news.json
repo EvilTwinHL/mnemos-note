@@ -1,5 +1,17 @@
 [
   {
+    "version": "1.2.0",
+    "uk": [
+      "Завдання, що повторюються, можна скопіювати на наступні дні: «Копіювати на наступні дні» у вікні запису, одразу як невиконані."
+    ],
+    "tr": [
+      "Tekrarlanan işleri sonraki günlere kopyalayabilirsin: kayıt penceresinde “Sonraki günlere kopyala”, hepsi tamamlanmamış olarak eklenir."
+    ],
+    "en": [
+      "Recurring tasks can be copied to the next days: “Copy to the next days” in the entry window, each as unfinished."
+    ]
+  },
+  {
     "version": "1.1.0",
     "uk": [
       "Видалене можна повернути: «Видалені» під списком, потім «Відновити».",

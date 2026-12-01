@@ -7,7 +7,7 @@
   import type { JointFiles } from './files'
   import Photo from './Photo.svelte'
   import RichText from './RichText.svelte'
-  import { addDays, isoOf, parseIso } from './events'
+  import { addDays, isoOf, nextDays, parseIso } from './events'
   import Sheet from './Sheet.svelte'
   import { jt } from './words'
 
@@ -21,6 +21,7 @@
     day,
     history,
     move,
+    copy,
   }: {
     item: Item
     isNew: boolean
@@ -34,12 +35,18 @@
     /** Хто що робив із записом і коли */
     history: string[]
     move: (item: Item, to: string) => void
+    /** Копії на вказані дні: невиконані, з тим самим текстом */
+    copy: (item: Item, to: string[]) => void
   } = $props()
 
   let moving = $state(false)
   const today = isoOf(new Date())
   const next = $derived(day ? isoOf(addDays(parseIso(day), 1)) : '')
   let target = $state('')
+  let copying = $state(false)
+  let span = $state(7)
+  let workdays = $state(false)
+  const canCopy = $derived(item.kind === 'task' || item.kind === 'shop' || item.kind === 'menu')
 
   const start = untrack(() => item)
   let text = $state(start.text)
@@ -68,6 +75,11 @@
     emoji = ''
     imgs = []
     round++
+  }
+
+  function doCopy() {
+    if (!day || !text.trim()) return
+    copy(edited(), nextDays(day, Math.min(Math.max(1, Math.floor(span) || 1), 60), workdays))
   }
 
   async function addPhotos(e: Event & { currentTarget: HTMLInputElement }) {
@@ -137,6 +149,19 @@
         <button type="button" class="btn" disabled={!target || target === day || !text.trim() || busy} onclick={() => move(edited(), target)}>{jt('moveBtn')}</button>
       </div>
     {/if}
+    {#if canCopy}
+      <button type="button" class="btn" class:on={copying} aria-expanded={copying} onclick={() => (copying = !copying)}><Icon name="copy" size={18} />{jt('copyTo')}</button>
+      {#if copying}
+        <div class="lbl">{jt('copyFor')}
+          <div class="chips">
+            {#each [3, 7, 14, 30] as n (n)}<button type="button" class="btn" class:on={span === n} onclick={() => (span = n)}>{n}</button>{/each}
+            <input class="num" type="number" min="1" max="60" bind:value={span} aria-label={jt('copyFor')} />
+          </div>
+        </div>
+        <label class="ck"><input type="checkbox" bind:checked={workdays} />{jt('copyWork')}</label>
+        <button type="button" class="pr" disabled={!text.trim() || busy} onclick={doCopy}>{jt('copyBtn')}</button>
+      {/if}
+    {/if}
   {/if}
 
   {#if history.length > 1}
@@ -191,6 +216,24 @@
     font-size: 12px;
     line-height: 18px;
     color: var(--ink2);
+  }
+  .num {
+    width: 84px !important;
+    flex: none;
+    text-align: center;
+  }
+  .ck {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: 44px;
+    flex: none;
+    font-size: 15px;
+  }
+  .ck input {
+    width: 22px;
+    height: 22px;
+    accent-color: var(--inv);
   }
   .left {
     margin-right: auto;

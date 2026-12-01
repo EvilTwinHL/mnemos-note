@@ -147,6 +147,20 @@
     entry = null
     notify(jt('moved') + parseIso(to).toLocaleDateString(locale(), { day: 'numeric', month: 'long' }))
   }
+  /** Копії на наступні дні: нові записи без позначок і історії, дні, де такий уже є, пропускаємо */
+  function copyEntry(item: Item, dates: string[]) {
+    if (!entry?.day) return
+    const same = (list: Item[]) => list.some((i) => !i.del && i.kind === item.kind && i.text.trim().toLowerCase() === item.text.trim().toLowerCase())
+    const base = Date.now()
+    let n = 0
+    for (const date of dates) {
+      if (same(days[date] ?? [])) continue
+      put(date, make(item.kind, item.text, { alt: item.alt, more: item.more, emoji: item.emoji, imgs: item.imgs, order: base + n }))
+      n++
+    }
+    entry = null
+    notify(jt('copied') + n)
+  }
   function removeEntry() {
     if (entry) put(entry.day, { ...entry.item, del: true })
     entry = null
@@ -452,7 +466,7 @@
 
 {#if entry}
   {#key entry.key}
-    <EntrySheet item={entry.item} isNew={entry.isNew} day={entry.day} history={entry.isNew || entry.item.kind === 'recipe' ? [] : history(entry.item)} move={moveEntry} {files} save={saveEntry} remove={removeEntry} close={() => (entry = null)} />
+    <EntrySheet item={entry.item} isNew={entry.isNew} day={entry.day} history={entry.isNew || entry.item.kind === 'recipe' ? [] : history(entry.item)} move={moveEntry} copy={copyEntry} {files} save={saveEntry} remove={removeEntry} close={() => (entry = null)} />
   {/key}
 {/if}
 {#if event}
