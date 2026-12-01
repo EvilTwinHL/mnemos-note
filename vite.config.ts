@@ -51,7 +51,8 @@ export default defineConfig({
   // Відносні шляхи: збірка працює і на сервері, і в оболонці Tauri
   base: './',
   plugins: [svelte(), versionFile, changelogFiles, betaBrand],
-  build: { outDir: beta ? 'dist-beta' : pub ? 'dist-public' : 'dist' },
+  // shared.html: сторінка за посиланнями (без маніфесту застосунку)
+  build: { outDir: beta ? 'dist-beta' : pub ? 'dist-public' : 'dist', rollupOptions: { input: { main: 'index.html', shared: 'shared.html' } } },
   define: {
     __WEB_VERSION__: JSON.stringify(version),
     __BUILD_DATE__: JSON.stringify(buildDate),

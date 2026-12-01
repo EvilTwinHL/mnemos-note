@@ -15,13 +15,17 @@ import ShareView from './ui/ShareView.svelte'
 const share = readShareRequest()
 // #joint=КОД: спільний простір двох людей, теж без входу
 const joint = readJointRequest()
-// Щоб «На головний екран» запам'ятав саме це посилання, а не сам застосунок
-if (joint) document.querySelector('link[rel="manifest"]')?.remove()
-const app = joint
-  ? mount(JointGuest, { target: document.getElementById('app')!, props: joint })
-  : share
-    ? mount(ShareView, { target: document.getElementById('app')!, props: share })
-    : mount(App, { target: document.getElementById('app')! })
+// Посилання відкриваються на окремій сторінці shared.html без маніфесту, щоб значок на екрані телефона вів саме
+// на них. Старі посилання на корінь переносимо туди (перевірка шляху не дає зациклитися)
+const move = (joint || share) && !('__TAURI_INTERNALS__' in window) && !document.documentElement.hasAttribute('data-shared') && !location.pathname.includes('shared')
+if (move) location.replace(new URL('shared.html' + location.hash, location.href))
+const app = move
+  ? undefined
+  : joint
+    ? mount(JointGuest, { target: document.getElementById('app')!, props: joint })
+    : share
+      ? mount(ShareView, { target: document.getElementById('app')!, props: share })
+      : mount(App, { target: document.getElementById('app')! })
 
 if ('serviceWorker' in navigator) {
   if ('__TAURI_INTERNALS__' in window) {

@@ -1059,7 +1059,7 @@ export async function createJointShare(): Promise<ShareInfo> {
   return { token: res.token, expires: null, at: Date.now(), edit: true }
 }
 
-export const jointLink = (token: string): string => shareLink(token).replace('#share=', '#joint=')
+export const jointLink = (token: string): string => shareLink(token).replace('shared.html#share=', 'shared.html#joint=')
 
 export async function jointGet(token: string, url: string, since: number) {
   return api<{ same?: boolean; since?: number; days?: Record<string, Item[]>; recipes?: Item[]; names?: Names | null; cities?: Place[] }>(url, '/joint/get', { body: { token, since } })
@@ -1096,7 +1096,8 @@ export function shareLink(token: string): string {
   const base =
     typeof location !== 'undefined' && location.protocol.startsWith('http') && !/tauri\.localhost$/.test(location.hostname) ? location.origin + location.pathname : WEB_URL
   const server = cfg && cfg.url !== DEFAULT_URL ? `&s=${encodeURIComponent(cfg.url)}` : ''
-  return `${base}#share=${token}${server}`
+  // Окрема сторінка без маніфесту: «На початковий екран» зберігає саме посилання
+  return `${base.replace(/(index\.html|shared(\.html)?)?$/, 'shared.html')}#share=${token}${server}`
 }
 
 /** Читання за посиланням: без ключа, лише за кодом */

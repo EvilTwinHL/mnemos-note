@@ -1,3 +1,7 @@
+## 0.48.4 «Perseus» · 01.12.2026
+### Fixed
+- A home-screen icon made on iPhone from a Shared or task-list link now opens that link, not the whole app. Links lead to a separate page; old ones move there by themselves.
+
 ## 0.48.3 «Perseus» · 01.12.2026
 ### Added
 - Shared: events, tasks, shopping, dishes, notes and recipes can be reordered by dragging a handle. Needs server 0.13.3.
