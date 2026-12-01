@@ -7,6 +7,7 @@
   import type { JointFiles } from './files'
   import Photo from './Photo.svelte'
   import RichText from './RichText.svelte'
+  import { addDays, isoOf, parseIso } from './events'
   import Sheet from './Sheet.svelte'
   import { jt } from './words'
 
@@ -17,6 +18,8 @@
     save,
     remove,
     close,
+    day,
+    move,
   }: {
     item: Item
     isNew: boolean
@@ -25,7 +28,15 @@
     save: (item: Item, again: boolean) => void
     remove: () => void
     close: () => void
+    /** День запису; без нього (рецепт) переносити нікуди */
+    day: string | null
+    move: (item: Item, to: string) => void
   } = $props()
+
+  let moving = $state(false)
+  const today = isoOf(new Date())
+  const next = $derived(day ? isoOf(addDays(parseIso(day), 1)) : '')
+  let target = $state('')
 
   const start = untrack(() => item)
   let text = $state(start.text)
@@ -42,9 +53,11 @@
   const dish = $derived(item.kind === 'menu' || item.kind === 'recipe')
   const title = $derived(jt(item.kind === 'menu' ? 'dish' : item.kind === 'recipe' ? 'recipe' : item.kind === 'shop' ? 'item' : item.kind === 'note' ? 'note' : 'task'))
 
+  const edited = (): Item => ({ ...item, text: text.trim(), alt: alt.trim() || undefined, more: more.trim() || undefined, emoji: emoji || undefined, imgs: imgs.length ? [...imgs] : undefined })
+
   function submit(again: boolean) {
     if (!text.trim() || busy) return
-    save({ ...item, text: text.trim(), alt: alt.trim() || undefined, more: more.trim() || undefined, emoji: emoji || undefined, imgs: imgs.length ? [...imgs] : undefined }, again)
+    save(edited(), again)
     if (!again) return
     text = ''
     alt = ''
@@ -108,6 +121,20 @@
     <textarea bind:value={more} rows="2" maxlength={MORE_MAX} placeholder={jt('details')} aria-label={jt('details')}></textarea>
   {/if}
   {#if error}<p class="err" role="alert">{error}</p>{/if}
+
+  {#if !isNew && day}
+    <button type="button" class="btn" class:on={moving} aria-expanded={moving} onclick={() => (moving = !moving)}><Icon name="calendar" size={18} />{jt('moveTo')}</button>
+    {#if moving}
+      <div class="chips">
+        <button type="button" class="btn" disabled={!text.trim() || busy} onclick={() => move(edited(), next)}>{jt('toNext')}</button>
+        {#if day !== today && next !== today}<button type="button" class="btn" disabled={!text.trim() || busy} onclick={() => move(edited(), today)}>{jt('toToday')}</button>{/if}
+      </div>
+      <div class="line">
+        <input class="grow" type="date" bind:value={target} aria-label={jt('moveTo')} />
+        <button type="button" class="btn" disabled={!target || target === day || !text.trim() || busy} onclick={() => move(edited(), target)}>{jt('moveBtn')}</button>
+      </div>
+    {/if}
+  {/if}
 
   {#snippet footer()}
     {#if !isNew}

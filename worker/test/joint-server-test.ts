@@ -39,6 +39,11 @@ await sync([note('joint-day-2026-11-30', { items: [item('own1', { t: 2 }), item(
 const day = (await stored('joint-day-2026-11-30')).meta.joint.items
 check('позначка гостя й запис власника злиті', day.length === 2 && day.find((i: { id: string }) => i.id === 'own1').doneBy === 'g', day)
 
+await sync([note('joint-day-2027-01-05', { items: [item('mine1', { by: 'o' })] })])
+await guest('/joint/put', { token, day: '2027-01-06', from: '2027-01-05', item: item('mine1', { by: 'g' }) })
+await guest('/joint/put', { token, day: '2027-01-05', item: item('mine1', { del: true }) })
+check('перенесення зберігає автора', (await stored('joint-day-2027-01-06')).meta.joint.items[0].by === 'o' && (await stored('joint-day-2027-01-05')).meta.joint.items[0].del === true)
+
 await guest('/joint/put', { token, day: null, item: item('g002', { kind: 'recipe', text: 'Кефте' }) })
 check('рецепт у книзі', (await stored('joint-space')).meta.joint.items.length === 2)
 check('чужий вид у книзі', (await guest('/joint/put', { token, day: null, item: item('g003') })).status === 400)

@@ -7,6 +7,8 @@
   import { jointFileGet, jointFilePut, jointGet, jointPut } from '../../core/sync.svelte'
   import { jointFiles } from './files'
   import JointView from './JointView.svelte'
+  import news from './news.json'
+  import { newsSince } from './news'
   import { applyTheme, prefs } from './prefs.svelte'
   import { jt } from './words'
 
@@ -26,6 +28,35 @@
     notice = message
     clearTimeout(noticeTimer)
     noticeTimer = setTimeout(() => (notice = ''), 3000)
+  }
+
+  // «Що нового»: перед оновленням (зі списку на сервері) і один раз після нього
+  const SEEN = 'mynote.joint.seen'
+  const coming = $derived(newsSince(webUpdate.news, __WEB_VERSION__, prefs.lang))
+  let seen = $state(readSeen())
+  const fresh = $derived(seen === __WEB_VERSION__ ? [] : newsSince(news, seen || '0.48.4', prefs.lang))
+  function readSeen(): string {
+    try {
+      return localStorage.getItem(SEEN) ?? ''
+    } catch {
+      return ''
+    }
+  }
+  function remember(version: string) {
+    try {
+      localStorage.setItem(SEEN, version)
+    } catch {
+      /* сховище може бути недоступним */
+    }
+  }
+  function gotIt() {
+    seen = __WEB_VERSION__
+    remember(__WEB_VERSION__)
+  }
+  function update() {
+    // Опис уже показано, після перезавантаження не повторюємо
+    if (coming.length && webUpdate.version) remember(webUpdate.version)
+    void applyWebUpdate()
   }
 
   const POLL = 10_000
@@ -71,14 +102,14 @@
   const current = (day: string | null) => (day === null ? recipes : (days[day] ?? []))
 
   /** Показуємо зміну одразу, а надсилаємо по черзі */
-  function put(day: string | null, item: Item) {
+  function put(day: string | null, item: Item, from?: string) {
     const before = current(day)
     replace(day, before.some((i) => i.id === item.id) ? before.map((i) => (i.id === item.id ? item : i)) : [...before, item])
     error = ''
     pending++
     queue = queue.then(async () => {
       try {
-        const r = await jointPut(token, url, day, JSON.parse(JSON.stringify(item)))
+        const r = await jointPut(token, url, day, JSON.parse(JSON.stringify(item)), from)
         pending--
         if (!pending) replace(day, r.items)
       } catch (e) {
@@ -122,8 +153,15 @@
   {#if webUpdate.available && !webUpdate.dismissed}
     <div class="jx upd" role="status">
       <b>{jt('newVersion')}{webUpdate.version ? ` ${webUpdate.version}` : ''}</b>
+      {#if coming.length}<ul>{#each coming as line (line)}<li>{line}</li>{/each}</ul>{/if}
       <button class="btn" onclick={() => (webUpdate.dismissed = true)}>{jt('later')}</button>
-      <button class="pr" onclick={applyWebUpdate}>{jt('update')}</button>
+      <button class="pr" onclick={update}>{jt('update')}</button>
+    </div>
+  {:else if fresh.length && loaded}
+    <div class="jx upd" role="status">
+      <b>{jt('whatsNew')}</b>
+      <ul>{#each fresh as line (line)}<li>{line}</li>{/each}</ul>
+      <button class="pr" onclick={gotIt}>{jt('gotIt')}</button>
     </div>
   {/if}
 </main>
@@ -147,6 +185,16 @@
     border: 1px solid var(--bd);
     background: var(--fl);
     box-shadow: var(--sh2);
+  }
+  .upd ul {
+    flex-basis: 100%;
+    margin: 0;
+    padding-left: 20px;
+    list-style: disc;
+    font-size: 14px;
+    line-height: 20px;
+    max-height: 40dvh;
+    overflow-y: auto;
   }
   .upd b {
     flex: 1;

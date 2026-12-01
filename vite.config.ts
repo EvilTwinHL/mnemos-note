@@ -29,7 +29,7 @@ const betaBrand: Plugin = {
 const versionFile: Plugin = {
   name: 'mynote-version-file',
   generateBundle() {
-    this.emitFile({ type: 'asset', fileName: 'version.json', source: JSON.stringify({ version, build: buildDate }) })
+    this.emitFile({ type: 'asset', fileName: 'version.json', source: JSON.stringify({ version, build: buildDate, news: JSON.parse(readFileSync(new URL('./src/modules/joint/news.json', import.meta.url), 'utf8')) }) })
   },
 }
 

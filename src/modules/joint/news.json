@@ -1,0 +1,20 @@
+[
+  {
+    "version": "0.48.5",
+    "uk": [
+      "Справу, покупку, страву чи запис можна перенести на інший день: відкрийте його олівцем.",
+      "Рядки можна переставляти: потягніть за ⠿.",
+      "Вікно оновлення тепер розповідає, що додалося."
+    ],
+    "tr": [
+      "Bir işi, alışverişi, yemeği veya notu başka bir güne taşıyabilirsin: kalem simgesiyle aç.",
+      "Satırların sırasını değiştirebilirsin: ⠿ simgesinden sürükle.",
+      "Güncelleme penceresi artık nelerin eklendiğini gösteriyor."
+    ],
+    "en": [
+      "A task, shopping item, dish or note can be moved to another day: open it with the pencil.",
+      "Rows can be reordered: drag the ⠿ handle.",
+      "The update window now tells you what was added."
+    ]
+  }
+]

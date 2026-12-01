@@ -1,3 +1,7 @@
+## 0.25.5 «Perseus» · 01.12.2026 (web part 0.48.5)
+### Added
+- Shared: moving entries to another day (from web 0.48.5).
+
 ## 0.25.4 «Perseus» · 01.12.2026 (web part 0.48.4)
 ### Fixed
 - The app creates links to the separate page (from web 0.48.4).

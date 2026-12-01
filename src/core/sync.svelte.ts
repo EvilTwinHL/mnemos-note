@@ -1065,8 +1065,8 @@ export async function jointGet(token: string, url: string, since: number) {
   return api<{ same?: boolean; since?: number; days?: Record<string, Item[]>; recipes?: Item[]; names?: Names | null; cities?: Place[] }>(url, '/joint/get', { body: { token, since } })
 }
 
-export async function jointPut(token: string, url: string, day: string | null, item: Item) {
-  return api<{ items: Item[] }>(url, '/joint/put', { body: { token, day, item } })
+export async function jointPut(token: string, url: string, day: string | null, item: Item, from?: string) {
+  return api<{ items: Item[] }>(url, '/joint/put', { body: { token, day, item, from } })
 }
 
 export async function jointFilePut(token: string, url: string, id: string, mime: string, data: string) {

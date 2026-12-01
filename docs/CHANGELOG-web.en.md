@@ -1,3 +1,8 @@
+## 0.48.5 «Perseus» · 01.12.2026
+### Added
+- Shared: a task, shopping item, dish or note can be moved to another day.
+- The linked page says what was added: in the update window and once after it. Needs server 0.13.4.
+
 ## 0.48.4 «Perseus» · 01.12.2026
 ### Fixed
 - A home-screen icon made on iPhone from a Shared or task-list link now opens that link, not the whole app. Links lead to a separate page; old ones move there by themselves.

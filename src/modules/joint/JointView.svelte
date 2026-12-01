@@ -34,7 +34,8 @@
     names: Names | null
     me: Who
     /** day: null означає книгу рецептів */
-    put: (day: string | null, item: Item) => void
+    /** from: день, звідки запис переносять */
+    put: (day: string | null, item: Item, from?: string) => void
     files: JointFiles
     notify: (message: string) => void
     /** Спільні міста простору */
@@ -136,6 +137,15 @@
     put(entry.day, item)
     if (again) entry = { ...entry, item: make(item.kind, '') }
     else entry = null
+  }
+  /** Перенесення: спершу запис у новому дні, потім позначка видалення в старому */
+  function moveEntry(item: Item, to: string) {
+    if (!entry?.day || to === entry.day) return
+    const from = entry.day
+    put(to, { ...item, order: Date.now() }, from)
+    put(from, { ...entry.item, del: true })
+    entry = null
+    notify(jt('moved') + parseIso(to).toLocaleDateString(locale(), { day: 'numeric', month: 'long' }))
   }
   function removeEntry() {
     if (entry) put(entry.day, { ...entry.item, del: true })
@@ -353,7 +363,7 @@
 
 {#if entry}
   {#key entry.key}
-    <EntrySheet item={entry.item} isNew={entry.isNew} {files} save={saveEntry} remove={removeEntry} close={() => (entry = null)} />
+    <EntrySheet item={entry.item} isNew={entry.isNew} day={entry.day} move={moveEntry} {files} save={saveEntry} remove={removeEntry} close={() => (entry = null)} />
   {/key}
 {/if}
 {#if event}

@@ -191,11 +191,13 @@ export function listOf(items: Item[], kind: Kind): Item[] {
 export const hasContent = (items: Item[] | undefined): boolean => !!items?.some((i) => !i.del)
 
 /** Вносить зміну гостя: автор і час створення не міняються, час зміни ставить сервер. null, якщо місця немає */
-export function putItem(data: JointData, raw: Item, who: Who, now: number): JointData | null {
+export function putItem(data: JointData, raw: Item, who: Who, now: number, origin?: Item): JointData | null {
   const prev = data.items.find((i) => i.id === raw.id)
   if (!prev && data.items.length >= ITEMS_MAX) return null
-  const item = cleanItem({ ...raw, by: prev?.by ?? who, created: prev?.created ?? now, t: Math.max(now, (prev?.t ?? 0) + 1) })
+  // origin: той самий запис у дні, звідки його перенесли; автор і виконавець лишаються
+  const base = prev ?? origin
+  const item = cleanItem({ ...raw, by: base?.by ?? who, created: base?.created ?? now, t: Math.max(now, (prev?.t ?? 0) + 1) })
   if (!item || (prev && prev.kind !== item.kind)) return null
-  if (item.done) item.doneBy = prev?.done ? prev.doneBy : who
+  if (item.done) item.doneBy = base?.done ? base.doneBy : who
   return { ...data, items: prev ? data.items.map((i) => (i.id === item.id ? item : i)) : [...data.items, item] }
 }

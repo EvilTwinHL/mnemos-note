@@ -18,7 +18,7 @@ import { tooMany } from './ai'
 import { aiCreateCode, aiCreateKey, aiHide, aiLog, aiPublic, aiRevoke, aiSaveConfig, aiState, type AiDeps } from './ai'
 
 /** Версія сервера й опис змін: docs/CHANGELOG-server.md. Змінюйте разом із журналом. */
-const SERVER_VERSION = '0.13.3'
+const SERVER_VERSION = '0.13.4'
 const SERVER_NAME = 'Mnemos Note sync'
 
 import { sendPush, type VapidKeys } from './webpush'
@@ -451,7 +451,7 @@ const JOINT_LIMIT = 300 // змін з однієї адреси за вікно
 
 /** Один запис від гостя: у день (day) чи в книгу рецептів (day: null). Новий день створюється тут */
 async function jointPut(req: Request, env: Env): Promise<Response> {
-  const body = (await req.json().catch(() => ({}))) as { token?: string; day?: unknown; item?: Item }
+  const body = (await req.json().catch(() => ({}))) as { token?: string; day?: unknown; item?: Item; from?: unknown }
   if (await tooMany(env.DB, req, 'joint', JOINT_LIMIT, TASK_WINDOW, true)) return json({ error: 'Забагато змін поспіль: зачекайте кілька хвилин' }, 429)
   const open = await openJoint(env, body.token)
   if (open instanceof Response) return open
@@ -465,7 +465,13 @@ async function jointPut(req: Request, env: Env): Promise<Response> {
     ? (JSON.parse(String(row.data)) as Entity)
     : { id, title: String(day), text: '', created: now, updated: now, source: '', tags: [], collectionId: ROOT_COLLECTION, lang: '', pinned: false, archived: false, deletedAt: null, meta: {} }
   const data: JointData = jointOf(note.meta) ?? { items: [] }
-  const next = putItem(data, probe, 'g', now)
+  // Перенесення з іншого дня: автора й виконавця беремо з того запису, а не зі слів гостя
+  let origin: Item | undefined
+  if (isIsoDay(body.from) && day !== null && body.from !== day) {
+    const source = await env.DB.prepare('SELECT data FROM notes WHERE owner = ?1 AND id = ?2').bind(open.owner, dayId(body.from)).first()
+    if (source) origin = jointOf((JSON.parse(String(source.data)) as Entity).meta)?.items.find((i) => i.id === probe.id)
+  }
+  const next = putItem(data, probe, 'g', now, origin)
   if (!next) return json({ error: 'Список уже змінився: перевірте його й спробуйте ще раз' }, 409)
   if (await overQuota(env, open.owner, 'notes')) return json({ error: 'У цій нотатці більше немає місця' }, 413)
   const updated = Math.max(now, stamp(note) + 1)
