@@ -1,5 +1,17 @@
 [
   {
+    "version": "0.48.7",
+    "uk": [
+      "Хто що зробив видно значками в один рядок; подробиці з часом відкриваються дотиком до тексту."
+    ],
+    "tr": [
+      "Kimin ne yaptığı artık tek satırda simgelerle görünür; ayrıntı ve saat için metne dokun."
+    ],
+    "en": [
+      "Who did what now shows as icons on one line; tap the text for details and times."
+    ]
+  },
+  {
     "version": "0.48.6",
     "uk": [
       "Під кожним записом видно, хто його додав, відмітив, змінив чи переніс і коли.",

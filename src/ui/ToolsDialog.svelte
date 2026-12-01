@@ -58,6 +58,8 @@
   }
   .box.inl {
     position: static;
+    /* Інакше (елемент сітки) вбудований інструмент лежить поверх затемнення вікон, відкритих над ним */
+    z-index: auto;
     inset: auto;
     margin: 0;
     width: auto;

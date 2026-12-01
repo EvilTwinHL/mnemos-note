@@ -75,7 +75,7 @@ const arrived = putItem({ items: [] }, { ...source, by: 'g' }, 'g', 100, source)
 check('перенесений запис зберігає автора й виконавця', arrived.by === 'o' && arrived.doneBy === 'o' && arrived.created === 7, arrived)
 const back = putItem({ items: [item('mvmv', { del: true, t: 200 })] }, source, 'g', 100)!.items[0]
 check('повернення в той самий день оживляє запис', !back.del && back.t === 201, back)
-check('новини лише новіші за поточну версію', newsSince(news, '0.48.4', 'tr').length === 5 && newsSince(news, news[0].version, 'en').length === 0 && newsSince('x', '0', 'uk').length === 0)
+check('новини лише новіші за поточну версію', newsSince(news, '0.48.4', 'tr').length === 6 && newsSince(news, news[0].version, 'en').length === 0 && newsSince('x', '0', 'uk').length === 0)
 check('кожна новина є трьома мовами', news.every((n) => n.uk.length === n.tr.length && n.tr.length === n.en.length))
 
 const made = item('logg', { by: 'o', created: 1e12 + 1, t: 1e12 + 1 })

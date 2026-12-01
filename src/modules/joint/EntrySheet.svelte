@@ -19,6 +19,7 @@
     remove,
     close,
     day,
+    history,
     move,
   }: {
     item: Item
@@ -30,6 +31,8 @@
     close: () => void
     /** День запису; без нього (рецепт) переносити нікуди */
     day: string | null
+    /** Хто що робив із записом і коли */
+    history: string[]
     move: (item: Item, to: string) => void
   } = $props()
 
@@ -136,6 +139,10 @@
     {/if}
   {/if}
 
+  {#if history.length > 1}
+    <ul class="history">{#each history as line, i (i)}<li>{line}</li>{/each}</ul>
+  {/if}
+
   {#snippet footer()}
     {#if !isNew}
       <button class="btn danger left" onclick={() => (sure ? remove() : (sure = true))}>{sure ? jt('delSure') : jt('del')}</button>
@@ -176,6 +183,14 @@
     inset: 0;
     opacity: 0;
     cursor: pointer;
+  }
+  .history {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    font-size: 12px;
+    line-height: 18px;
+    color: var(--ink2);
   }
   .left {
     margin-right: auto;

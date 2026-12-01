@@ -1,3 +1,9 @@
+## 0.48.7 «Perseus» · 01.12.2026
+### Changed
+- Shared: who did what shows as icons on one line, details and times in the entry window.
+### Fixed
+- Dialogs opened over a tool (diary, board, graph, Shared) dim the whole background.
+
 ## 0.48.6 «Perseus» · 01.12.2026
 ### Added
 - Shared: under each entry you see who added, ticked, changed or moved it, and when. Needs server 0.13.5.

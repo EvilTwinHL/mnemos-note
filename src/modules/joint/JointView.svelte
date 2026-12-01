@@ -153,7 +153,28 @@
   }
   const toggle = (item: Item, done: boolean) => put(day, { ...item, done, doneBy: done ? me : undefined })
 
-  const DID = { done: ['✓', 'didDone'], undone: ['↩', 'didUndone'], note: ['💬', 'didNote'], edit: ['✎', 'didEdit'], move: ['→', 'didMove'] } as const
+  const DID = { done: ['✓', 'didDone'], undone: ['↩', 'didUndone'], note: ['💬', 'didNote'], edit: ['✏️', 'didEdit'], move: ['➡️', 'didMove'] } as const
+
+  /** Усі дії по порядку: хто додав і що було далі (давні записи пам'ятають лише виконавця) */
+  function deedsOf(it: Item): { who: Who; icon: string; word: Word; t: number }[] {
+    const added = { who: it.by, icon: '＋', word: 'addedBy' as Word, t: it.created > 1e12 ? it.created : 0 }
+    if (it.log?.length) return [added, ...it.log.map((d) => ({ who: d.w, icon: DID[d.a][0], word: DID[d.a][1] as Word, t: d.t }))]
+    return it.done && it.doneBy ? [added, { who: it.doneBy, icon: '✓', word: 'didDone', t: 0 }] : [added]
+  }
+  /** Для рядка: дії однієї людини поспіль збираються разом, лише останні п'ять */
+  function marks(it: Item) {
+    const out: { who: Who; icons: string; title: string }[] = []
+    for (const d of deedsOf(it).slice(-5)) {
+      const last = out.at(-1)
+      const words = `${jt(d.word)}${d.t ? ` ${when(d.t)}` : ''}`
+      if (last?.who === d.who) {
+        if (!last.icons.includes(d.icon)) last.icons += ` ${d.icon}`
+        last.title += `, ${words}`
+      } else out.push({ who: d.who, icons: d.icon, title: `${name(d.who)}: ${words}` })
+    }
+    return out
+  }
+  const history = (it: Item) => deedsOf(it).map((d) => `${d.icon} ${name(d.who)}: ${jt(d.word)}${d.t ? ` · ${when(d.t)}` : ''}`)
   /** Сьогодні лише година, раніше ще й день */
   function when(t: number): string {
     const d = new Date(t)
@@ -221,16 +242,13 @@
   <span class="dot" class:g={who === 'g'} title={name(who)} aria-label={name(who)}></span>
 {/snippet}
 
-<!-- Хто додав запис і що з ним робили потім (останні чотири дії) -->
+<!-- Хто що зробив із записом: значки в один рядок. Словами й з часом це видно у вікні запису -->
 {#snippet story(it: Item)}
-  <span class="by">{@render dot(it.by)}{name(it.by)}: {jt('addedBy')}{it.created > 1e12 ? ` · ${when(it.created)}` : ''}</span>
-  {#if it.log?.length}
-    {#each it.log.slice(-4) as d (d.t + d.w + d.a)}
-      <span class="by">{@render dot(d.w)}{DID[d.a][0]} {name(d.w)}: {jt(DID[d.a][1])} · {when(d.t)}</span>
+  <span class="by">
+    {#each marks(it) as m, i (i)}
+      <span class="deed" title={m.title}>{@render dot(m.who)}{name(m.who)} {m.icons}{i < marks(it).length - 1 ? ',' : ''}</span>
     {/each}
-  {:else if it.done && it.doneBy}
-    <span class="by">{@render dot(it.doneBy)}✓ {name(it.doneBy)}: {jt('didDone')}</span>
-  {/if}
+  </span>
 {/snippet}
 
 {#snippet grip()}
@@ -384,7 +402,7 @@
 
 {#if entry}
   {#key entry.key}
-    <EntrySheet item={entry.item} isNew={entry.isNew} day={entry.day} move={moveEntry} {files} save={saveEntry} remove={removeEntry} close={() => (entry = null)} />
+    <EntrySheet item={entry.item} isNew={entry.isNew} day={entry.day} history={entry.isNew || entry.item.kind === 'recipe' ? [] : history(entry.item)} move={moveEntry} {files} save={saveEntry} remove={removeEntry} close={() => (entry = null)} />
   {/key}
 {/if}
 {#if event}
@@ -736,10 +754,17 @@
   }
   .by {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 5px;
+    column-gap: 8px;
     font-size: 11px;
     color: var(--ink2);
+  }
+  .deed {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    white-space: nowrap;
   }
   .done .name,
   .done .alt,

@@ -18,7 +18,7 @@ import { tooMany } from './ai'
 import { aiCreateCode, aiCreateKey, aiHide, aiLog, aiPublic, aiRevoke, aiSaveConfig, aiState, type AiDeps } from './ai'
 
 /** Версія сервера й опис змін: docs/CHANGELOG-server.md. Змінюйте разом із журналом. */
-const SERVER_VERSION = '0.13.5'
+const SERVER_VERSION = '0.13.6'
 const SERVER_NAME = 'Mnemos Note sync'
 
 import { sendPush, type VapidKeys } from './webpush'
@@ -448,6 +448,15 @@ async function jointGet(req: Request, env: Env): Promise<Response> {
 }
 
 const JOINT_LIMIT = 300 // змін з однієї адреси за вікно
+const JOINT_PHOTOS = 40 // фото з однієї адреси за вікно
+const JOINT_DAYS_MAX = 1500 // скільки спільних днів може бути, щоб посиланням не забити профіль
+
+/** Гість пише лише в близькі дати: два роки назад і п'ять уперед */
+function guestDay(iso: string, now: number): boolean {
+  const year = new Date(now).getUTCFullYear()
+  const asked = Number(iso.slice(0, 4))
+  return asked >= year - 2 && asked <= year + 5
+}
 
 /** Один запис від гостя: у день (day) чи в книгу рецептів (day: null). Новий день створюється тут */
 async function jointPut(req: Request, env: Env): Promise<Response> {
@@ -458,12 +467,16 @@ async function jointPut(req: Request, env: Env): Promise<Response> {
   const day = body.day
   const now = Date.now()
   const probe = cleanItem({ ...body.item, t: now })
-  if (!probe || (day === null ? probe.kind !== 'recipe' : !isIsoDay(day) || probe.kind === 'recipe')) return json({ error: 'Некоректний запит' }, 400)
+  if (!probe || (day === null ? probe.kind !== 'recipe' : !isIsoDay(day) || !guestDay(day, now) || probe.kind === 'recipe')) return json({ error: 'Некоректний запит' }, 400)
   const id = day === null ? SPACE_ID : dayId(day as string)
   const row = await env.DB.prepare('SELECT data FROM notes WHERE owner = ?1 AND id = ?2').bind(open.owner, id).first()
   const note: Entity = row
     ? (JSON.parse(String(row.data)) as Entity)
     : { id, title: String(day), text: '', created: now, updated: now, source: '', tags: [], collectionId: ROOT_COLLECTION, lang: '', pinned: false, archived: false, deletedAt: null, meta: {} }
+  if (!row && day !== null) {
+    const days = await env.DB.prepare("SELECT COUNT(*) AS n FROM notes WHERE owner = ?1 AND id >= 'joint-day-' AND id < 'joint-day.'").bind(open.owner).first()
+    if (Number(days?.n ?? 0) >= JOINT_DAYS_MAX) return json({ error: 'У цій нотатці більше немає місця' }, 413)
+  }
   const data: JointData = jointOf(note.meta) ?? { items: [] }
   // Перенесення з іншого дня: автора й виконавця беремо з того запису, а не зі слів гостя
   let origin: Item | undefined
@@ -484,7 +497,7 @@ async function jointPut(req: Request, env: Env): Promise<Response> {
 /** Фото страви від гостя. Лише картинки й лише з id «jf-…»: решту файлів профілю гість не бачить і не змінює */
 async function jointFilePut(req: Request, env: Env): Promise<Response> {
   const { token, id, mime, data } = (await req.json().catch(() => ({}))) as { token?: string; id?: string; mime?: string; data?: string }
-  if (await tooMany(env.DB, req, 'joint', JOINT_LIMIT, TASK_WINDOW, true)) return json({ error: 'Забагато змін поспіль: зачекайте кілька хвилин' }, 429)
+  if (await tooMany(env.DB, req, 'joint-photo', JOINT_PHOTOS, TASK_WINDOW, true)) return json({ error: 'Забагато змін поспіль: зачекайте кілька хвилин' }, 429)
   const open = await openJoint(env, token)
   if (open instanceof Response) return open
   if (typeof id !== 'string' || !JOINT_FILE.test(id) || typeof data !== 'string' || !/^[A-Za-z0-9+/]+={0,2}$/.test(data) || !/^image\/(webp|jpeg|png)$/.test(String(mime))) return json({ error: 'Некоректний файл' }, 400)

@@ -4,6 +4,10 @@ The server version is in `worker/src/index.ts` (`SERVER_VERSION`) and available 
 The server is versioned separately from the web version and the Windows app. Significant releases have a codename (see [VERSIONING.md](VERSIONING.md)).
 Entries before 0.6.0 were restored retrospectively from the development history, so no dates are given.
 
+## 0.13.6 «Perseus» · 01.12.2026
+### Security
+- Shared space link: entry dates are bounded, the number of days and the photo rate are limited.
+
 ## 0.13.5 «Perseus» · 01.12.2026
 ### Added
 - Shared space: a history of actions on an entry, recorded by the server.
