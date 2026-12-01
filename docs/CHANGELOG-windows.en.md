@@ -1,38 +1,6 @@
 ## 0.25.8 «Perseus» · 01.12.2026 (web part 0.48.8)
-### Changed
-- Shared and diary refinements from web 0.48.8.
-
-## 0.25.7 «Perseus» · 01.12.2026 (web part 0.48.7)
-### Fixed
-- The dialog backdrop and a compact history in Shared (from web 0.48.7).
-
-## 0.25.6 «Perseus» · 01.12.2026 (web part 0.48.6)
-### Added
-- Shared: a history of actions on each entry (from web 0.48.6).
-
-## 0.25.5 «Perseus» · 01.12.2026 (web part 0.48.5)
-### Added
-- Shared: moving entries to another day (from web 0.48.5).
-
-## 0.25.4 «Perseus» · 01.12.2026 (web part 0.48.4)
-### Fixed
-- The app creates links to the separate page (from web 0.48.4).
-
-## 0.25.3 «Perseus» · 01.12.2026 (web part 0.48.3)
-### Added
-- Shared: reordering of entries (from web 0.48.3).
-
-## 0.25.2 «Perseus» · 01.12.2026 (web part 0.48.2)
-### Changed
-- Shared: event time zones and a refined look (from web 0.48.2).
-
-## 0.25.1 «Perseus» · 30.11.2026 (web part 0.48.1)
-### Added
-- The reworked “Shared” module (from web 0.48.1).
-
-## 0.25.0 «Perseus» · 30.11.2026 (web part 0.48.0)
-### Added
-- The “Shared” module (from web 0.48.0).
+The whole Perseus release (0.25.0–0.25.8). Everything new in the web part is described in its changelog.
+- The “Shared” module and fixes from web 0.48.
 
 ## 0.24.9 «Hyperion» · 30.11.2026 (web part 0.47.9)
 The whole Hyperion release (0.24.0–0.24.9).

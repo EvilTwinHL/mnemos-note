@@ -1,55 +1,18 @@
 ## 0.48.8 «Perseus» · 01.12.2026
+The whole Perseus release (0.48.0–0.48.8).
+### Added
+- “Shared” module: a space with someone close. A day with Tasks, Menu, Shopping and Notes tabs, events above them, a calendar and a recipe book. Needs server 0.13.6; the link is not available with end-to-end encryption.
+- A permanent link without sign-in: the person sees only the shared space. Language (Ukrainian, Turkish, English), theme, weather and time for two cities.
+- Events as in the diary: types, repeats, reminders to the owner; the time is given for a city and each person sees it in their own time zone.
+- Emoji, a second language, details, photos and formatting in dishes, ingredients to shopping; reordering by dragging and moving to another day.
+- Under each entry icons show who did what; details with times are in the entry window.
+- The page behind links is built separately from the notebook and has its own version: an update with a description is offered only when that page changes. A home-screen icon opens the link itself.
 ### Changed
-- The Shared link page is built separately with its own version: an update is offered only when that page changes.
 - On phones the bottom bar has Shared instead of Modules; module tools are reachable from settings.
-- Shared: the description is set apart with a vertical bar.
-### Fixed
-- Diary on phones: the scrollbar no longer lies over buttons.
-
-## 0.48.7 «Perseus» · 01.12.2026
-### Changed
-- Shared: who did what shows as icons on one line, details and times in the entry window.
-### Fixed
-- Dialogs opened over a tool (diary, board, graph, Shared) dim the whole background.
-
-## 0.48.6 «Perseus» · 01.12.2026
-### Added
-- Shared: under each entry you see who added, ticked, changed or moved it, and when. Needs server 0.13.5.
-### Fixed
-- Shared: only the box ticks; tapping the text opens the entry and no longer changes the mark.
-
-## 0.48.5 «Perseus» · 01.12.2026
-### Added
-- Shared: a task, shopping item, dish or note can be moved to another day.
-- The linked page says what was added: in the update window and once after it. Needs server 0.13.4.
-
-## 0.48.4 «Perseus» · 01.12.2026
-### Fixed
-- A home-screen icon made on iPhone from a Shared or task-list link now opens that link, not the whole app. Links lead to a separate page; old ones move there by themselves.
-
-## 0.48.3 «Perseus» · 01.12.2026
-### Added
-- Shared: events, tasks, shopping, dishes, notes and recipes can be reordered by dragging a handle. Needs server 0.13.3.
-
-## 0.48.2 «Perseus» · 01.12.2026
-### Added
-- Shared: an event’s time is given for a chosen city and each person sees it in their own time zone. Shared cities for time and weather; an update prompt on the linked page. Needs server 0.13.2.
-### Changed
-- Shared: calendar dots take the event colour, selected buttons and tabs are high-contrast, “Add event” sits next to “Calendar”, city names are in English.
-
-## 0.48.1 «Perseus» · 30.11.2026
-### Added
-- Shared: events as in the diary (types, 24-hour time, repeats, reminders, place, colour), separate windows for entries and dishes, emoji, a second language, photos and formatting in dishes, ingredients to shopping.
-- Shared: settings with language (Ukrainian, Turkish, English), theme, weather and time for two cities. Needs server 0.13.1.
-### Fixed
-- Shared: fields of the same size on phones and Windows, a visible calendar button.
-
-## 0.48.0 «Perseus» · 30.11.2026
-### Added
-- “Shared” module: a space shared with someone close. A day with Tasks, Menu, Shopping and Notes tabs, events above them, a calendar and a recipe book; you see who added and who did what.
-- A permanent link to the space: the person opens it without signing in and sees only the shared days. The service notes are hidden from your lists and from AI. Needs server 0.13.0.
 ### Fixed
 - Pictures now show in a task list opened by link.
+- Dialogs opened over a tool dim the whole background.
+- Diary on phones: the scrollbar no longer lies over buttons.
 
 ## 0.47.9 «Hyperion» · 30.11.2026
 The whole Hyperion release (0.47.0–0.47.9).

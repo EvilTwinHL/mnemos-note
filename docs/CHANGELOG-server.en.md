@@ -5,32 +5,9 @@ The server is versioned separately from the web version and the Windows app. Sig
 Entries before 0.6.0 were restored retrospectively from the development history, so no dates are given.
 
 ## 0.13.6 «Perseus» · 01.12.2026
-### Security
-- Shared space link: entry dates are bounded, the number of days and the photo rate are limited.
-
-## 0.13.5 «Perseus» · 01.12.2026
+The whole Perseus release (0.13.0–0.13.6).
 ### Added
-- Shared space: a history of actions on an entry, recorded by the server.
-
-## 0.13.4 «Perseus» · 01.12.2026
-### Added
-- Shared space: moving an entry to another day keeps its author.
-
-## 0.13.3 «Perseus» · 01.12.2026
-### Added
-- Shared space: the order of entries after reordering.
-
-## 0.13.2 «Perseus» · 01.12.2026
-### Added
-- Shared space: event time zone and shared cities.
-
-## 0.13.1 «Perseus» · 30.11.2026
-### Added
-- Dish photos in the shared space: new addresses /joint/file/put and /joint/file/get; event fields in entries.
-
-## 0.13.0 «Perseus» · 30.11.2026
-### Added
-- A shared space behind a permanent link: new addresses /joint/get and /joint/put. No database migration needed (after 006-share-edit).
+- A shared space behind a permanent link: /joint/get, /joint/put, /joint/file/put, /joint/file/get. A guest sees and changes only the space’s service notes and its photos; entry dates, the number of days and the rate of changes and photos are limited. No database migration needed (after 006-share-edit).
 
 ## 0.12.5 «Hyperion» · 30.11.2026
 The whole Hyperion release (0.12.0–0.12.5).
