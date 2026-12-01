@@ -2319,7 +2319,7 @@ dependencies = [
 
 [[package]]
 name = "mynote"
-version = "0.25.8"
+version = "0.25.9"
 dependencies = [
  "serde",
  "serde_json",
