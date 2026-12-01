@@ -496,11 +496,14 @@
     padding: 4px 14px 10px;
     overflow: hidden;
   }
+  /* Смуга прокрутки виходить у правий відступ вікна, щоб не лежати поверх кнопок і полів */
   .dayv {
     flex: 1;
     min-height: 0;
     overflow-y: auto;
     padding-bottom: 8px;
+    margin-right: -12px;
+    padding-right: 12px;
   }
   /* верхня смуга: вигляд і навігація */
   .tb {

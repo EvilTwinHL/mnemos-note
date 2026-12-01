@@ -3,7 +3,7 @@
   import { onMount } from 'svelte'
   import { longDate } from '../core/format'
   import { renderMarkdown } from '../core/markdown'
-  import { fetchShare, type SharedNote } from '../core/sync.svelte'
+  import { fetchShare, type SharedNote } from '../shared/api'
   import ShareTasks from './ShareTasks.svelte'
 
   // Сторінка за посиланням #share=КОД: без входу, лише одна нотатка (читання або список завдань). Вся розмітка екранується.

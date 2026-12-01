@@ -5,7 +5,7 @@
   import { tt } from '../core/i18n'
   import { inline, renderMarkdown } from '../core/markdown'
   import { applyTaskOp, segments, TITLE_MAX, type Task, type TaskOp } from '../core/sharetasks'
-  import { pollShare, shareTask, type SharedNote } from '../core/sync.svelte'
+  import { pollShare, shareTask, type SharedNote } from '../shared/api'
 
   let { token, url, first }: { token: string; url: string; first: SharedNote } = $props()
 

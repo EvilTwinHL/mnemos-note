@@ -1,5 +1,20 @@
 [
   {
+    "version": "1.0.0",
+    "uk": [
+      "Опис відділений вертикальною смугою, щоб не зливався з другою мовою.",
+      "«Спільні» тепер оновлюються окремо: це вікно з'являтиметься лише тоді, коли змінилося саме спільне."
+    ],
+    "tr": [
+      "Açıklama, ikinci dildeki metinle karışmasın diye dikey bir çizgiyle ayrıldı.",
+      "“Ortak” artık ayrı güncelleniyor: bu pencere yalnızca ortak sayfa değiştiğinde görünecek."
+    ],
+    "en": [
+      "The description is set apart with a vertical bar, so it no longer blends with the second language.",
+      "Shared now updates on its own: this window appears only when the shared page itself changes."
+    ]
+  },
+  {
     "version": "0.48.7",
     "uk": [
       "Хто що зробив видно значками в один рядок; подробиці з часом відкриваються дотиком до тексту."

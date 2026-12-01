@@ -1,3 +1,7 @@
+## 0.25.8 «Perseus» · 01.12.2026 (web part 0.48.8)
+### Changed
+- Shared and diary refinements from web 0.48.8.
+
 ## 0.25.7 «Perseus» · 01.12.2026 (web part 0.48.7)
 ### Fixed
 - The dialog backdrop and a compact history in Shared (from web 0.48.7).

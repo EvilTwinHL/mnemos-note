@@ -261,6 +261,8 @@
   }
   .view p {
     margin: 4px 0 0;
+    padding-left: 10px;
+    border-left: 3px solid var(--cbd);
     white-space: pre-wrap;
   }
   .struck {

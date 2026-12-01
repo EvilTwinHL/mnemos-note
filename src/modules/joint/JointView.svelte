@@ -345,7 +345,7 @@
               <button class="body" onclick={() => openEntry(it, day)}>
                 <span class="name">{it.emoji ?? ''} {it.text}</span>
                 {#if it.alt}<span class="alt">{it.alt}</span>{/if}
-                {#if it.more}<span class="more">{it.more}</span>{/if}
+                {#if it.more}<span class="more aside">{it.more}</span>{/if}
                 {@render story(it)}
               </button>
             </div>
@@ -354,7 +354,7 @@
               <span class="name" class:pre={it.kind === 'note'} class:strong={it.kind === 'menu'}>{it.emoji ?? ''} {it.text}</span>
               {#if it.alt}<span class="alt pre">{it.alt}</span>{/if}
               {#if it.kind === 'menu'}
-                {#if it.more}<div class="rich">{@html renderMarkdown(it.more)}</div>{/if}
+                {#if it.more}<div class="rich aside">{@html renderMarkdown(it.more)}</div>{/if}
                 {#if it.imgs?.length}<div class="photos">{#each it.imgs as id (id)}<Photo {id} {files} />{/each}</div>{/if}
               {/if}
               {@render story(it)}
@@ -742,6 +742,15 @@
   }
   .strong {
     font-weight: 700;
+  }
+  /* Опис відділений смугою, щоб не зливався з другою мовою над ним */
+  .aside {
+    align-self: stretch;
+    margin: 4px 0 2px;
+    padding-left: 10px;
+    border-left: 3px solid var(--cbd);
+    border-radius: 2px;
+    text-align: left;
   }
   .more {
     font-size: 14px;

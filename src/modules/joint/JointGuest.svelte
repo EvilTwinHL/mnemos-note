@@ -3,8 +3,8 @@
   // кожна зміна йде на сервер, а чужі зміни підтягуються, поки сторінка відкрита.
   import { onMount, untrack } from 'svelte'
   import { listOf, type Item, type Names, type Place } from '../../core/joint'
-  import { applyWebUpdate, startWebUpdateChecks, webUpdate } from '../../core/webupdate.svelte'
-  import { jointFileGet, jointFilePut, jointGet, jointPut } from '../../core/sync.svelte'
+  import { jointFileGet, jointFilePut, jointGet, jointPut } from '../../shared/api'
+  import { applySharedUpdate, sharedUpdate, startSharedUpdateChecks } from '../../shared/update.svelte'
   import { jointFiles } from './files'
   import JointView from './JointView.svelte'
   import news from './news.json'
@@ -32,9 +32,9 @@
 
   // «Що нового»: перед оновленням (зі списку на сервері) і один раз після нього
   const SEEN = 'mynote.joint.seen'
-  const coming = $derived(newsSince(webUpdate.news, __WEB_VERSION__, prefs.lang))
+  const coming = $derived(newsSince(sharedUpdate.news, __SHARED_VERSION__, prefs.lang))
   let seen = $state(readSeen())
-  const fresh = $derived(seen === __WEB_VERSION__ ? [] : newsSince(news, seen || '0.48.4', prefs.lang))
+  const fresh = $derived(seen === __SHARED_VERSION__ ? [] : newsSince(news, seen || '0.48.4', prefs.lang))
   function readSeen(): string {
     try {
       return localStorage.getItem(SEEN) ?? ''
@@ -50,13 +50,13 @@
     }
   }
   function gotIt() {
-    seen = __WEB_VERSION__
-    remember(__WEB_VERSION__)
+    seen = __SHARED_VERSION__
+    remember(__SHARED_VERSION__)
   }
   function update() {
     // Опис уже показано, після перезавантаження не повторюємо
-    if (coming.length && webUpdate.version) remember(webUpdate.version)
-    void applyWebUpdate()
+    if (coming.length && sharedUpdate.version) remember(sharedUpdate.version)
+    void applySharedUpdate()
   }
 
   const POLL = 10_000
@@ -124,7 +124,7 @@
   onMount(() => {
     void refresh()
     // Вийшла нова версія сторінки: пропонуємо оновити
-    const stopUpdates = startWebUpdateChecks()
+    const stopUpdates = startSharedUpdateChecks()
     const tick = () => document.visibilityState === 'visible' && refresh()
     const timer = setInterval(tick, POLL)
     document.addEventListener('visibilitychange', tick)
@@ -150,11 +150,11 @@
     {/if}
   </div>
 
-  {#if webUpdate.available && !webUpdate.dismissed}
+  {#if sharedUpdate.available && !sharedUpdate.dismissed}
     <div class="jx upd" role="status">
-      <b>{jt('newVersion')}{webUpdate.version ? ` ${webUpdate.version}` : ''}</b>
+      <b>{jt('newVersion')}{sharedUpdate.version ? ` ${sharedUpdate.version}` : ''}</b>
       {#if coming.length}<ul>{#each coming as line (line)}<li>{line}</li>{/each}</ul>{/if}
-      <button class="btn" onclick={() => (webUpdate.dismissed = true)}>{jt('later')}</button>
+      <button class="btn" onclick={() => (sharedUpdate.dismissed = true)}>{jt('later')}</button>
       <button class="pr" onclick={update}>{jt('update')}</button>
     </div>
   {:else if fresh.length && loaded}

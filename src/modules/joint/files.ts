@@ -1,7 +1,7 @@
 // Фото страв: стискаються на пристрої й зберігаються на сервері синхронізації. Власник і гість надсилають
 // їх кожен своїм шляхом, а показ однаковий.
 import { toB64 } from '../../core/crdt-core'
-import { compress } from '../../core/files'
+import { compress } from '../../core/image'
 
 export interface JointFiles {
   upload(file: Blob): Promise<string>

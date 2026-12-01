@@ -51,10 +51,12 @@ export default defineConfig({
   // Відносні шляхи: збірка працює і на сервері, і в оболонці Tauri
   base: './',
   plugins: [svelte(), versionFile, changelogFiles, betaBrand],
-  // shared.html: сторінка за посиланнями (без маніфесту застосунку)
-  build: { outDir: beta ? 'dist-beta' : pub ? 'dist-public' : 'dist', rollupOptions: { input: { main: 'index.html', shared: 'shared.html' } } },
+  // Сторінку за посиланнями (shared.html) збирає окремо vite.shared.config.ts
+  build: { outDir: beta ? 'dist-beta' : pub ? 'dist-public' : 'dist' },
   define: {
     __WEB_VERSION__: JSON.stringify(version),
+    // Лише для режиму розробки: у ньому одна конфігурація віддає і сторінку за посиланнями
+    __SHARED_VERSION__: JSON.stringify(JSON.parse(readFileSync(new URL('./src/modules/joint/news.json', import.meta.url), 'utf8'))[0].version),
     __BUILD_DATE__: JSON.stringify(buildDate),
   },
 })

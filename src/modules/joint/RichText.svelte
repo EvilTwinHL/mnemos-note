@@ -13,12 +13,15 @@
 
   onMount(() => {
     let gone = false
-    void import('../../core/tiptap')
-      .then(({ createEditor }) => {
+    // Власний простий редактор (не той, що в нотатках), щоб сторінка за посиланням не залежала від блокнота
+    void Promise.all([import('@tiptap/core'), import('@tiptap/starter-kit'), import('@tiptap/extension-list'), import('@tiptap/markdown')])
+      .then(([{ Editor }, { default: StarterKit }, { TaskItem, TaskList }, { Markdown }]) => {
         if (gone) return
-        editor = createEditor({
+        editor = new Editor({
           element: host!,
           content: untrack(() => value),
+          contentType: 'markdown',
+          extensions: [StarterKit.configure({ underline: false, link: { openOnClick: false, autolink: true } }), TaskList, TaskItem.configure({ nested: true }), Markdown],
           editorProps: { attributes: { class: 'rich', 'aria-label': untrack(() => label) } },
           onUpdate: ({ editor: e }) => onchange(e.getMarkdown().trim()),
         })

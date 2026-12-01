@@ -5,4 +5,5 @@ const run = (cmd, args) => {
   if (r.status !== 0) process.exit(r.status ?? 1)
 }
 run('npx', ['vite', 'build'])
+run('npx', ['vite', 'build', '-c', 'vite.shared.config.ts'])
 run('npx', ['wrangler', 'deploy', '--config', 'wrangler.beta.jsonc'])

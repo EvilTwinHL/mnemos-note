@@ -1,3 +1,11 @@
+## 0.48.8 «Perseus» · 01.12.2026
+### Changed
+- The Shared link page is built separately with its own version: an update is offered only when that page changes.
+- On phones the bottom bar has Shared instead of Modules; module tools are reachable from settings.
+- Shared: the description is set apart with a vertical bar.
+### Fixed
+- Diary on phones: the scrollbar no longer lies over buttons.
+
 ## 0.48.7 «Perseus» · 01.12.2026
 ### Changed
 - Shared: who did what shows as icons on one line, details and times in the entry window.
