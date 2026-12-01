@@ -10,6 +10,7 @@ import { activeProfileId } from './profiles'
 import { DGROUPS_ID, INBOX_ID, isLocalOnly, isSystemCollection, TAGS_ID, TEMPLATES_ID, type Collection, type Note, type View } from './types'
 import { pickTwin } from './daypage'
 import { mergeDay, sameDay, type DayData } from './daymerge'
+import { isJointId, jointOf, mergeJoint, sameJoint } from './joint'
 import { showDayTitle } from './daytitle'
 import { plainChars } from './markdown'
 
@@ -424,7 +425,7 @@ export function retrySave() {
 
 export function childrenOf(parentId: string | null): Collection[] {
   // Службові «Теги» не показуємо; папка «Щоденник» ховається, коли ввімкнено модуль щоденника
-  return app.collections.filter((c) => c.parentId === parentId && !(parentId === null && (c.id === TAGS_ID || c.id === DGROUPS_ID || (c.id === TEMPLATES_ID && !app.templatesOn) || (app.hideDiary && c.name === DIARY_NAME)))).sort(byName)
+  return app.collections.filter((c) => c.parentId === parentId && !isJointId(c.id) && !(parentId === null && (c.id === TAGS_ID || c.id === DGROUPS_ID || (c.id === TEMPLATES_ID && !app.templatesOn) || (app.hideDiary && c.name === DIARY_NAME)))).sort(byName)
 }
 
 /** Службова назва теки щоденника: однакова в усіх мовах, за нею тека впізнається (видимий напис перекладається окремо) */
@@ -1054,7 +1055,7 @@ export function searchNotes(query: string): Note[] {
   const pq = parseQuery(query)
   const tpl = templateIdSet()
   const pathNames = pathNamesOf()
-  return app.notes.filter((n) => n.deletedAt === null && !n.archived && !tpl.has(n.collectionId) && matchesQuery(n, pq, pathNames, attachedTexts))
+  return app.notes.filter((n) => n.deletedAt === null && !n.archived && !isJointId(n.id) && !tpl.has(n.collectionId) && matchesQuery(n, pq, pathNames, attachedTexts))
 }
 
 /** Слова запиту, які треба підсвічувати в списку */
@@ -1097,7 +1098,7 @@ export function visibleNotes(): Note[] {
       } else if (v.kind !== 'trash' && n.archived) return false
       if (v.kind === 'fav' && !n.fav) return false
       if (ids && !ids.has(n.collectionId)) return false
-      if (tpl?.has(n.collectionId)) return false
+      if (isJointId(n.id) || tpl?.has(n.collectionId)) return false
       if (diary?.has(n.collectionId)) return false
       if (filtered && !matchesQuery(n, pq, pathNames, attachedTexts)) return false
       return true
@@ -1109,7 +1110,7 @@ export function allTags(): { tag: string; count: number }[] {
   const counts = new Map<string, number>()
   const tpl = templateIdSet()
   for (const n of app.notes) {
-    if (n.deletedAt !== null || tpl.has(n.collectionId)) continue
+    if (n.deletedAt !== null || isJointId(n.id) || tpl.has(n.collectionId)) continue
     for (const t of n.tags) counts.set(t, (counts.get(t) ?? 0) + 1)
   }
   for (const t of tagDefs().keys()) if (!counts.has(t)) counts.set(t, 0)
@@ -1122,7 +1123,7 @@ export function viewCount(kind: 'all' | 'fav' | 'archive' | 'trash'): number {
   const tpl = templateIdSet()
   const diary = kind === 'all' ? diaryIds() : new Set<string>()
   return app.notes.filter((n) => {
-    if (tpl.has(n.collectionId) || diary.has(n.collectionId)) return false
+    if (isJointId(n.id) || tpl.has(n.collectionId) || diary.has(n.collectionId)) return false
     if (kind === 'trash') return n.deletedAt !== null
     if (n.deletedAt !== null) return false
     if (kind === 'archive') return n.archived
@@ -1206,6 +1207,10 @@ export async function mergeRemote(remote: RemoteChanges, localTombstones: Map<st
     const mine = local && !twin ? ($state.snapshot(local.meta?.diary) as DayData | undefined) : undefined
     const theirs = r.meta?.diary as DayData | undefined
     const day = mine && theirs ? mergeDay(r.updated > local!.updated ? theirs : mine, r.updated > local!.updated ? mine : theirs) : undefined
+    // Спільний простір: записи з обох версій
+    const ours = local ? jointOf($state.snapshot(local.meta)) : undefined
+    const remoteJoint = jointOf(r.meta)
+    const joint = ours && remoteJoint ? mergeJoint(ours, remoteJoint) : undefined
     if (!local) {
       app.notes.push(r)
       putNotes.push(r)
@@ -1249,6 +1254,13 @@ export async function mergeRemote(remote: RemoteChanges, localTombstones: Map<st
     }
     // Тут є те, чого ще немає на сервері: надішлемо наступною синхронізацією
     if (local && day && !sameDay(day, theirs)) local.updated = Math.max(local.updated, nowStamp(), r.updated + 1)
+    if (local && joint) {
+      if (!sameJoint(joint, jointOf(local.meta))) {
+        local.meta = { ...local.meta, joint }
+        if (!putNotes.includes(local)) putNotes.push(local)
+      }
+      if (!sameJoint(joint, remoteJoint)) local.updated = Math.max(local.updated, nowStamp(), r.updated + 1)
+    }
   }
   for (const c of conflicts) {
     const copy = createNote({

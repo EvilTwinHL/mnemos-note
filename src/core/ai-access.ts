@@ -47,6 +47,7 @@ export interface AiFolder {
 
 /** Чи відкрита тека: діє налаштування найближчої теки на шляху вгору */
 export function folderOpen(cfg: AiConfig, id: string, folders: Map<string, AiFolder>): boolean {
+  if (id.startsWith('joint-')) return false
   const seen = new Set<string>()
   for (let cur: string | null = id; cur && !seen.has(cur); cur = folders.get(cur)?.parentId ?? null) {
     seen.add(cur)
@@ -76,6 +77,8 @@ function isDiary(note: AiNote, folders: Map<string, AiFolder>, diary: Set<string
 /** Нотатки під паролем і в кошику ШІ не бачить ніколи; сторінки щоденника лише з окремим правом */
 export function noteOpen(cfg: AiConfig, note: AiNote, folders: Map<string, AiFolder>, diary: Set<string>): boolean {
   if (note.deletedAt !== null && note.deletedAt !== undefined) return false
+  // Спільний простір двох людей ШІ не бачить: там пише не лише власник
+  if (note.id.startsWith('joint-')) return false
   // Текст під паролем (префікс як у lock-crypto.ts; той модуль тягне переклади, тому сервер його не імпортує)
   if (note.text.startsWith('mnlock1:')) return false
   const own = cfg.notes[note.id]

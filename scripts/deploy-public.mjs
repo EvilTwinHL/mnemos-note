@@ -7,6 +7,7 @@ const run = (cmd, args) => {
   if (r.status !== 0) process.exit(r.status ?? 1)
 }
 run('npx', ['vite', 'build'])
+run('npx', ['vite', 'build', '-c', 'vite.shared.config.ts'])
 // У збірку потрапляють лише інсталятори публічної версії, а не власного сервера
 rmSync('dist-public/updates', { recursive: true, force: true })
 if (existsSync(PUBLIC_UPDATES)) cpSync(PUBLIC_UPDATES, 'dist-public/updates', { recursive: true })

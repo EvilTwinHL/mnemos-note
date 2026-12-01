@@ -1,3 +1,7 @@
+## 0.25.8 «Perseus» · 01.12.2026 (web part 0.48.8)
+The whole Perseus release (0.25.0–0.25.8). Everything new in the web part is described in its changelog.
+- The “Shared” module and fixes from web 0.48.
+
 ## 0.24.9 «Hyperion» · 30.11.2026 (web part 0.47.9)
 The whole Hyperion release (0.24.0–0.24.9).
 ### Security

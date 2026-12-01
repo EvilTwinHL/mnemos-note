@@ -1,0 +1,62 @@
+[
+  {
+    "version": "1.0.0",
+    "uk": [
+      "Опис відділений вертикальною смугою, щоб не зливався з другою мовою.",
+      "«Спільні» тепер оновлюються окремо: це вікно з'являтиметься лише тоді, коли змінилося саме спільне."
+    ],
+    "tr": [
+      "Açıklama, ikinci dildeki metinle karışmasın diye dikey bir çizgiyle ayrıldı.",
+      "“Ortak” artık ayrı güncelleniyor: bu pencere yalnızca ortak sayfa değiştiğinde görünecek."
+    ],
+    "en": [
+      "The description is set apart with a vertical bar, so it no longer blends with the second language.",
+      "Shared now updates on its own: this window appears only when the shared page itself changes."
+    ]
+  },
+  {
+    "version": "0.48.7",
+    "uk": [
+      "Хто що зробив видно значками в один рядок; подробиці з часом відкриваються дотиком до тексту."
+    ],
+    "tr": [
+      "Kimin ne yaptığı artık tek satırda simgelerle görünür; ayrıntı ve saat için metne dokun."
+    ],
+    "en": [
+      "Who did what now shows as icons on one line; tap the text for details and times."
+    ]
+  },
+  {
+    "version": "0.48.6",
+    "uk": [
+      "Під кожним записом видно, хто його додав, відмітив, змінив чи переніс і коли.",
+      "Позначає лише квадратик: дотик до тексту відкриває запис і нічого не змінює."
+    ],
+    "tr": [
+      "Her kaydın altında kimin eklediği, işaretlediği, değiştirdiği veya taşıdığı ve ne zaman yaptığı görünür.",
+      "Artık yalnızca kutu işaretler: metne dokunmak kaydı açar ve hiçbir şeyi değiştirmez."
+    ],
+    "en": [
+      "Under each entry you see who added, ticked, changed or moved it, and when.",
+      "Only the box ticks now: tapping the text opens the entry and changes nothing."
+    ]
+  },
+  {
+    "version": "0.48.5",
+    "uk": [
+      "Справу, покупку, страву чи запис можна перенести на інший день: відкрийте його олівцем.",
+      "Рядки можна переставляти: потягніть за ⠿.",
+      "Вікно оновлення тепер розповідає, що додалося."
+    ],
+    "tr": [
+      "Bir işi, alışverişi, yemeği veya notu başka bir güne taşıyabilirsin: kalem simgesiyle aç.",
+      "Satırların sırasını değiştirebilirsin: ⠿ simgesinden sürükle.",
+      "Güncelleme penceresi artık nelerin eklendiğini gösteriyor."
+    ],
+    "en": [
+      "A task, shopping item, dish or note can be moved to another day: open it with the pencil.",
+      "Rows can be reordered: drag the ⠿ handle.",
+      "The update window now tells you what was added."
+    ]
+  }
+]

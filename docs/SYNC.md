@@ -29,6 +29,8 @@ Your own server: [SELF-HOSTING.md](SELF-HOSTING.md).
 - Deletions reach all devices.
 - Pictures and recordings travel separately (`/files/put`, `/files/get`). Profile settings: `/profile/sync`.
 - A “Share” link is either a read-only snapshot of a note or a task list (`/share/…`). In a task list, whoever has the link ticks, adds and edits the tasks of the live note: the server applies each action to the text and merges it with the owner's edits. Not available with end-to-end encryption.
+- The page behind links (`shared.html`) is built separately (`vite.shared.config.ts`) and has its own version (`src/modules/joint/news.json`): it does not depend on the notebook code and offers an update only when it changes itself.
+- The 
 - With end-to-end encryption the server sees only ciphertext and does not merge: [ENCRYPTION.md](ENCRYPTION.md).
 - Reminders while the app is closed: [PUSH.md](PUSH.md).
 - Storage use: `GET /usage`. The optional [AI connector](AI-CONNECTOR.md): `/mcp`, `/oauth/…`, `/ai/…`.

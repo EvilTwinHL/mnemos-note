@@ -460,6 +460,9 @@
             {/if}
           </div>
         {/each}
+        {#if app.phone}
+          <div class="row"><button class="bt" onclick={() => ((app.pane = 'views'), close())}><Icon name="graph" size={18} />{tt('Інструменти: дошка, граф та інші')}</button></div>
+        {/if}
         <div class="row"><button class="bt" onclick={() => ((app.modulesOpen = true), close())}><Icon name="module" size={18} />{tt('Усі модулі й ядро…')}</button></div>
       </div>
     {:else}

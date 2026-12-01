@@ -2,7 +2,6 @@
 // Працює офлайн: без інтернету зміни просто чекають, а при появі зв'язку підуть самі.
 import { nowStamp, setSkew } from './clock'
 import { fromB64, toB64 } from './crdt-core'
-import type { TaskOp } from './sharetasks'
 import { decryptFile, encryptFile, ENC_MIME, fromRecoveryKey as parseRecovery, generateMasterKey, makeKeyBag, masterMatches, toRecoveryKey, unwrapMaster, type KeyBag } from './e2e-crypto'
 import {
   commitSent,
@@ -1045,6 +1044,21 @@ export async function createShare(noteId: string, title: string, text: string, t
   return { token: res.token, expires: res.expires, at: Date.now() }
 }
 
+/** Постійне посилання на спільний простір: одне на всі дні, без терміну дії */
+export async function createJointShare(): Promise<ShareInfo> {
+  const cfg = requireCfg()
+  // Книга простору має вже бути на сервері
+  await syncNow()
+  const res = await api<{ token: string; expires: null; joint?: boolean }>(cfg.url, '/share/create', { token: cfg.token, body: { noteId: 'joint-space', title: 'joint', text: '', ttlDays: null, edit: 'joint' } })
+  if (!res.joint) {
+    await revokeShare('joint-space')
+    throw new Error(tt('Сервер ще не вміє ділитися спільним простором: оновіть його'))
+  }
+  return { token: res.token, expires: null, at: Date.now(), edit: true }
+}
+
+export const jointLink = (token: string): string => shareLink(token).replace('shared.html#share=', 'shared.html#joint=')
+
 export async function revokeShare(noteId: string): Promise<void> {
   const cfg = requireCfg()
   await api(cfg.url, '/share/revoke', { token: cfg.token, body: { noteId } })
@@ -1056,41 +1070,8 @@ export function shareLink(token: string): string {
   const base =
     typeof location !== 'undefined' && location.protocol.startsWith('http') && !/tauri\.localhost$/.test(location.hostname) ? location.origin + location.pathname : WEB_URL
   const server = cfg && cfg.url !== DEFAULT_URL ? `&s=${encodeURIComponent(cfg.url)}` : ''
-  return `${base}#share=${token}${server}`
-}
-
-/** Читання за посиланням: без ключа, лише за кодом */
-export async function fetchShare(token: string, url = DEFAULT_URL) {
-  return api<SharedNote>(url, '/share/get', { body: { token } })
-}
-
-export interface SharedNote {
-  title: string
-  text: string
-  created: number
-  expires: number | null
-  images: Record<string, { mime: string; data: string }>
-  /** Посилання зі списком завдань; updated: час останньої зміни нотатки */
-  edit?: boolean
-  updated?: number
-}
-
-/** Список завдань: свіжий стан, якщо нотатка змінилась після since */
-export async function pollShare(token: string, url: string, since: number) {
-  return api<SharedNote & { same?: boolean }>(url, '/share/get', { body: { token, since } })
-}
-
-/** Дія з одним завданням; відповідає новим текстом нотатки */
-export async function shareTask(token: string, url: string, op: TaskOp) {
-  return api<{ title: string; text: string; updated: number }>(url, '/share/task', { body: { token, op } })
-}
-
-/** Код із адреси (#share=КОД), якщо сторінку відкрито як посилання на нотатку */
-export function readShareRequest(): { token: string; url: string } | null {
-  if (typeof location === 'undefined' || !location.hash.includes('share=')) return null
-  const params = new URLSearchParams(location.hash.slice(1))
-  const token = params.get('share')
-  return token ? { token, url: params.get('s') ?? DEFAULT_URL } : null
+  // Окрема сторінка без маніфесту: «На початковий екран» зберігає саме посилання
+  return `${base.replace(/(index\.html|shared(\.html)?)?$/, 'shared.html')}#share=${token}${server}`
 }
 
 // ---------- Історія версій ----------

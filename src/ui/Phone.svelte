@@ -78,7 +78,12 @@
           oncontextmenu={(e) => e.preventDefault()}
           onclick={() => (held ? (held = false) : openNote(createNote().id))}
         ><Icon name="plus" size={26} /></button>
-        <button class="dki" class:on={app.pane === 'views'} onclick={() => (app.pane = 'views')}><Icon name="module" size={22} />{tt('Модулі')}</button>
+        {#if registry.enabled['joint']}
+          <!-- «Спільні» замість «Модулів»; решта інструментів: «Налаштування» → «Модулі» -->
+          <button class="dki" onclick={() => (app.tool = 'joint')}><Icon name="users" size={22} />{tt('Спільні')}</button>
+        {:else}
+          <button class="dki" class:on={app.pane === 'views'} onclick={() => (app.pane = 'views')}><Icon name="module" size={22} />{tt('Модулі')}</button>
+        {/if}
         <button class="dki" onclick={() => (app.settingsOpen = 'list')}><Icon name="sliders" size={22} />{tt('Налаштування')}</button>
       </nav>
     </div>

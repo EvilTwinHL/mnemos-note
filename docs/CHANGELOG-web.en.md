@@ -1,3 +1,19 @@
+## 0.48.8 «Perseus» · 01.12.2026
+The whole Perseus release (0.48.0–0.48.8).
+### Added
+- “Shared” module: a space with someone close. A day with Tasks, Menu, Shopping and Notes tabs, events above them, a calendar and a recipe book. Needs server 0.13.6; the link is not available with end-to-end encryption.
+- A permanent link without sign-in: the person sees only the shared space. Language (Ukrainian, Turkish, English), theme, weather and time for two cities.
+- Events as in the diary: types, repeats, reminders to the owner; the time is given for a city and each person sees it in their own time zone.
+- Emoji, a second language, details, photos and formatting in dishes, ingredients to shopping; reordering by dragging and moving to another day.
+- Under each entry icons show who did what; details with times are in the entry window.
+- The page behind links is built separately from the notebook and has its own version: an update with a description is offered only when that page changes. A home-screen icon opens the link itself.
+### Changed
+- On phones the bottom bar has Shared instead of Modules; module tools are reachable from settings.
+### Fixed
+- Pictures now show in a task list opened by link.
+- Dialogs opened over a tool dim the whole background.
+- Diary on phones: the scrollbar no longer lies over buttons.
+
 ## 0.47.9 «Hyperion» · 30.11.2026
 The whole Hyperion release (0.47.0–0.47.9).
 ### Security

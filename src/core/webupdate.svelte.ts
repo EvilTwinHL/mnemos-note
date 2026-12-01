@@ -7,6 +7,8 @@ export const webUpdate = $state({
   available: false,
   version: '',
   dismissed: false,
+  /** Опис нового для сторінки за посиланням */
+  news: [] as unknown[],
 })
 
 let busy = false
@@ -17,10 +19,11 @@ async function check() {
   try {
     const res = await fetch(`version.json?t=${Date.now()}`, { cache: 'no-store' })
     if (!res.ok) return
-    const remote = (await res.json()) as { version?: string; build?: string }
+    const remote = (await res.json()) as { version?: string; build?: string; news?: unknown[] }
     if (remote.build && remote.build !== __BUILD_DATE__) {
       webUpdate.available = true
       webUpdate.version = remote.version ?? ''
+      webUpdate.news = Array.isArray(remote.news) ? remote.news : []
     }
   } catch {
     /* без інтернету перевірка просто пропускається */

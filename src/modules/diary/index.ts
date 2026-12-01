@@ -6,7 +6,8 @@ import type { Marker, ModuleDef } from '../../core/modules.svelte'
 import { registerPref } from '../../core/prefs.svelte'
 import { reminderChecks } from '../../core/reminders'
 import { app, notify } from '../../core/store.svelte'
-import { sync, syncEventPushes } from '../../core/sync.svelte'
+import { sync } from '../../core/sync.svelte'
+import { pushSources, queuePushes } from '../../core/pushes'
 import type { Note } from '../../core/types'
 import AttachDialog from './AttachDialog.svelte'
 import { diaryEntries, ensureYearPages, isoDay, mergeDiaryFolders } from './daily'
@@ -158,11 +159,9 @@ const mod: ModuleDef = {
     // Нагадування про події перевіряються разом з нагадуваннями нотаток
     reminderChecks.add(checkEventReminders)
     // Для push з закритим застосунком: сервер отримує найближчі спрацювання, коли щоденник змінюється
-    let pushTimer: ReturnType<typeof setTimeout> | undefined
-    const queuePush = () => {
-      clearTimeout(pushTimer)
-      pushTimer = setTimeout(() => app.ready && void syncEventPushes(eventPushItems()), 4000)
-    }
+    const pushes = () => eventPushItems()
+    pushSources.add(pushes)
+    const queuePush = () => queuePushes(() => app.ready)
     ctx.on('note:updated', queuePush)
     ctx.on('note:created', queuePush)
     ctx.on('app:ready', queuePush)
@@ -177,7 +176,8 @@ const mod: ModuleDef = {
     return () => {
       document.removeEventListener('visibilitychange', onVisible)
       document.removeEventListener('visibilitychange', queuePush)
-      clearTimeout(pushTimer)
+      pushSources.delete(pushes)
+      queuePush()
       unregisterCals()
       unregisterOptions()
       stopExternal()

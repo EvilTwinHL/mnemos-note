@@ -1,0 +1,92 @@
+// «Спільні»: перевірка записів, злиття двох версій дня та злиття на сервері.
+// Запуск: npx tsx worker/test/joint-test.ts
+import { cleanItem, isIsoDay, listOf, mergeJoint, moveItems, putItem, sameJoint, type Item, type JointData } from '../../src/core/joint'
+import { newsSince } from '../../src/modules/joint/news'
+import news from '../../src/modules/joint/news.json'
+import { mergeNote } from '../src/merge'
+import { momentOf, occurrences, remindAt } from '../../src/modules/joint/events'
+
+let failed = 0
+const check = (name: string, ok: boolean, extra: unknown = '') => {
+  if (!ok) failed++
+  console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${ok ? '' : ' ' + JSON.stringify(extra)}`)
+}
+const item = (id: string, over: Partial<Item> = {}): Item => ({ id, kind: 'task', text: id, by: 'o', created: 1, t: 1, ...over })
+
+check('порожній чи чужий запис не приймається', cleanItem(item('aaaa', { text: ' ' })) === null && cleanItem(item('aaaa', { kind: 'x' as never })) === null && cleanItem(item('../x')) === null)
+check('зайві поля відкидаються', !('evil' in cleanItem({ ...item('aaaa'), evil: 1 })!))
+check('час лише у вигляді 18:30', cleanItem(item('aaaa', { time: '25:00' }))!.time === undefined && cleanItem(item('aaaa', { time: '08:05' }))!.time === '08:05')
+check('дати', isIsoDay('2026-02-28') && !isIsoDay('2026-02-30') && !isIsoDay('30.11.2026'))
+
+const base: JointData = { items: [item('aaaa'), item('bbbb', { created: 2 })] }
+const mine = { items: [item('aaaa', { done: true, doneBy: 'o', t: 5 }), item('bbbb', { created: 2 }), item('cccc', { created: 3, t: 3 })] }
+const theirs = { items: [item('aaaa'), item('bbbb', { created: 2, del: true, t: 6 }), item('dddd', { created: 4, t: 4, by: 'g' })] }
+const merged = mergeJoint(mine, theirs)
+check('обидві зміни лишаються', merged.items.map((i) => i.id).join() === 'aaaa,bbbb,cccc,dddd' && !!merged.items[0].done && !!merged.items[1].del, merged)
+check('порядок аргументів не важить', sameJoint(merged, mergeJoint(theirs, mine)))
+check('видалене не повертається', sameJoint(merged, mergeJoint(merged, base)) && listOf(merged.items, 'task').length === 3)
+check('новіші імена перемагають', mergeJoint({ items: [], names: { o: 'A', g: 'B', t: 1 } }, { items: [], names: { o: 'C', g: 'D', t: 2 } }).names?.o === 'C')
+check('події за часом', listOf([item('aaaa', { kind: 'event', time: '19:00' }), item('bbbb', { kind: 'event', time: '09:00' })], 'event')[0].id === 'bbbb')
+
+const added = putItem(base, item('eeee', { by: 'o', t: 0, created: 0 }), 'g', 100)!
+check('гість пише від свого імені й часом сервера', added.items[2].by === 'g' && added.items[2].t === 100 && added.items[2].created === 100)
+const ticked = putItem(base, { ...base.items[0], done: true, by: 'g' }, 'g', 100)!
+check('позначка гостя: автор той самий, виконав гість', ticked.items[0].by === 'o' && ticked.items[0].doneBy === 'g')
+check('вид запису не міняється', putItem(base, item('aaaa', { kind: 'shop' }), 'g', 100) === null)
+
+const note = (items: Item[], updated: number) => ({ id: 'joint-day-2026-11-30', title: '2026-11-30', text: '', created: 1, updated, meta: { joint: { items } } })
+const stored = note([item('aaaa', { t: 10 })], 10)
+const late = note([item('bbbb', { t: 5, created: 5 })], 5)
+const out = mergeNote(stored, late)
+check('сервер зливає навіть давнішу версію', (out?.meta as { joint: JointData }).joint.items.length === 2, out)
+check('без нового нічого не пише', mergeNote(stored, note([item('aaaa', { t: 10 })], 9)) === null)
+
+const ev = cleanItem(item('evev', { kind: 'event', time: '10:00', end: '11:30', repeat: 'weekly', every: 2, weekdays: [4, 0, 0, 9], until: '2027-01-01', remind: 15, color: 'red', etype: 'birthday', place: 'Дім' }))!
+check('поля події як у щоденнику', ev.end === '11:30' && ev.repeat === 'weekly' && ev.every === 2 && ev.weekdays?.join() === '0,4' && ev.until === '2027-01-01' && ev.remind === 15 && !ev.color && ev.etype === 'birthday' && ev.place === 'Дім', ev)
+check('повтор лише в подій', cleanItem(item('tttt', { repeat: 'daily' }))!.repeat === undefined)
+const rich = cleanItem(item('dddd', { kind: 'menu', alt: 'Köfte', emoji: '🍽️', imgs: ['jf-abcdefghij12', '../etc', 'plain-file-id'] }))!
+check('друга мова, смайл і лише свої фото', rich.alt === 'Köfte' && rich.emoji === '🍽️' && rich.imgs?.join() === 'jf-abcdefghij12', rich)
+
+const week = { '2026-11-30': [item('wkly', { kind: 'event', time: '18:00', repeat: 'weekly', remind: 30 })], '2026-12-07': [item('once', { kind: 'event' })] }
+const found = occurrences(week, '2026-12-01', '2026-12-14')
+check('повтор показується в наступні тижні', found.get('2026-12-07')?.map((o) => o.ev.id).join() === 'once,wkly' && found.get('2026-12-14')?.[0].source === '2026-11-30' && !found.has('2026-12-08'), [...found.keys()])
+check('нагадування за пів години', new Date(remindAt(found.get('2026-12-14')![0])!).getHours() === 17 && new Date(remindAt(found.get('2026-12-14')![0])!).getMinutes() === 30)
+
+check('21:00 у Стамбулі це 20:00 у Львові взимку', momentOf('2026-12-01', '21:00', 'Europe/Istanbul') === Date.UTC(2026, 11, 1, 18) && momentOf('2026-12-01', '20:00', 'Europe/Kyiv') === Date.UTC(2026, 11, 1, 18))
+check('улітку різниці немає', momentOf('2027-07-01', '21:00', 'Europe/Istanbul') === momentOf('2027-07-01', '21:00', 'Europe/Kyiv'))
+const zoned = occurrences({ '2026-12-01': [item('zzzz', { kind: 'event', time: '21:00', tz: 'Europe/Istanbul' })] }, '2026-11-30', '2026-12-02')
+const shown = [...zoned.values()][0][0]
+check('кожен бачить свій місцевий час', shown.time === new Date(Date.UTC(2026, 11, 1, 18)).toTimeString().slice(0, 5), shown)
+check('пояс зберігається лише з часом і лише правильний', cleanItem(item('evtz', { kind: 'event', time: '10:00', tz: 'Europe/Istanbul' }))!.tz === 'Europe/Istanbul' && !cleanItem(item('evtz', { kind: 'event', tz: 'Europe/Istanbul' }))!.tz && !cleanItem(item('evtz', { kind: 'event', time: '10:00', tz: '<x>' }))!.tz)
+check('спільні міста зливаються', mergeJoint({ items: [], cities: { list: [], t: 1 } }, { items: [], cities: { list: [{ name: 'Lviv', lat: 1, lon: 2 }], t: 2 } }).cities?.list.length === 1)
+
+const rows = [item('r1aa', { created: 10 }), item('r2aa', { created: 20 }), item('r3aa', { created: 30 })]
+const apply = (list: Item[], changed: Item[]) => listOf(list.map((x) => changed.find((c) => c.id === x.id) ?? x), 'task').map((x) => x.id).join()
+check('пересунути вниз і вгору', apply(rows, moveItems(rows, 0, 2)) === 'r2aa,r3aa,r1aa' && apply(rows, moveItems(rows, 2, 0)) === 'r3aa,r1aa,r2aa')
+check('між двома змінюється лише один запис', moveItems(rows, 2, 1).length === 1 && apply(rows, moveItems(rows, 2, 1)) === 'r1aa,r3aa,r2aa')
+const same = [item('s1aa'), item('s2aa'), item('s3aa')]
+check('однаковий час створення теж переставляється', apply(same, moveItems(same, 2, 0)) === 's3aa,s1aa,s2aa', moveItems(same, 2, 0))
+check('місце зберігається', cleanItem(item('oooo', { order: 5.5 }))!.order === 5.5 && cleanItem(item('oooo', { order: NaN }))!.order === undefined)
+const dayEvents = (list: Item[]) => occurrences({ '2026-12-01': list }, '2026-12-01', '2026-12-01').get('2026-12-01')!.map((o) => o.ev.id).join()
+check('переставлені вручну події тримають порядок, нова стає за часом', dayEvents([item('late', { kind: 'event', time: '18:00', order: 1 }), item('soon', { kind: 'event', time: '09:00', order: 2 })]) === 'late,soon' && dayEvents([item('nine', { kind: 'event', time: '09:00' }), item('noon', { kind: 'event', time: '12:00' })]) === 'nine,noon' && dayEvents([item('late', { kind: 'event', time: '18:00', order: 1 }), item('soon', { kind: 'event', time: '09:00', order: 2 }), item('newx', { kind: 'event', time: '08:00' })]) === 'newx,late,soon')
+
+const source = item('mvmv', { by: 'o', created: 7, done: true, doneBy: 'o' })
+const arrived = putItem({ items: [] }, { ...source, by: 'g' }, 'g', 100, source)!.items[0]
+check('перенесений запис зберігає автора й виконавця', arrived.by === 'o' && arrived.doneBy === 'o' && arrived.created === 7, arrived)
+const back = putItem({ items: [item('mvmv', { del: true, t: 200 })] }, source, 'g', 100)!.items[0]
+check('повернення в той самий день оживляє запис', !back.del && back.t === 201, back)
+check('новини лише новіші за поточну версію', newsSince(news, '0.48.4', 'tr').length === 6 && newsSince(news, news[0].version, 'en').length === 0 && newsSince('x', '0', 'uk').length === 0)
+check('кожна новина є трьома мовами', news.every((n) => n.uk.length === n.tr.length && n.tr.length === n.en.length))
+
+const made = item('logg', { by: 'o', created: 1e12 + 1, t: 1e12 + 1 })
+const ticked1 = putItem({ items: [made] }, { ...made, done: true, more: 'прийде в четвер' }, 'g', 1e12 + 1000)!.items[0]
+check('видно, хто відмітив і додав опис', ticked1.log?.map((d) => d.w + d.a).join() === 'gdone,gnote', ticked1.log)
+const reread = putItem({ items: [ticked1] }, { ...ticked1, order: 5 }, 'o', 1e12 + 2000)!.items[0]
+check('перестановка не є дією', reread.log?.length === 2 && reread.doneBy === 'g', reread)
+const forged = putItem({ items: [made] }, { ...made, log: [{ w: 'o', a: 'done', t: 1 }] }, 'g', 1e12 + 3000)!.items[0]
+check('надіслану історію не беремо', !forged.log, forged)
+const both = mergeJoint({ items: [{ ...ticked1, t: 5 }] }, { items: [{ ...made, t: 9, text: 'нова', log: [{ w: 'o', a: 'edit', t: 1e12 + 4000 }] }] }).items[0]
+check('злиття зберігає дії обох', both.log?.length === 3 && both.text === 'нова', both.log)
+
+console.log(failed ? `\nПровалено: ${failed}` : '\nУсе гаразд')
+process.exit(failed ? 1 : 0)

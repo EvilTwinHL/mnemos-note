@@ -29,7 +29,7 @@ const betaBrand: Plugin = {
 const versionFile: Plugin = {
   name: 'mynote-version-file',
   generateBundle() {
-    this.emitFile({ type: 'asset', fileName: 'version.json', source: JSON.stringify({ version, build: buildDate }) })
+    this.emitFile({ type: 'asset', fileName: 'version.json', source: JSON.stringify({ version, build: buildDate, news: JSON.parse(readFileSync(new URL('./src/modules/joint/news.json', import.meta.url), 'utf8')) }) })
   },
 }
 
@@ -51,9 +51,12 @@ export default defineConfig({
   // Відносні шляхи: збірка працює і на сервері, і в оболонці Tauri
   base: './',
   plugins: [svelte(), versionFile, changelogFiles, betaBrand],
+  // Сторінку за посиланнями (shared.html) збирає окремо vite.shared.config.ts
   build: { outDir: beta ? 'dist-beta' : pub ? 'dist-public' : 'dist' },
   define: {
     __WEB_VERSION__: JSON.stringify(version),
+    // Лише для режиму розробки: у ньому одна конфігурація віддає і сторінку за посиланнями
+    __SHARED_VERSION__: JSON.stringify(JSON.parse(readFileSync(new URL('./src/modules/joint/news.json', import.meta.url), 'utf8'))[0].version),
     __BUILD_DATE__: JSON.stringify(buildDate),
   },
 })

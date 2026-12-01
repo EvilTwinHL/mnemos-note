@@ -42,7 +42,7 @@ A **major** release changes the second number. It takes a name from the list bel
 | 9 | Atlas |  |
 | 10 | Chronos | web 0.46 · Windows 0.23: diary (trackers, week review, weather) |
 | 11 | Hyperion | web 0.47 · server 0.12 · Windows 0.24: AI connector, backup with media |
-| 12 | Perseus |  |
+| 12 | Perseus | web 0.48 · server 0.13 · Windows 0.25: shared space |
 | 13 | Odyssey |  |
 | 14 | Pegasus |  |
 | 15 | Phoenix |  |

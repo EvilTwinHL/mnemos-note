@@ -4,6 +4,11 @@ The server version is in `worker/src/index.ts` (`SERVER_VERSION`) and available 
 The server is versioned separately from the web version and the Windows app. Significant releases have a codename (see [VERSIONING.md](VERSIONING.md)).
 Entries before 0.6.0 were restored retrospectively from the development history, so no dates are given.
 
+## 0.13.6 «Perseus» · 01.12.2026
+The whole Perseus release (0.13.0–0.13.6).
+### Added
+- A shared space behind a permanent link: /joint/get, /joint/put, /joint/file/put, /joint/file/get. A guest sees and changes only the space’s service notes and its photos; entry dates, the number of days and the rate of changes and photos are limited. No database migration needed (after 006-share-edit).
+
 ## 0.12.5 «Hyperion» · 30.11.2026
 The whole Hyperion release (0.12.0–0.12.5).
 ### Security

@@ -1,11 +1,11 @@
 {
   "name": "mynote",
   "private": true,
-  "version": "0.47.9",
+  "version": "0.48.8",
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
+    "build": "vite build && vite build -c vite.shared.config.ts",
     "check": "svelte-check --tsconfig ./tsconfig.app.json && tsc -p tsconfig.node.json",
     "test": "node scripts/test.mjs",
     "tauri": "tauri",

@@ -43,9 +43,9 @@ async function getJson(url: string): Promise<unknown> {
 }
 
 /** Пошук міста за назвою; null, якщо сервіс недоступний */
-export async function searchCity(query: string): Promise<City[] | null> {
+export async function searchCity(query: string, language: string = lang): Promise<City[] | null> {
   try {
-    const j = (await getJson(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(query.trim())}&count=6&language=${lang}&format=json`)) as {
+    const j = (await getJson(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(query.trim())}&count=6&language=${language}&format=json`)) as {
       results?: { name: string; admin1?: string; country?: string; latitude: number; longitude: number; timezone?: string }[]
     }
     return (j.results ?? []).map((c) => ({

@@ -7,14 +7,12 @@ import './assets/emoji-font.css'
 import { mount } from 'svelte'
 import './app.css'
 import App from './App.svelte'
-import { readShareRequest } from './core/sync.svelte'
-import ShareView from './ui/ShareView.svelte'
 
-// Посилання #share=КОД відкриває лише читання однієї нотатки, без входу й без застосунку
-const share = readShareRequest()
-const app = share
-  ? mount(ShareView, { target: document.getElementById('app')!, props: share })
-  : mount(App, { target: document.getElementById('app')! })
+// Посилання #share=КОД і #joint=КОД відкриває окремий маленький застосунок shared.html (src/shared/main.ts).
+// Старі посилання на корінь переносимо туди (перевірка шляху не дає зациклитися)
+const move = /^#(share|joint)=/.test(location.hash) && !('__TAURI_INTERNALS__' in window) && !location.pathname.includes('shared')
+if (move) location.replace(new URL('shared.html' + location.hash, location.href))
+const app = move ? undefined : mount(App, { target: document.getElementById('app')! })
 
 if ('serviceWorker' in navigator) {
   if ('__TAURI_INTERNALS__' in window) {

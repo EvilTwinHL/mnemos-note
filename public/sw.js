@@ -54,7 +54,7 @@ if (IN_APP) {
     const url = new URL(req.url)
     if (req.method !== 'GET' || url.origin !== self.location.origin) return
     // Файл версії завжди беремо з мережі, інакше вкладка ніколи не дізнається про оновлення
-    if (url.pathname.endsWith('/version.json')) return
+    if (url.pathname.endsWith('/version.json') || url.pathname.endsWith('/shared-version.json')) return
 
     // Сторінка: спершу мережа (завжди свіжа версія), без інтернету беремо з кешу
     if (req.mode === 'navigate') {
