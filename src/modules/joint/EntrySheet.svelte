@@ -44,7 +44,8 @@
   const next = $derived(day ? isoOf(addDays(parseIso(day), 1)) : '')
   let target = $state('')
   let copying = $state(false)
-  let span = $state(7)
+  let span = $state(3)
+  let copyDate = $state('')
   let workdays = $state(false)
   const canCopy = $derived(item.kind === 'task' || item.kind === 'shop' || item.kind === 'menu')
 
@@ -77,6 +78,10 @@
     round++
   }
 
+  function copyOne() {
+    if (!copyDate || copyDate === day || !text.trim()) return
+    copy(edited(), [copyDate])
+  }
   function doCopy() {
     if (!day || !text.trim()) return
     copy(edited(), nextDays(day, Math.min(Math.max(1, Math.floor(span) || 1), 60), workdays))
@@ -150,16 +155,20 @@
       </div>
     {/if}
     {#if canCopy}
-      <button type="button" class="btn" class:on={copying} aria-expanded={copying} onclick={() => (copying = !copying)}><Icon name="copy" size={18} />{jt('copyTo')}</button>
+      <button type="button" class="btn" class:on={copying} aria-expanded={copying} onclick={() => ((copying = !copying), (copyDate ||= isoOf(addDays(parseIso(day ?? ''), 1))))}><Icon name="copy" size={18} />{jt('copyTo')}</button>
       {#if copying}
-        <div class="lbl">{jt('copyFor')}
+        <div class="line">
+          <input class="grow" type="date" bind:value={copyDate} aria-label={jt('copyOneDay')} />
+          <button type="button" class="pr" disabled={!copyDate || copyDate === day || !text.trim() || busy} onclick={copyOne}>{jt('copyBtn')}</button>
+        </div>
+        <div class="lbl">{jt('copySeries')}
           <div class="chips">
-            {#each [3, 7, 14, 30] as n (n)}<button type="button" class="btn" class:on={span === n} onclick={() => (span = n)}>{n}</button>{/each}
+            {#each [2, 3, 7, 14, 30] as n (n)}<button type="button" class="btn" class:on={span === n} onclick={() => (span = n)}>{n}</button>{/each}
             <input class="num" type="number" min="1" max="60" bind:value={span} aria-label={jt('copyFor')} />
           </div>
         </div>
         <label class="ck"><input type="checkbox" bind:checked={workdays} />{jt('copyWork')}</label>
-        <button type="button" class="pr" disabled={!text.trim() || busy} onclick={doCopy}>{jt('copyBtn')}</button>
+        <button type="button" class="pr" disabled={!text.trim() || busy} onclick={doCopy}>{jt('copyBtn')} · {Math.min(Math.max(1, Math.floor(span) || 1), 60)}</button>
       {/if}
     {/if}
   {/if}

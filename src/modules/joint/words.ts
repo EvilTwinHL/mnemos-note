@@ -149,6 +149,8 @@ const WORDS = {
   carryToday: ['Невиконані на сьогодні', 'Bitmeyenleri bugüne taşı', 'Unfinished to today'],
   carrySure: ['Точно перенести?', 'Taşınsın mı?', 'Move them?'],
   copyTo: ['Копіювати на наступні дні', 'Sonraki günlere kopyala', 'Copy to the next days'],
+  copyOneDay: ['На який день скопіювати', 'Hangi güne kopyalansın', 'Day to copy to'],
+  copySeries: ['Або на кілька днів підряд', 'Ya da art arda birkaç gün', 'Or for several days in a row'],
   copyFor: ['На скільки днів', 'Kaç gün için', 'For how many days'],
   copyWork: ['Лише будні (пн–пт)', 'Yalnızca hafta içi (pzt–cum)', 'Weekdays only (Mon–Fri)'],
   copyBtn: ['Скопіювати', 'Kopyala', 'Copy'],
