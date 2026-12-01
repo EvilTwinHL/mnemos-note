@@ -4,6 +4,10 @@ The server version is in `worker/src/index.ts` (`SERVER_VERSION`) and available 
 The server is versioned separately from the web version and the Windows app. Significant releases have a codename (see [VERSIONING.md](VERSIONING.md)).
 Entries before 0.6.0 were restored retrospectively from the development history, so no dates are given.
 
+## 0.13.7 «Perseus» · 01.12.2026
+### Added
+- AI connector: get_shared, add_shared, update_shared for the shared space behind a separate right.
+
 ## 0.13.6 «Perseus» · 01.12.2026
 The whole Perseus release (0.13.0–0.13.6).
 ### Added

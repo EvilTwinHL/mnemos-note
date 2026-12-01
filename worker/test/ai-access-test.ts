@@ -20,7 +20,7 @@ const note = (collectionId: string, id = 'n', text = 'x', deletedAt: number | nu
 const cfg = defaultAiConfig()
 
 check('за замовчуванням не видно нічого', !noteOpen(cfg, note('work'), folders, diary) && !noteOpen(cfg, note('inbox'), folders, diary))
-check('за замовчуванням лише читати й створювати', cfg.rights.read && cfg.rights.create && !cfg.rights.edit && !cfg.rights.trash && !cfg.rights.organize && !cfg.rights.diary)
+check('за замовчуванням лише читати й створювати', cfg.rights.read && cfg.rights.create && !cfg.rights.edit && !cfg.rights.trash && !cfg.rights.organize && !cfg.rights.diary && !cfg.rights.shared)
 cfg.folders = { work: true, secret: false }
 check('відкрита тека', noteOpen(cfg, note('work'), folders, diary))
 check('закрита вкладена та все під нею', !folderOpen(cfg, 'secret', folders) && !folderOpen(cfg, 'sub', folders))

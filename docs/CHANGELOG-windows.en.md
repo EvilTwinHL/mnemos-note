@@ -1,3 +1,7 @@
+## 0.25.9 «Perseus» · 01.12.2026 (web part 0.48.9)
+### Added
+- AI in Shared, restoring deleted entries (from web 0.48.9).
+
 ## 0.25.8 «Perseus» · 01.12.2026 (web part 0.48.8)
 The whole Perseus release (0.25.0–0.25.8). Everything new in the web part is described in its changelog.
 - The “Shared” module and fixes from web 0.48.

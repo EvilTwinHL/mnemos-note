@@ -1558,5 +1558,11 @@
  "Точно вимкнути?": "Really turn off?",
  "Сервер ще не вміє ділитися спільним простором: оновіть його": "The server cannot share a space yet: update it",
  "Інструменти: дошка, граф та інші": "Tools: board, graph and others",
+ "Спільні: читати й заповнювати": "Shared: read and fill",
+ "Дні, меню, покупки, події та рецепти «Спільних»: меню на тиждень, переклад, підрахунки. Видаляти ШІ не може.": "Days, menu, shopping, events and recipes of Shared: a menu for the week, translation, counting. The AI cannot delete.",
+ "Там пише й друга людина: її записи теж побачить компанія, чий це ШІ. Домовтеся про це.": "The other person writes there too: their entries are also seen by the company behind the AI. Agree on this with them.",
+ "Прочитав «Спільні»": "Read Shared",
+ "Додав у «Спільні»": "Added to Shared",
+ "Змінив у «Спільних»": "Changed in Shared",
  "Перевищено ліміт обсягу на сервері. Нові зміни не зберігаються: видаліть непотрібне або зверніться до адміністратора": "The server storage limit is reached. New changes are not saved: delete something or contact the administrator"
 }

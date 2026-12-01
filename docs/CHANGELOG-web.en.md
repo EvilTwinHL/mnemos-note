@@ -1,3 +1,8 @@
+## 0.48.9 «Perseus» · 01.12.2026
+### Added
+- The AI connector works with Shared (a separate right, off): a menu for the week, shopping, events, translation. The AI cannot delete. Needs server 0.13.7.
+- Shared: deleted entries can be restored; unfinished tasks and shopping move with one button.
+
 ## 0.48.8 «Perseus» · 01.12.2026
 The whole Perseus release (0.48.0–0.48.8).
 ### Added

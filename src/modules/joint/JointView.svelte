@@ -182,14 +182,45 @@
     return isoOf(d) === today ? time : `${d.toLocaleDateString(locale(), { day: 'numeric', month: 'short' })} ${time}`
   }
 
+  // ---------- Видалене та невиконане ----------
+
+  /** Записи, які десь ще живі: позначка видалення від перенесення не є видаленим */
+  const alive = $derived(new Set(Object.values(days).flatMap((list) => list.filter((i) => !i.del).map((i) => i.id))))
+  const removedOf = (list: Item[], kind: Item['kind']) => list.filter((i) => i.del && i.kind === kind && i.text && !alive.has(i.id))
+  const removed = $derived([...removedOf(items, tab), ...removedOf(items, 'event')])
+  const removedRecipes = $derived(removedOf(recipes, 'recipe'))
+  let showRemoved = $state(false)
+  const restore = (item: Item, where: string | null) => put(where, { ...item, del: undefined })
+
+  const unfinished = $derived(tab === 'task' || tab === 'shop' ? shown.filter((i) => !i.done) : [])
+  /** З минулого дня на сьогодні, із сьогоднішнього на наступний */
+  const carryTo = $derived(day < today ? today : isoOf(addDays(parseIso(day), 1)))
+  let carrySure = $state('')
+  function carry() {
+    const mark = day + tab
+    if (carrySure !== mark) {
+      carrySure = mark
+      return
+    }
+    carrySure = ''
+    const from = day
+    const base = Date.now()
+    const list = [...unfinished]
+    list.forEach((item, i) => {
+      put(carryTo, { ...item, order: base + i }, from)
+      put(from, { ...item, del: true })
+    })
+    notify(jt('moved') + parseIso(carryTo).toLocaleDateString(locale(), { day: 'numeric', month: 'long' }))
+  }
+
   function saveEvent(item: Item, date: string) {
     if (!event) return
     const from = event.day
     if (event.isNew || date === from) put(date, item)
     else {
-      // Перенесення на інший день: там новий запис, у старому позначка видалення
+      // Перенесення на інший день: спершу запис у новому дні, потім позначка видалення в старому
+      put(date, item, from)
       put(from, { ...event.item, del: true })
-      put(date, { ...item, id: newId() })
     }
     event = null
   }
@@ -376,10 +407,29 @@
 
     <div class="tools">
       <button class="pr" onclick={() => openEntry(make(tab, ''), day, true)}><Icon name="plus" size={18} />{jt(current.add)}</button>
+      {#if unfinished.length && day <= today}
+        <button class="btn" class:on={carrySure === day + tab} onclick={carry}>{carrySure === day + tab ? jt('carrySure') : jt(day < today ? 'carryToday' : 'carryNext')} ({unfinished.length})</button>
+      {/if}
       {#if tab === 'menu'}
         <button class="btn" class:on={book} aria-expanded={book} onclick={() => (book = !book)}><Icon name="book" size={16} />{jt('book')} ({dishes.length})</button>
       {/if}
     </div>
+
+    {#if removed.length || (tab === 'menu' && book && removedRecipes.length)}
+      <button class="link" aria-expanded={showRemoved} onclick={() => (showRemoved = !showRemoved)}>{jt('removed')} ({removed.length + (tab === 'menu' && book ? removedRecipes.length : 0)})</button>
+      {#if showRemoved}
+        <ul class="list">
+          {#each removed as it (it.id)}
+            <li class="gone"><span class="body pad">{it.emoji ?? ''} {it.text}</span><button class="btn" onclick={() => restore(it, day)}>{jt('restore')}</button></li>
+          {/each}
+          {#if tab === 'menu' && book}
+            {#each removedRecipes as r (r.id)}
+              <li class="gone"><span class="body pad">{r.emoji ?? ''} {r.text}</span><button class="btn" onclick={() => restore(r, null)}>{jt('restore')}</button></li>
+            {/each}
+          {/if}
+        </ul>
+      {/if}
+    {/if}
 
     {#if tab === 'menu' && book}
       <ul class="list" use:sortable={reorder(dishes, null)}>
@@ -779,6 +829,17 @@
   .done .alt,
   .done .more {
     text-decoration: line-through;
+    color: var(--ink2);
+  }
+  .link {
+    justify-self: start;
+    font-size: 13px;
+    color: var(--ink2);
+    text-decoration: underline;
+    padding: 6px 2px;
+  }
+  .gone {
+    align-items: center;
     color: var(--ink2);
   }
   .pen {
