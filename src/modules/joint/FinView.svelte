@@ -259,9 +259,11 @@
       <button class:on={flow === 'out'} onclick={() => (flow = 'out')}>{jt('expense')}</button>
       <button class:on={flow === 'in'} onclick={() => (flow = 'in')}>{jt('income')}</button>
     </div>
-    <label class="f"><span>{jt('amount')}</span><input inputmode="decimal" bind:value={amountIn} placeholder="0,00" /></label>
-    <div class="seg" role="group" aria-label={jt('currency')}>
-      {#each CURS as k (k)}<button class:on={cur === k} onclick={() => (cur = k)}>{k}</button>{/each}
+    <div class="pair amt">
+      <label class="f"><span>{jt('amount')}</span><input inputmode="decimal" bind:value={amountIn} placeholder="0,00" /></label>
+      <div class="seg" role="group" aria-label={jt('currency')}>
+        {#each CURS as k (k)}<button class:on={cur === k} onclick={() => (cur = k)}>{k}</button>{/each}
+      </div>
     </div>
     <div class="cats" role="group" aria-label={jt('category')}>
       {#each flowCats as c (c.id)}<button class:on={cat === c.id} onclick={() => (cat = c.id)}>{c.emoji} {c.name}</button>{/each}
@@ -274,8 +276,10 @@
     {:else if cat === 'cardpay'}
       <p class="hint">{jt('cardNote')}</p>
     {/if}
-    <label class="f"><span>{jt('whatFor')}</span><input bind:value={what} maxlength="200" /></label>
-    <label class="f"><span>{jt('entryDay')}</span><input type="date" bind:value={when} /></label>
+    <div class="pair">
+      <label class="f"><span>{jt('whatFor')}</span><input bind:value={what} maxlength="200" /></label>
+      <label class="f"><span>{jt('entryDay')}</span><input type="date" bind:value={when} /></label>
+    </div>
     {#snippet footer()}
       {#if !editing?.isNew}<button class="btn" onclick={removeEntry}>{jt('remove')}</button>{/if}
       <button class="pr" onclick={saveEntry}>{jt('save')}</button>
@@ -544,6 +548,30 @@
   }
   .seg button {
     flex: 1;
+  }
+  /* Два поля в один рядок, щоб вікно не доводилось прокручувати */
+  .pair {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    align-items: end;
+  }
+  .pair .f {
+    min-width: 0;
+  }
+  .pair input {
+    min-width: 0;
+    width: 100%;
+  }
+  .amt .seg {
+    flex-wrap: nowrap;
+  }
+  .amt .seg button {
+    padding: 0 4px;
+  }
+  .cats button {
+    min-height: 34px;
+    padding: 0 10px;
   }
   .seg button.on,
   .cats button.on {
