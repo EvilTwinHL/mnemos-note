@@ -4,7 +4,7 @@
   import type { Item, Who } from '../../core/joint'
   import Icon from '../../ui/Icon.svelte'
   import { amountText, formatMoney, parseAmount } from './fin'
-  import { loansOf, planOf, type LoanRow } from './loan'
+  import { loansOf, monthAfter, planOf, type LoanRow } from './loan'
   import { locale } from './prefs.svelte'
   import Sheet from './Sheet.svelte'
   import { jt } from './words'
@@ -29,6 +29,7 @@
   let lCur = $state('EUR')
   let lStart = $state(nowKey)
   let sure = $state(false)
+  let open = $state<Record<string, boolean>>({})
 
   function openLoan(item?: Item) {
     const base: Item = item ?? { id: newId(), kind: 'loan', text: '', by: me, created: Date.now(), t: Date.now() }
@@ -103,11 +104,12 @@
     monthSheet = null
   }
 
-  /** Сплачені платежі й найближчі 12 місяців */
-  function shown(rows: LoanRow[]): LoanRow[] {
-    const upcoming = rows.filter((r) => !r.done).slice(0, 12)
-    const last = upcoming[upcoming.length - 1]?.month ?? ''
-    return rows.filter((r) => r.done || r.month <= last)
+  /** Останній сплачений і три найближчі */
+  function compact(rows: LoanRow[]): LoanRow[] {
+    const first = rows.findIndex((r) => !r.done && r.amount > 0)
+    if (first < 0) return rows.slice(-3)
+    const prev = rows.slice(0, first).filter((r) => r.done).pop()
+    return [...(prev ? [prev] : []), ...rows.slice(first, first + 3)]
   }
 </script>
 
@@ -116,35 +118,45 @@
     {@const plan = planOf(loan, book)}
     {@const cur = loan.cur ?? 'EUR'}
     {@const total = loan.amount ?? 0}
+    {@const left = plan.rows.filter((r) => !r.done && r.amount > 0)}
+    {@const pct = total ? Math.min(100, (plan.paid / total) * 100) : 0}
+    {@const next = plan.rows.find((r) => !r.done && r.amount > 0)}
+    {@const all = open[loan.id]}
+    {@const list = all ? plan.rows : compact(plan.rows)}
     <section class="card">
       <header>
         <h2>{loan.text}</h2>
         <button class="btn sqr" aria-label={jt('editLoan')} onclick={() => openLoan(loan)}><Icon name="pencil" size={17} /></button>
       </header>
-      <div class="bar" role="progressbar" aria-valuenow={total ? Math.round((plan.paid / total) * 100) : 0} aria-valuemin="0" aria-valuemax="100"><i style:width="{total ? Math.min(100, (plan.paid / total) * 100) : 0}%"></i></div>
+      <div class="ring">
+        <svg viewBox="0 0 42 42" role="img" aria-label={jt('loanPaid')}>
+          <circle cx="21" cy="21" r="15.915" fill="none" stroke="var(--bd)" stroke-width="5" />
+          <circle cx="21" cy="21" r="15.915" fill="none" stroke="#1f9d55" stroke-width="5" stroke-dasharray="{pct} {100 - pct}" stroke-dashoffset="25" />
+        </svg>
+        <div class="mid"><b>{fmt(plan.paid, cur)}</b><small>{jt('loanPaid')} · {Math.round(pct)}%</small></div>
+      </div>
       <dl class="sum">
         <div><dt>{jt('loanTotal')}</dt><dd>{fmt(total, cur)}</dd></div>
-        <div><dt>{jt('loanPaid')}</dt><dd class="ok">{fmt(plan.paid, cur)}{total ? ` · ${Math.round((plan.paid / total) * 100)}%` : ''}</dd></div>
         <div><dt>{jt('loanLeft')}</dt><dd class="out">{fmt(plan.left, cur)}</dd></div>
         <div><dt>{jt('loanEnd')}</dt><dd>{plan.end ? monthName(plan.end) : plan.left ? '—' : '✓'}</dd></div>
       </dl>
       {#if !plan.end && plan.left}<p class="hint">{jt('loanNoEnd')}</p>{/if}
 
-      <h3>{jt('loanPlan')}</h3>
+      <h3>{jt('loanLeftN')}: {left.length} · {fmt(left.reduce((s, r) => s + r.amount, 0), cur)}</h3>
       <ul class="plan">
-        {#each shown(plan.rows) as row (row.month)}
+        {#each list as row (row.month)}
           <li class:done={row.done} class:late={!row.done && row.amount > 0 && row.month < nowKey}>
+            <button class="dot" aria-pressed={row.done} aria-label={jt('markPaid')} disabled={!row.done && !row.amount} onclick={() => togglePaid(loan, row)}>{row.done ? '✓' : ''}</button>
             <button class="mo" onclick={() => openMonth(loan, row)}>
-              <span class="nm">{monthName(row.month)}{row.custom && !row.done ? ' ✎' : ''}</span>
+              <span class="nm">{monthName(row.month)}<small>{row.done ? jt('loanPaid') : row.custom ? jt('loanChanged') : ''}{row.done || row.custom ? ' · ' : ''}{jt('loanAfter')} {fmt(row.after, cur)}</small></span>
               <b>{row.amount ? fmt(row.amount, cur) : '—'}</b>
-              <small>{fmt(row.after, cur)}</small>
             </button>
-            {#if row.amount > 0 || row.done}
-              <button class="paid" class:on={row.done} aria-pressed={row.done} onclick={() => togglePaid(loan, row)}>{row.done ? '✓ ' : ''}{jt('markPaid')}</button>
-            {/if}
+            {#if row === next}<button class="go" onclick={() => togglePaid(loan, row)}>{jt('payBtn')}</button>{/if}
           </li>
         {/each}
       </ul>
+      <button class="lnk" onclick={() => (open[loan.id] = !all)}>{all ? jt('hideAll') : jt('showAll')}</button>
+      {#if plan.end}<p class="hint">{jt('lastPay')} {monthName(plan.end)}</p>{/if}
     </section>
   {/each}
 
@@ -203,16 +215,59 @@
     margin: 0;
     font-size: 18px;
   }
-  .bar {
-    height: 10px;
-    border-radius: 5px;
-    background: var(--bd);
-    overflow: hidden;
+  .ring {
+    position: relative;
+    width: 190px;
+    height: 190px;
+    margin: 4px auto;
   }
-  .bar i {
-    display: block;
+  .ring svg {
+    width: 100%;
     height: 100%;
+  }
+  .mid {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+  }
+  .mid b {
+    font-size: 20px;
+  }
+  .dot {
+    flex: none;
+    width: 32px;
+    height: 32px;
+    align-self: center;
+    border-radius: 16px;
+    border: 2px solid var(--ink2);
+    background: transparent;
+    color: #fff;
+    font-weight: 700;
+    padding: 0;
+  }
+  .done .dot {
     background: #1f9d55;
+    border-color: #1f9d55;
+  }
+  .go {
+    align-self: center;
+    padding: 8px 12px;
+    border-radius: 10px;
+    background: var(--inv);
+    color: var(--oninv);
+    font-weight: 700;
+    font-size: 14px;
+  }
+  .lnk {
+    align-self: flex-start;
+    padding: 4px 0;
+    color: var(--ink);
+    font-weight: 700;
+    text-decoration: underline;
   }
   .sum {
     margin: 0;
@@ -232,9 +287,6 @@
   .sum dd {
     margin: 0;
     font-weight: 700;
-  }
-  .ok {
-    color: #1f9d55;
   }
   .out {
     color: var(--dg);
@@ -262,8 +314,8 @@
     min-width: 0;
     display: grid;
     grid-template-columns: 1fr auto;
-    grid-template-areas: 'nm amt' 'nm left';
     column-gap: 10px;
+    align-items: center;
     padding: 8px 10px;
     border-radius: 12px;
     border: 1px solid var(--bd);
@@ -272,17 +324,14 @@
     background: var(--bg, transparent);
   }
   .mo .nm {
-    grid-area: nm;
-    align-self: center;
     text-transform: capitalize;
   }
   .mo b {
-    grid-area: amt;
     text-align: right;
   }
   .mo small {
-    grid-area: left;
-    text-align: right;
+    display: block;
+    text-transform: none;
     color: var(--ink2);
     font-size: 11px;
   }
@@ -294,20 +343,6 @@
   }
   .late .nm {
     color: var(--dg);
-  }
-  .paid {
-    flex: none;
-    min-width: 96px;
-    padding: 0 10px;
-    border-radius: 12px;
-    border: 1px solid var(--bd);
-    background: var(--fl2);
-    font-weight: 600;
-  }
-  .paid.on {
-    background: #1f9d55;
-    border-color: #1f9d55;
-    color: #fff;
   }
   .seg {
     display: flex;

@@ -1,3 +1,7 @@
+## 0.48.17 · 02.12.2026
+### Changed
+- The Loan tab now looks like a bank’s: a “Paid” ring, “Payments left and the sum”, a timeline of payments with ticks, the next payment with a “Pay” button, “Show all / Hide”, and the last payment.
+
 ## 0.48.16 · 02.12.2026
 ### Added
 - “Shared”: a Loan tab (for example “Loan from parents”): total amount, usual monthly payment, an editable month-by-month plan (0 means no payment that month), a “Paid” button; the remaining debt and the end of the plan are recalculated.
