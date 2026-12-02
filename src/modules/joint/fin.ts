@@ -20,6 +20,7 @@ export const BUILTIN: BuiltinCat[] = [
   { id: 'food', emoji: '🛒', flow: 'out', word: 'cFood' },
   { id: 'home', emoji: '🏠', flow: 'out', word: 'cHome' },
   { id: 'transport', emoji: '🚌', flow: 'out', word: 'cTransport' },
+  { id: 'taxi', emoji: '🚕', flow: 'out', word: 'cTaxi' },
   { id: 'health', emoji: '💊', flow: 'out', word: 'cHealth' },
   { id: 'clothes', emoji: '👗', flow: 'out', word: 'cClothes' },
   { id: 'fun', emoji: '🎬', flow: 'out', word: 'cFun' },
@@ -33,6 +34,32 @@ export const BUILTIN: BuiltinCat[] = [
 ]
 
 export const CARDPAY = 'cardpay'
+
+/** Наступний день за РРРР-ММ-ДД; без дати це найраніший день */
+export function nextIso(iso?: string): string {
+  if (!iso) return '0000-01-01'
+  const d = new Date(iso + 'T12:00:00Z')
+  d.setUTCDate(d.getUTCDate() + 1)
+  return d.toISOString().slice(0, 10)
+}
+
+/** Знімки стану (початковий і тижневі оновлення) від старого до нового */
+export const snapshots = (book: Item[]): Item[] => book.filter((i) => i.kind === 'fopen' && !i.del).sort((a, b) => (a.on ?? '').localeCompare(b.on ?? '') || a.t - b.t)
+
+/** Остання неділя о 18:00 (або сьогодні, якщо вже минуло) як мить, після якої стан мали оновити */
+export function lastSunday(now: Date): number {
+  const d = new Date(now)
+  d.setHours(18, 0, 0, 0)
+  d.setDate(d.getDate() - d.getDay())
+  if (d.getTime() > now.getTime()) d.setDate(d.getDate() - 7)
+  return d.getTime()
+}
+
+/** Чи час нагадати про оновлення: з неділі 18:00 немає жодного знімка */
+export const updateDue = (book: Item[], now: Date): boolean => {
+  const snaps = snapshots(book)
+  return snaps.length > 0 && Math.max(...snaps.map((s) => s.t)) < lastSunday(now)
+}
 
 /** «1 234,56», «1234.5», «12» → копійки; null, якщо це не сума */
 export function parseAmount(text: string): number | null {
@@ -104,10 +131,10 @@ export interface Position {
   limit: number
 }
 
-/** Стан рахунку й картки у лірах: початковий стан плюс усі записи від його дня */
+/** Стан рахунку й картки у лірах: стан на кінець дня «on» плюс усі записи після нього */
 export function positionOf(open: Item | undefined, days: Record<string, Item[]>): Position {
   const pos: Position = { account: open?.amount ?? 0, debt: open?.debt ?? 0, limit: open?.limit ?? 0 }
-  for (const { item } of entriesOf(days, open?.on ?? '0000-01-01', '9999-12-31')) {
+  for (const { item } of entriesOf(days, nextIso(open?.on), '9999-12-31')) {
     if ((item.cur ?? 'TRY') !== (open?.cur ?? 'TRY')) continue
     const sum = item.amount!
     if (item.flow === 'in') pos.account += sum
@@ -118,4 +145,33 @@ export function positionOf(open: Item | undefined, days: Record<string, Item[]>)
     else pos.account -= sum
   }
   return pos
+}
+
+export interface Overview {
+  spent: number
+  prev: number
+  perDay: number
+  top: { cat: string; sum: number; pct: number } | null
+  biggest: Item | null
+  viaCard: number
+  viaAccount: number
+}
+
+/** Огляд місяця в одній валюті: скільки витрачено, проти минулого місяця, у середньому за день, найбільша стаття й витрата, звідки платили */
+export function overview(entries: Entry[], prev: Entry[], cur: string, dayCount: number): Overview {
+  const outs = entries.filter(({ item }) => item.flow !== 'in' && item.cat !== CARDPAY && (item.cur ?? 'TRY') === cur)
+  const sum = (list: { item: Item }[]) => list.reduce((s, { item }) => s + item.amount!, 0)
+  const spent = sum(outs)
+  const top = byCategory(entries, cur)[0]
+  const biggest = outs.reduce<Item | null>((b, { item }) => (!b || item.amount! > b.amount! ? item : b), null)
+  const viaCard = sum(outs.filter(({ item }) => item.via === 'card'))
+  return {
+    spent,
+    prev: sum(prev.filter(({ item }) => item.flow !== 'in' && item.cat !== CARDPAY && (item.cur ?? 'TRY') === cur)),
+    perDay: dayCount > 0 ? Math.round(spent / dayCount) : 0,
+    top: top && spent ? { ...top, pct: Math.round((top.sum / spent) * 100) } : null,
+    biggest,
+    viaCard,
+    viaAccount: spent - viaCard,
+  }
 }

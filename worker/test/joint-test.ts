@@ -5,7 +5,7 @@ import { newsSince } from '../../src/modules/joint/news'
 import news from '../../src/modules/joint/news.json'
 import { mergeNote } from '../src/merge'
 import { momentOf, nextDays, occurrences, remindAt } from '../../src/modules/joint/events'
-import { amountText, byCategory, entriesOf, parseAmount, positionOf, totalsOf } from '../../src/modules/joint/fin'
+import { amountText, byCategory, entriesOf, lastSunday, nextIso, overview, parseAmount, positionOf, snapshots, totalsOf, updateDue } from '../../src/modules/joint/fin'
 
 let failed = 0
 const check = (name: string, ok: boolean, extra: unknown = '') => {
@@ -110,6 +110,10 @@ check('рахунок і борг картки рахуються від поч�
 const dec = entriesOf(fdays, '2026-12-01', '2026-12-31')
 const tot = totalsOf(dec)
 check('підсумки місяця по валютах без погашення картки', tot.find((x) => x.cur === 'TRY')?.spent === 50000 && tot.find((x) => x.cur === 'TRY')?.income === 500000 && tot.find((x) => x.cur === 'EUR')?.spent === 5000 && dec.length === 5, tot)
+check('overview місяця', (() => { const o = overview(dec, entriesOf(fdays, '2026-11-01', '2026-11-30'), 'TRY', 10); return o.spent === 50000 && o.prev === 99999 && o.perDay === 5000 && o.top?.cat === 'other' && o.viaCard === 30000 && o.viaAccount === 20000 && o.biggest?.id === 'a2' })())
+check('наступний день', nextIso('2026-12-31') === '2027-01-01' && nextIso() === '0000-01-01')
+check('нагадування в неділю ввечері', lastSunday(new Date(2026, 11, 6, 19)) === new Date(2026, 11, 6, 18).getTime() && lastSunday(new Date(2026, 11, 2, 10)) === new Date(2026, 10, 29, 18).getTime())
+check('нагадування лише без свіжого знімка', updateDue([{ ...open, t: new Date(2026, 11, 1).getTime() }], new Date(2026, 11, 6, 19)) && !updateDue([{ ...open, t: new Date(2026, 11, 6, 19).getTime() }], new Date(2026, 11, 6, 20)) && !updateDue([], new Date(2026, 11, 6, 19)) && snapshots([open]).length === 1)
 check('категорії лише витрати', JSON.stringify(byCategory(dec, 'TRY').map((c) => c.sum)) === '[50000]')
 
 console.log(failed ? `\nПровалено: ${failed}` : '\nУсе гаразд')

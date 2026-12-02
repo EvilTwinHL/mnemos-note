@@ -4,7 +4,7 @@
   import type { Item, Who } from '../../core/joint'
   import Icon from '../../ui/Icon.svelte'
   import { isoOf } from './events'
-  import { BUILTIN, amountText, byCategory, entriesOf, formatMoney, monthBounds, monthKey, parseAmount, positionOf, totalsOf } from './fin'
+  import { BUILTIN, amountText, byCategory, entriesOf, formatMoney, monthBounds, monthKey, overview, parseAmount, positionOf, snapshots, totalsOf, updateDue } from './fin'
   import { locale } from './prefs.svelte'
   import Sheet from './Sheet.svelte'
   import { jt } from './words'
@@ -21,7 +21,10 @@
   const fmt = (c: number, cur = 'TRY') => formatMoney(c, cur, locale())
   const newId = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36)
 
-  const open = $derived(book.filter((i) => i.kind === 'fopen' && !i.del).sort((a, b) => b.t - a.t)[0])
+  const snaps = $derived(snapshots(book))
+  const open = $derived(snaps[snaps.length - 1])
+  const due = $derived(updateDue(book, new Date()))
+  const COLORS = ['#e5322d', '#2f7bf6', '#1f9d55', '#f5b700', '#9b59d0', '#ee7d1a', '#17a2b8', '#d6338a', '#7a8b99', '#5c6bc0', '#8d6e63', '#26a69a']
   const customCats = $derived(book.filter((i) => i.kind === 'fcat' && !i.del))
   const cats = $derived([
     ...BUILTIN.map((c) => ({ id: c.id, emoji: c.emoji, flow: c.flow, name: jt(c.word) })),
@@ -33,7 +36,17 @@
   const entries = $derived(entriesOf(days, ...monthBounds(month)))
   const totals = $derived(totalsOf(entries))
   const spendCurs = $derived(totals.map((x) => x.cur))
-  const split = $derived(byCategory(entries, spendCurs[0] ?? 'TRY'))
+  const mainCur = $derived(spendCurs.includes('TRY') || !spendCurs.length ? 'TRY' : spendCurs[0])
+  const split = $derived(byCategory(entries, mainCur))
+  const splitSum = $derived(split.reduce((s, x) => s + x.sum, 0))
+  const pct = (sum: number) => (splitSum ? Math.round((sum / splitSum) * 100) : 0)
+  const arcs = $derived(
+    split.reduce<{ cat: string; len: number; at: number; color: string }[]>((out, s, i) => [...out, { cat: s.cat, len: (s.sum / splitSum) * 100, at: out.length ? out[out.length - 1].at + out[out.length - 1].len : 0, color: COLORS[i % COLORS.length] }], []),
+  )
+  const prevKey = $derived(monthKey(new Date(Number(month.slice(0, 4)), Number(month.slice(5)) - 2, 1)))
+  const nowKey = monthKey(new Date())
+  const dayCount = $derived(month === nowKey ? new Date().getDate() : new Date(Number(month.slice(0, 4)), Number(month.slice(5)), 0).getDate())
+  const over = $derived(overview(entries, entriesOf(days, ...monthBounds(prevKey)), mainCur, dayCount))
 
   function shiftMonth(by: number) {
     const [y, m] = month.split('-').map(Number)
@@ -56,7 +69,7 @@
     amountIn = ''
     cur = open?.cur ?? 'TRY'
     cat = 'food'
-    card = false
+    card = true
     when = today
     what = ''
     sheet = 'entry'
@@ -100,11 +113,12 @@
   let sLimit = $state('')
   let sOn = $state(today)
   function openStart() {
-    sAcc = open?.amount ? amountText(Math.abs(open.amount)) : ''
-    sNeg = (open?.amount ?? 0) < 0
-    sDebt = open?.debt ? amountText(open.debt) : ''
-    sLimit = open?.limit ? amountText(open.limit) : ''
-    sOn = open?.on ?? today
+    // Підставляємо те, що виходить із записів: лишається поправити за банком
+    sAcc = pos.account ? amountText(Math.abs(pos.account)) : ''
+    sNeg = pos.account < 0
+    sDebt = pos.debt > 0 ? amountText(pos.debt) : ''
+    sLimit = pos.limit ? amountText(pos.limit) : ''
+    sOn = today
     sheet = 'start'
   }
   let sNeg = $state(false)
@@ -113,7 +127,8 @@
     const debt = sDebt.trim() ? parseAmount(sDebt) : 0
     const limit = sLimit.trim() ? parseAmount(sLimit) : 0
     if (acc === null || debt === null || limit === null) return notify(jt('badAmount'))
-    const item: Item = { ...(open ?? { id: newId(), kind: 'fopen', by: me, created: Date.now() }), kind: 'fopen', text: jt('startState'), amount: sNeg ? -acc : acc, cur: 'TRY', on: sOn, t: Date.now() } as Item
+    // Кожне оновлення — новий знімок: з них видно, як змінювався стан
+    const item: Item = { id: newId(), kind: 'fopen', by: me, created: Date.now(), text: jt('startState'), amount: sNeg ? -acc : acc, cur: 'TRY', on: sOn, t: Date.now() }
     if (debt) item.debt = debt
     else delete item.debt
     if (limit) item.limit = limit
@@ -132,14 +147,19 @@
     <button class="btn sqr" aria-label="›" onclick={() => shiftMonth(1)}><Icon name="chev-r" size={20} /></button>
   </header>
 
+  {#if open && due}
+    <button class="due" onclick={openStart}>{jt('updateDue')}</button>
+  {/if}
+
   {#if open}
-    <button class="pos" onclick={openStart} aria-label={jt('startState')}>
+    <div class="pos">
       <span class="row"><small>{jt('account')}</small><b class:neg={pos.account < 0}>{fmt(pos.account)}</b></span>
       {#if pos.debt || pos.limit}
         <span class="row"><small>{jt('cardDebt')}</small><b>{fmt(pos.debt)}</b></span>
         {#if pos.limit}<span class="row"><small>{jt('cardLeft')}</small><b>{fmt(pos.limit - pos.debt)}</b></span>{/if}
       {/if}
-    </button>
+      <button class="btn upd" onclick={openStart}><Icon name="pencil" size={16} />{jt('updateState')}</button>
+    </div>
   {:else}
     <button class="pr" onclick={openStart}>{jt('setStart')}</button>
   {/if}
@@ -153,16 +173,40 @@
     </div>
   {/if}
 
+  {#if over.spent}
+    <h3>{jt('overview')}</h3>
+    <dl class="ov">
+      {#if over.prev}<div><dt>{jt('vsPrev')}</dt><dd class:neg={over.spent > over.prev}>{over.spent >= over.prev ? '+' : '−'}{Math.round((Math.abs(over.spent - over.prev) / over.prev) * 100)}% ({fmt(over.prev, mainCur)})</dd></div>{/if}
+      <div><dt>{jt('perDay')}</dt><dd>{fmt(over.perDay, mainCur)}</dd></div>
+      {#if over.top}{@const c = catOf(over.top.cat)}<div><dt>{jt('topCat')}</dt><dd>{c.emoji} {c.name}, {over.top.pct}%</dd></div>{/if}
+      {#if over.biggest}<div><dt>{jt('biggest')}</dt><dd>{over.biggest.text}: {fmt(over.biggest.amount ?? 0, mainCur)}</dd></div>{/if}
+      <div><dt>{jt('paidWith')}</dt><dd>{fmt(over.viaAccount, mainCur)} / {fmt(over.viaCard, mainCur)}</dd></div>
+    </dl>
+  {/if}
+
   {#if split.length}
-    <h3>{jt('byCategory')}{spendCurs.length > 1 ? ` (${spendCurs[0]})` : ''}</h3>
-    <ul class="split">
-      {#each split as s (s.cat)}
-        {@const c = catOf(s.cat)}
-        <li>
-          <span>{c.emoji} {c.name}</span>
-          <i style:width="{Math.max(4, Math.round((s.sum / split[0].sum) * 100))}%"></i>
-          <b>{fmt(s.sum, spendCurs[0] ?? 'TRY')}</b>
-        </li>
+    <h3>{jt('byCategory')}{spendCurs.length > 1 ? ` (${mainCur})` : ''}</h3>
+    <div class="pie">
+      <svg viewBox="0 0 42 42" role="img" aria-label={jt('byCategory')}>
+        <circle cx="21" cy="21" r="15.915" fill="none" stroke="var(--fl2)" stroke-width="7" />
+        {#each arcs as a (a.cat)}
+          <circle cx="21" cy="21" r="15.915" fill="none" stroke={a.color} stroke-width="7" stroke-dasharray="{a.len} {100 - a.len}" stroke-dashoffset={25 - a.at} />
+        {/each}
+      </svg>
+      <ul class="split">
+        {#each split as s, i (s.cat)}
+          {@const c = catOf(s.cat)}
+          <li><i class="sw" style:background={COLORS[i % COLORS.length]}></i><span>{c.emoji} {c.name}</span><b>{pct(s.sum)}% · {fmt(s.sum, mainCur)}</b></li>
+        {/each}
+      </ul>
+    </div>
+  {/if}
+
+  {#if snaps.length > 1}
+    <h3>{jt('trend')}</h3>
+    <ul class="trend">
+      {#each snaps.slice(-6).reverse() as s (s.id)}
+        <li><span>{dayLabel(s.on ?? today)}</span><span>{fmt(s.amount ?? 0)}</span><b>{fmt(s.debt ?? 0)}</b></li>
       {/each}
     </ul>
   {/if}
@@ -199,7 +243,10 @@
       {#each flowCats as c (c.id)}<button class:on={cat === c.id} onclick={() => (cat = c.id)}>{c.emoji} {c.name}</button>{/each}
     </div>
     {#if flow === 'out' && cat !== 'cardpay'}
-      <label class="chk"><input type="checkbox" bind:checked={card} />{jt('byCard')}</label>
+      <div class="seg" role="group" aria-label={jt('payFrom')}>
+        <button class:on={!card} onclick={() => (card = false)}>{jt('fromAccount')}</button>
+        <button class:on={card} onclick={() => (card = true)}>{jt('fromCard')}</button>
+      </div>
     {:else if cat === 'cardpay'}
       <p class="hint">{jt('cardNote')}</p>
     {/if}
@@ -214,8 +261,8 @@
 
 {#if sheet === 'start'}
   <Sheet title={jt('startState')} close={() => (sheet = null)}>
-    <p class="hint">{jt('startHint')}</p>
-    <label class="f"><span>{jt('startDay')}</span><input type="date" bind:value={sOn} /></label>
+    <p class="hint">{jt('updateHint')}</p>
+    <label class="f"><span>{jt('asOfDay')}</span><input type="date" bind:value={sOn} /></label>
     <label class="f"><span>{jt('accountNow')}</span><input inputmode="decimal" bind:value={sAcc} placeholder="0,00" /></label>
     <label class="chk"><input type="checkbox" bind:checked={sNeg} />−</label>
     <label class="f"><span>{jt('debtNow')}</span><input inputmode="decimal" bind:value={sDebt} placeholder="0,00" /></label>
@@ -288,6 +335,83 @@
     font-size: 14px;
     color: var(--ink2);
   }
+  .due {
+    padding: 12px;
+    border-radius: 12px;
+    background: var(--mk);
+    color: var(--onmk);
+    font-weight: 600;
+    text-align: left;
+  }
+  .upd {
+    margin-top: 6px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+  }
+  .ov {
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .ov div {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    font-size: 14px;
+  }
+  .ov dt {
+    color: var(--ink2);
+  }
+  .ov dd {
+    margin: 0;
+    text-align: right;
+    font-weight: 600;
+  }
+  .pie {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 14px;
+  }
+  .pie svg {
+    width: 150px;
+    height: 150px;
+    flex: none;
+  }
+  .pie .split {
+    flex: 1;
+    min-width: 200px;
+  }
+  .split li span {
+    flex: 1;
+  }
+  .sw {
+    width: 12px;
+    height: 12px;
+    border-radius: 4px;
+    flex: none;
+    align-self: center;
+  }
+  .trend {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    font-size: 13px;
+  }
+  .trend li {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 8px;
+  }
+  .trend b {
+    text-align: right;
+  }
   .split,
   .list {
     list-style: none;
@@ -306,15 +430,6 @@
     border-radius: 10px;
     overflow: hidden;
     font-size: 14px;
-  }
-  .split i {
-    position: absolute;
-    inset: 0 auto 0 0;
-    background: var(--hv);
-    z-index: -1;
-  }
-  .split li {
-    z-index: 0;
   }
   .add {
     display: flex;

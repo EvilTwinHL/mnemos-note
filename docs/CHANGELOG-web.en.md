@@ -1,3 +1,7 @@
+## 0.48.15 · 02.12.2026
+### Added
+- Finance: an “Update account and card state” button (every update is kept, so you can see how the state changed), a Sunday-evening reminder, a pie chart of spending with percentages, a month overview, a Taxi category, and a “from the account / from the credit card” choice (card by default).
+
 ## 0.48.14 · 02.12.2026
 ### Added
 - “Shared”: a Finance section — account, card debt and limit, month totals, categories and entries (lira, euro, dollar).
