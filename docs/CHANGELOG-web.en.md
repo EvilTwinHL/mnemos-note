@@ -1,5 +1,5 @@
-## 0.48.21 «Perseus» · 02.12.2026
-The whole Perseus release (0.48.0–0.48.21).
+## 0.48.22 «Perseus» · 02.12.2026
+The whole Perseus release (0.48.0–0.48.22).
 ### Added
 - “Shared” module: a space with someone close. A day with Tasks, Menu, Shopping and Notes tabs, events above them, a calendar and a recipe book. Needs server 0.13.6; the link is not available with end-to-end encryption.
 - A permanent link without sign-in: the person sees only the shared space. Language (Ukrainian, Turkish, English), theme, weather and time for two cities.
