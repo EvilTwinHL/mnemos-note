@@ -5,6 +5,8 @@ import { newsSince } from '../../src/modules/joint/news'
 import news from '../../src/modules/joint/news.json'
 import { mergeNote } from '../src/merge'
 import { momentOf, nextDays, occurrences, remindAt } from '../../src/modules/joint/events'
+import { loansOf, planOf } from '../../src/modules/joint/loan'
+import { amountText, byCategory, entriesOf, lastSunday, nextIso, overview, parseAmount, positionOf, snapshots, totalsOf, updateDue } from '../../src/modules/joint/fin'
 
 let failed = 0
 const check = (name: string, ok: boolean, extra: unknown = '') => {
@@ -90,5 +92,40 @@ check('злиття зберігає дії обох', both.log?.length === 3 &&
 
 check('копії на наступні дні', nextDays('2026-12-04', 3, false).join() === '2026-12-05,2026-12-06,2026-12-07' && nextDays('2026-12-04', 3, true).join() === '2026-12-07,2026-12-08,2026-12-09' && nextDays('2026-12-31', 1, false)[0] === '2027-01-01')
 
+// ---------- Фінанси ----------
+const mon = (id: string, over: Partial<Item> = {}): Item => ({ id, kind: 'money', text: id, by: 'o', created: 1, t: 1, amount: 1000, cur: 'TRY', flow: 'out', ...over })
+check('сума з комою й пробілами', parseAmount('1 234,56') === 123456 && parseAmount('12') === 1200 && parseAmount('0,5') === 50)
+check('погана сума відкидається', parseAmount('') === null && parseAmount('abc') === null && parseAmount('-5') === null && parseAmount('0') === null && parseAmount('1,234') === null)
+check('сума для поля', amountText(123456) === '1234.56' && amountText(1200) === '12')
+check('запис-гроші очищається', cleanItem(mon('m001'))?.amount === 1000 && cleanItem(mon('m002', { amount: 0 })) === null && cleanItem(mon('m003', { amount: 1.5 })) === null && cleanItem(mon('m004', { amount: -5 })) === null)
+check('валюта й напрям', cleanItem(mon('m005', { cur: 'eur' } as Partial<Item>))?.cur === 'TRY' && cleanItem(mon('m006', { cur: 'EUR', flow: 'in' }))?.flow === 'in' && cleanItem(mon('m007', { flow: 'x' as 'in' }))?.flow === 'out')
+check('початковий стан з мінусом на рахунку', cleanItem({ id: 'o001', kind: 'fopen', text: 'x', by: 'o', created: 1, t: 1, amount: -921474, debt: 5546678, limit: 75739560, on: '2026-12-01' })?.amount === -921474)
+const open = { id: 'o001', kind: 'fopen', text: 'x', by: 'o', created: 1, t: 1, amount: -100000, debt: 500000, limit: 2000000, on: '2026-12-01', cur: 'TRY' } as Item
+const fdays: Record<string, Item[]> = {
+  '2026-11-30': [mon('old', { amount: 99999 })],
+  '2026-12-02': [mon('a1', { amount: 20000 }), mon('a2', { amount: 30000, via: 'card' }), mon('a3', { amount: 500000, flow: 'in' })],
+  '2026-12-05': [mon('a4', { amount: 100000, cat: 'cardpay' }), mon('a5', { amount: 5000, cur: 'EUR' }), mon('gone', { amount: 777, del: true })],
+}
+const pos = positionOf(open, fdays)
+check('рахунок і борг картки рахуються від початкового дня', pos.account === -100000 - 20000 + 500000 - 100000 && pos.debt === 500000 + 30000 - 100000 && pos.limit === 2000000, pos)
+const dec = entriesOf(fdays, '2026-12-01', '2026-12-31')
+const tot = totalsOf(dec)
+check('підсумки місяця по валютах без погашення картки', tot.find((x) => x.cur === 'TRY')?.spent === 50000 && tot.find((x) => x.cur === 'TRY')?.income === 500000 && tot.find((x) => x.cur === 'EUR')?.spent === 5000 && dec.length === 5, tot)
+check('overview місяця', (() => { const o = overview(dec, entriesOf(fdays, '2026-11-01', '2026-11-30'), 'TRY', 10); return o.spent === 50000 && o.prev === 99999 && o.perDay === 5000 && o.top?.cat === 'other' && o.viaCard === 30000 && o.viaAccount === 20000 && o.biggest?.id === 'a2' })())
+check('наступний день', nextIso('2026-12-31') === '2027-01-01' && nextIso() === '0000-01-01')
+check('нагадування в неділю ввечері', lastSunday(new Date(2026, 11, 6, 19)) === new Date(2026, 11, 6, 18).getTime() && lastSunday(new Date(2026, 11, 2, 10)) === new Date(2026, 10, 29, 18).getTime())
+check('нагадування лише без свіжого знімка', updateDue([{ ...open, t: new Date(2026, 11, 1).getTime() }], new Date(2026, 11, 6, 19)) && !updateDue([{ ...open, t: new Date(2026, 11, 6, 19).getTime() }], new Date(2026, 11, 6, 20)) && !updateDue([], new Date(2026, 11, 6, 19)) && snapshots([open]).length === 1)
+check('категорії лише витрати', JSON.stringify(byCategory(dec, 'TRY').map((c) => c.sum)) === '[50000]')
+
+const loan = { id: 'loan1', kind: 'loan', text: 'Кредит', by: 'o', created: 1, t: 1, amount: 500000, cur: 'EUR', step: 80000, on: '2026-12-01' } as Item
+const lp = (m: string, amount: number, done = false): Item => ({ id: 'lp' + m, kind: 'lplan', text: m, by: 'o', created: 1, t: 2, amount, cat: 'loan1', on: m + '-01', cur: 'EUR', ...(done ? { done: true } : {}) }) as Item
+const lplan = planOf(loan, [loan, lp('2026-12', 0), lp('2027-01', 25000, true)])
+check('кредит: платіж у грудні нульовий, у січні сплачено 250', lplan.rows[0].amount === 0 && lplan.rows[1].done && lplan.paid === 25000 && lplan.left === 475000, lplan)
+check('кредит: з лютого по 800, останній платіж урізається', lplan.rows[2].amount === 80000 && lplan.rows.at(-1)!.amount === 75000 && lplan.rows.at(-1)!.month === '2027-07' && lplan.end === '2027-07' && lplan.rows.at(-1)!.after === 0)
+check('кредит без платежу не закривається', planOf({ ...loan, step: undefined }, [loan]).end === null && loansOf([loan, { ...loan, id: 'l2', del: true }]).length === 1)
+check('кредит у прийомі: lplan і loan проходять, мінус ні', cleanItem(lp('2027-02', 100))?.cat === 'loan1' && cleanItem({ ...lp('2027-02', 100), amount: -5 })?.amount === 0 && cleanItem({ ...loan })?.step === 80000)
+const pil = { id: 'e0001', kind: 'event', text: 'Пілатес', by: 'g', created: 1, t: 1, skip: ['2026-12-03', 'ні', '2026-12-03'], remind: 30, time: '10:00' } as Item
+check('скасований день зберігається без сміття', JSON.stringify(cleanItem(pil)?.skip) === '["2026-12-03"]')
+check('скасована подія не нагадує', remindAt({ ev: pil, iso: '2026-12-03', own: '2026-12-03', source: '2026-12-01', time: '10:00' }) === null && remindAt({ ev: pil, iso: '2026-12-05', own: '2026-12-05', source: '2026-12-01', time: '10:00' }) !== null)
 console.log(failed ? `\nПровалено: ${failed}` : '\nУсе гаразд')
 process.exit(failed ? 1 : 0)

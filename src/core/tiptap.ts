@@ -7,6 +7,7 @@ import { Table, TableCell, TableHeader, TableRow } from '@tiptap/extension-table
 import StarterKit from '@tiptap/starter-kit'
 import Image from '@tiptap/extension-image'
 import { attachName, isAttachAlt } from './attach'
+import { openImageEdit, sizeOf } from './imageedit.svelte'
 import { attachmentSize, fileSource, openAttachment } from './files'
 import { FindExtension } from './find'
 import { MarkersExtension } from './markers'
@@ -47,6 +48,16 @@ const NoteImage = Image.extend({
       img.alt = String(node.attrs.alt ?? '')
       img.draggable = false
       img.className = 'mn-img'
+      const resize = (title: unknown) => {
+        const size = sizeOf(title)
+        img.style.width = size ? `${size}%` : ''
+        img.classList.toggle('sized', size > 0)
+      }
+      resize(node.attrs.title)
+      // Дотик до картинки відкриває вікно з розміром, збереженням і малюванням
+      img.addEventListener('click', () => {
+        if (!img.classList.contains('mn-img-missing')) openImageEdit(String(node.attrs.src ?? ''), String(node.attrs.alt ?? ''), node.attrs.title)
+      })
       dom.append(img)
       let gone = false
       let tries = 0
@@ -69,7 +80,12 @@ const NoteImage = Image.extend({
       void load(String(node.attrs.src ?? ''))
       return {
         dom,
-        update: (n) => n.type.name === 'image' && n.attrs.src === node.attrs.src,
+        update: (n) => {
+          if (n.type.name !== 'image' || n.attrs.src !== node.attrs.src) return false
+          node = n
+          resize(n.attrs.title)
+          return true
+        },
         // Натискання на кнопки програвача не є редагуванням тексту
         stopEvent: (e) => e.target instanceof HTMLAudioElement,
         ignoreMutation: () => true,

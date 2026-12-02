@@ -60,7 +60,20 @@ check('не картинку не прийняти', (await guest('/joint/file/p
 let last = 0
 for (let i = 0; i < 45 && last !== 429; i++) last = (await guest('/joint/file/put', { token, id: photo + i, mime: 'image/png', data: 'aGVsbG8=' })).status
 check('потік фото зупиняється', last === 429, last)
+const sub = { endpoint: 'https://push.example.test/abc', keys: { p256dh: 'BPublicKeyPlaceholder', auth: 'authsecret' } }
+const soon = Date.now() + 3_600_000
+check('ключ сповіщень без входу', (await guest('/joint/push/key', {})).status === 200)
+check('сповіщення: чужий код', (await guest('/joint/push/subscribe', { ...sub, token: 'a'.repeat(24) })).status === 404 && (await guest('/joint/push/events', { token: 'a'.repeat(24), items: [] })).status === 404)
+check('сповіщення: погана підписка', (await guest('/joint/push/subscribe', { token, endpoint: 'http://x', keys: sub.keys })).status === 400)
+check('сповіщення: підписка гостя', (await guest('/joint/push/subscribe', { ...sub, token })).status === 200)
+check('сповіщення: погані нагадування', (await guest('/joint/push/events', { token, items: 'x' })).status === 400)
+const evs = await guest('/joint/push/events', { token, items: [{ k: 'joint|g001|2026-12-24', at: soon, t: 'Вечеря' }, { k: 'old', at: 1, t: 'давно' }] })
+check('сповіщення: лише майбутні нагадування приймаються', evs.status === 200 && evs.data.count === 1, evs.data)
+check('сповіщення: власний список власника не зачеплено', (await api('/push/events', { items: [] })).data.count === 0 && (await guest('/joint/push/events', { token, items: [{ k: 'x', at: soon, t: 'ще' }] })).data.count === 1)
+check('сповіщення: відписка', (await guest('/joint/push/unsubscribe', { token, endpoint: sub.endpoint })).status === 200)
+await guest('/joint/push/subscribe', { ...sub, token })
 await api('/share/revoke', { noteId: 'joint-space' })
+check('після вимкнення посилання сповіщення гостя закриті', (await guest('/joint/push/subscribe', { ...sub, token })).status === 404 && (await guest('/joint/push/events', { token, items: [] })).status === 404)
 check('після вимкнення фото закриті', (await guest('/joint/file/get', { token, id: photo })).status === 404)
 check('вимкнене посилання', (await guest('/joint/get', { token })).status === 404 && (await guest('/joint/put', { token, day: '2026-11-30', item: item('g005') })).status === 404)
 

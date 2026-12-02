@@ -123,7 +123,7 @@
     </div>
   {/if}
 
-  <JointView {days} {recipes} names={space.names ?? null} me="o" put={ownPut} {files} {notify} shared={space.cities?.list ?? []} share={setCities} />
+  <JointView {days} {recipes} ledger={space.items} names={space.names ?? null} me="o" put={ownPut} {files} {notify} shared={space.cities?.list ?? []} share={setCities} />
 </div>
 
 <style>

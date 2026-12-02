@@ -26,7 +26,8 @@
     if (!app.emojiOpen) return
     void loadEmoji().then((g) => (groups = g))
     if (tab === -1 && !recent.length) tab = 0
-    queueMicrotask(() => input?.focus())
+    // На телефоні фокус у пошуку одразу відкривав би клавіатуру, поки нічого ще не шукали
+    if (matchMedia('(pointer: fine)').matches) queueMicrotask(() => input?.focus())
   })
 
   const low = $derived(q.trim().toLowerCase())
@@ -89,8 +90,8 @@
     display: flex;
     align-items: center;
     gap: 8px;
-    margin: 12px 48px 8px 12px;
-    padding: 0 10px;
+    margin: 12px 56px 8px 12px;
+    padding: 0 10px !important;
     height: 36px;
     border-radius: 8px;
     background: var(--fl2);

@@ -4,10 +4,12 @@ The server version is in `worker/src/index.ts` (`SERVER_VERSION`) and available 
 The server is versioned separately from the web version and the Windows app. Significant releases have a codename (see [VERSIONING.md](VERSIONING.md)).
 Entries before 0.6.0 were restored retrospectively from the development history, so no dates are given.
 
-## 0.13.7 «Perseus» · 01.12.2026
-The whole Perseus release (0.13.0–0.13.7).
+## 0.13.9 «Perseus» · 02.12.2026
+The whole Perseus release (0.13.0–0.13.9).
 ### Added
 - A shared space behind a permanent link: /joint/get, /joint/put, /joint/file/put, /joint/file/get. A guest sees and changes only the space’s service notes and its photos; entry dates, the number of days and the rate of changes and photos are limited. No database migration needed (after 006-share-edit).
+- Notifications for the person behind the link: /joint/push/key, /joint/push/subscribe, /joint/push/unsubscribe, /joint/push/events. The guest’s subscriptions and reminders live under the key “g:owner” (up to 6 devices, up to 300 reminders), never mix with the owner’s, and disappear with the link or the profile. No database migration needed.
+- The person behind the link can save finance and loan settings in the space’s book (service entries); such settings cannot live in days. No database migration needed.
 - AI connector: get_shared, add_shared, update_shared for the shared space behind a separate right.
 
 ## 0.12.5 «Hyperion» · 30.11.2026

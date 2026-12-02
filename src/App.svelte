@@ -22,6 +22,8 @@
   import ContextMenu from './ui/ContextMenu.svelte'
   import Desktop from './ui/Desktop.svelte'
   import EmojiPopover from './ui/EmojiPopover.svelte'
+  import ImageDialog from './ui/ImageDialog.svelte'
+  import { imageEdit } from './core/imageedit.svelte'
   import Icon from './ui/Icon.svelte'
   import ModulesDialog from './ui/ModulesDialog.svelte'
   import Palette from './ui/Palette.svelte'
@@ -209,6 +211,7 @@
     {#if app.shareFor}<ShareDialog />{/if}
     {#if app.remindFor}<ReminderDialog />{/if}
     {#if app.scanFor}<ScanDialog />{/if}
+    {#if imageEdit.open}<ImageDialog />{/if}
     {#if app.lockFor}<LockDialog />{/if}
     {#if app.captureOpen}<QuickCapture />{/if}
     {#if app.recordFor}<Recorder />{/if}

@@ -8,6 +8,8 @@
   import { cachedForecast, cityTime, loadForecast, weatherChip, weatherState, type City } from '../diary/weather.svelte'
   import { askEnglish, cityName, zonesOf } from './cities.svelte'
   import EntrySheet from './EntrySheet.svelte'
+  import FinView from './FinView.svelte'
+  import LoanView from './LoanView.svelte'
   import { addDays, deviceZone, isoOf, occurrences, parseIso, type Occurrence } from './events'
   import EventSheet from './EventSheet.svelte'
   import type { JointFiles } from './files'
@@ -21,6 +23,7 @@
   let {
     days,
     recipes,
+    ledger = [],
     names,
     me,
     put,
@@ -31,6 +34,8 @@
   }: {
     days: Record<string, Item[]>
     recipes: Item[]
+    /** Вся книга: рецепти й налаштування фінансів */
+    ledger?: Item[]
     names: Names | null
     me: Who
     /** day: null означає книгу рецептів */
@@ -57,6 +62,7 @@
   const today = isoOf(new Date())
   let day = $state(today)
   let tab = $state<'task' | 'menu' | 'shop' | 'note'>('task')
+  let section = $state<'days' | 'fin' | 'loan'>('days')
   let month = $state(untrack(() => parseIso(day)))
   let calOpen = $state(false)
   let book = $state(false)
@@ -92,7 +98,7 @@
       const key = isoOf(d)
       // Крапки подій тими самими кольорами, що й самі події (не більше трьох різних)
       const colors = [...new Set((marks.get(key) ?? []).map((o) => colorOf(o.ev)))].slice(0, 3)
-      return { key, num: d.getDate(), other: d.getMonth() !== month.getMonth(), full: !!days[key]?.some((x) => !x.del && x.kind !== 'event'), colors }
+      return { key, num: d.getDate(), other: d.getMonth() !== month.getMonth(), full: !!days[key]?.some((x) => !x.del && x.kind !== 'event' && x.kind !== 'money'), colors }
     })
   })
 
@@ -301,6 +307,16 @@
 {/snippet}
 
 <div class="jx jv">
+  <div class="secs" role="tablist">
+    <button role="tab" aria-selected={section === 'days'} class:on={section === 'days'} onclick={() => (section = 'days')}>{jt('daysTab')}</button>
+    <button role="tab" aria-selected={section === 'fin'} class:on={section === 'fin'} onclick={() => (section = 'fin')}>{jt('finance')}</button>
+    <button role="tab" aria-selected={section === 'loan'} class:on={section === 'loan'} onclick={() => (section = 'loan')}>{jt('loanTab')}</button>
+  </div>
+  {#if section === 'fin'}
+    <FinView {days} book={ledger} {me} {put} {notify} />
+  {:else if section === 'loan'}
+    <LoanView book={ledger} {me} {put} {notify} />
+  {:else}
   <section class="daybox">
     <header class="dh">
       <button class="btn sqr" aria-label={jt('prevDay')} onclick={() => shift(-1)}><Icon name="chev-l" size={20} /></button>
@@ -356,7 +372,7 @@
           <span class="time">{#if o.time}<b>{o.time}</b>{#if o.end}<small>{o.end}</small>{/if}{:else}<small>{jt('allDay')}</small>{/if}</span>
           <i style:background={colorOf(o.ev)}></i>
           <span class="body">
-            <span class="name" class:struck={o.ev.done}>{o.ev.emoji ?? ''} {o.ev.text}</span>
+            <span class="name" class:struck={o.ev.done || o.ev.skip?.includes(o.own)}>{o.ev.emoji ?? ''} {o.ev.text}</span>
             {#if o.ev.alt}<span class="alt">{o.ev.alt}</span>{/if}
             {#if o.ev.place}<small>📍 {o.ev.place}</small>{/if}
           </span>
@@ -462,6 +478,7 @@
       </ul>
     {/if}
   </section>
+  {/if}
 </div>
 
 {#if entry}
@@ -701,6 +718,24 @@
   }
   .struck {
     text-decoration: line-through;
+  }
+  .secs {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 4px;
+    background: var(--fl2);
+    border-radius: 14px;
+    padding: 4px;
+    margin-bottom: 10px;
+  }
+  .secs button {
+    height: 40px;
+    border-radius: 10px;
+    font-weight: 600;
+  }
+  .secs button.on {
+    background: var(--inv);
+    color: var(--oninv);
   }
   .tabs {
     display: grid;

@@ -454,6 +454,16 @@
     border-radius: 10px;
     background: var(--fl2);
     min-height: 40px;
+    cursor: pointer;
+    /* Без вибраного розміру великий знімок не займає пів екрана */
+    max-height: min(55vh, 520px);
+    width: auto;
+    object-fit: contain;
+    object-position: left top;
+  }
+  .rte :global(.pm .mn-img.sized) {
+    max-height: none;
+    object-fit: initial;
   }
   .rte :global(.pm .mn-img.ProseMirror-selectednode) {
     outline: 3px solid var(--mk);

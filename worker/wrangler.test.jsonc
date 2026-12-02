@@ -1,0 +1,23 @@
+{
+  // Тестовий сервер синхронізації: окрема база mynote-test із копією даних власника, щоб пробувати нове, нічого не зачіпаючи.
+  // Ключ SYNC_TOKEN тут свій (не від основного сервера); безпечні налаштування як в основного.
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "mynote-sync-test",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-10-01",
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "mynote-test",
+      "database_id": "d83f35f9-2668-40e5-be67-0fffe7cab156"
+    }
+  ],
+  "vars": {
+    "LIMIT_NOTES_MB": "100",
+    "LIMIT_IMAGES_MB": "150",
+    "LIMIT_FILES_MB": "100",
+    "LIMIT_AUDIO_MB": "50",
+    "DB_LIMIT_MB": "500"
+  },
+  "observability": { "enabled": false }
+}

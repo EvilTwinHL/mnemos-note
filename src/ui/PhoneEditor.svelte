@@ -19,7 +19,7 @@
     undoEdit,
   } from '../core/editing.svelte'
   import { noteMenuItems, safely, selectionExtraItems } from '../core/menus'
-  import { pickFiles } from '../core/files'
+  import { pickFiles, pickImages } from '../core/files'
   import { registry } from '../core/modules.svelte'
   import { app, closeNote, collectionPath, menuAt, type MenuItem } from '../core/store.svelte'
   import EditorBody from './EditorBody.svelte'
@@ -56,7 +56,7 @@
         },
       },
     ]
-    if (!readonly) items.push({ label: tt('Прикріпити файл…'), icon: 'clip', run: pickFiles }, { label: tt('Сканувати документ…'), icon: 'scan', run: () => { app.scanFor = app.selectedId } })
+    if (!readonly) items.push({ label: tt('Картинка…'), icon: 'image', run: pickImages }, { label: tt('Прикріпити файл…'), icon: 'clip', run: pickFiles }, { label: tt('Сканувати документ…'), icon: 'scan', run: () => { app.scanFor = app.selectedId } })
     for (const b of overflow) {
       items.push({ label: b.title, icon: b.icon, tag: tt('Модуль'), run: () => safely(() => b.run(getEditorApi())) })
     }
@@ -101,6 +101,7 @@
     {/if}
 
     <div class="pill" role="toolbar" aria-label={tt('Панель редагування')}>
+     <div class="tl">
       {#if readonly}
         {#if app.preview}<button class="wide" onclick={() => (app.preview = false)}>{tt('Редагувати')}</button>{/if}
         <span class="fl1"></span>
@@ -111,6 +112,7 @@
         <button class:on={fmtOpen} aria-label={tt('Форматування')} onpointerdown={keep} onclick={() => (fmtOpen = !fmtOpen)}>Aa</button>
         <button aria-label={tt('Чекліст')} onpointerdown={keep} onclick={checkList}><Icon name="check" size={22} /></button>
         <button aria-label={tt('Смайли')} onpointerdown={keep} onclick={() => (app.emojiOpen = !app.emojiOpen)}><Icon name="smile" size={22} /></button>
+        <button aria-label={tt('Картинка')} onpointerdown={keep} onclick={pickImages}><Icon name="image" size={22} /></button>
         <button aria-label={tt('Аудіозапис')} onpointerdown={keep} onclick={() => (app.recordFor = app.selectedId)}><Icon name="mic" size={22} /></button>
         <button aria-label={tt('Вставити')} onpointerdown={keep} onclick={pasteClipboard}><Icon name="paste" size={22} /></button>
         {#if shown.length}
@@ -123,7 +125,8 @@
         {/if}
         <span class="fl1"></span>
       {/if}
-      <button aria-label={tt('Ще')} onclick={(e) => menuAt(e.currentTarget, moreItems(), { align: 'right', up: true })}><Icon name="more" size={22} /></button>
+     </div>
+      <button class="more" aria-label={tt('Ще')} onclick={(e) => menuAt(e.currentTarget, moreItems(), { align: 'right', up: true })}><Icon name="more" size={22} /></button>
     </div>
   </div>
 </div>
@@ -196,9 +199,24 @@
     display: flex;
     align-items: center;
     padding: 0 4px;
+    overflow: hidden;
+  }
+  /* Інструменти прокручуються, а «Ще» завжди лишається видно праворуч, щоб до решти можна було дістатись */
+  .tl {
+    flex: 1;
+    min-width: 0;
+    height: 100%;
+    display: flex;
+    align-items: center;
     overflow-x: auto;
     overflow-y: hidden;
     scrollbar-width: none;
+  }
+  .tl::-webkit-scrollbar {
+    display: none;
+  }
+  .pill button.more {
+    flex: none;
   }
   .pill button {
     min-width: 44px;

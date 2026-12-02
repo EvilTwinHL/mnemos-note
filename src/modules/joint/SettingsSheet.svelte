@@ -3,6 +3,7 @@
   import { searchCity, type City } from '../diary/weather.svelte'
   import { applyTheme, LANGUAGES, prefs, savePrefs, type JointTheme } from './prefs.svelte'
   import { askEnglish, cityName } from './cities.svelte'
+  import { disableGuestPush, enableGuestPush, guestPush, guestPushSupported } from './guestpush.svelte'
   import Sheet from './Sheet.svelte'
   import { jt, type Word } from './words'
 
@@ -48,6 +49,17 @@
         {#each THEMES as [v, w] (v)}<button class="btn" class:on={prefs.theme === v} onclick={() => ((prefs.theme = v), change())}>{jt(w)}</button>{/each}
       </div>
     </div>
+    {#if guestPushSupported()}
+      <div class="lbl">{jt('notifTitle')}
+        {#if guestPush.on}
+          <div class="line"><span class="grow">{jt('notifOn')}</span><button class="btn" onclick={disableGuestPush}>{jt('notifTurnOff')}</button></div>
+        {:else}
+          <button class="btn" disabled={guestPush.busy} onclick={enableGuestPush}>{jt('notifTurnOn')}</button>
+          <p>{jt('notifHint')}</p>
+        {/if}
+        {#if guestPush.error}<p class="bad" role="alert">{guestPush.error}</p>{/if}
+      </div>
+    {/if}
   {/if}
 
   <div class="lbl">{jt('weather')}</div>
@@ -85,6 +97,9 @@
   }
   .pick {
     justify-content: flex-start;
+  }
+  .bad {
+    color: var(--dg);
   }
   p {
     margin: 0;

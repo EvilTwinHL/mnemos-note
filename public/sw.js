@@ -36,15 +36,17 @@ if (IN_APP) {
     }
     const uk = (self.navigator.language || '').toLowerCase().startsWith('uk')
     const title = uk ? 'Нагадування' : 'Reminder'
-    event.waitUntil(self.registration.showNotification(title, { body: d.t || (uk ? 'У вас є нагадування' : 'You have a reminder'), tag: 'mynote-remind-' + (d.id || Date.now()), data: { id: d.id || '' } }))
+    event.waitUntil(self.registration.showNotification(title, { body: d.t || (uk ? 'У вас є нагадування' : 'You have a reminder'), tag: 'mynote-remind-' + (d.id || Date.now()), data: { id: d.id || '', g: d.g ? 1 : 0 } }))
   })
 
   self.addEventListener('notificationclick', (event) => {
     event.notification.close()
+    // Сповіщення людини за посиланням «Спільних» відкриває сторінку посилання, а не блокнот
+    const page = event.notification.data && event.notification.data.g ? './shared.html' : './'
     event.waitUntil(
       self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((list) => {
         for (const c of list) if ('focus' in c) return c.focus()
-        return self.clients.openWindow('./')
+        return self.clients.openWindow(page)
       }),
     )
   })
