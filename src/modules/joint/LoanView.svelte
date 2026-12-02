@@ -106,6 +106,11 @@
     put(null, planItem(monthSheet.loan, monthSheet.row, { amount: a }))
     monthSheet = null
   }
+  function payFromSheet() {
+    if (!monthSheet) return
+    togglePaid(monthSheet.loan, monthSheet.row)
+    monthSheet = null
+  }
   function resetMonth() {
     const it = monthSheet?.row.item
     if (it && !it.done) put(null, { ...it, del: true, t: Date.now() })
@@ -154,7 +159,6 @@
       <ul class="plan">
         {#each list as row (row.month)}
           <li class:done={row.done} class:late={!row.done && row.amount > 0 && row.month < nowKey}>
-            <button class="dot" aria-pressed={row.done} aria-label={jt('markPaid')} disabled={!row.done && !row.amount} onclick={() => togglePaid(loan, row)}>{row.done ? '✓' : ''}</button>
             <button class="mo" onclick={() => openMonth(loan, row)}>
               <span class="nm">{monthName(row.month)}<small>{row.done ? jt('loanPaid') : row.custom ? jt('loanChanged') : ''}{row.done || row.custom ? ' · ' : ''}{jt('loanAfter')} {fmt(row.after, cur)}</small></span>
               <b>{row.amount ? fmt(row.amount, cur) : '—'}</b>
@@ -193,6 +197,7 @@
     <p class="hint">{jt('payZeroHint')}</p>
     {#snippet footer()}
       {#if monthSheet?.row.item && !monthSheet.row.done}<button class="btn" onclick={resetMonth}>{jt('payReset')}</button>{/if}
+      {#if monthSheet && (monthSheet.row.done || monthSheet.row.amount > 0)}<button class="btn" onclick={payFromSheet}>{monthSheet.row.done ? jt('unmarkPaid') : jt('markPaid')}</button>{/if}
       <button class="pr" onclick={saveMonth}>{jt('save')}</button>
     {/snippet}
   </Sheet>
@@ -256,24 +261,6 @@
     font-size: 24px;
     line-height: 1;
     margin-bottom: 2px;
-  }
-  .dot {
-    flex: none;
-    width: 24px;
-    height: 24px;
-    align-self: center;
-    border-radius: 7px;
-    border: 2px solid var(--ink2);
-    background: transparent;
-    color: #fff;
-    font-size: 14px;
-    font-weight: 700;
-    line-height: 1;
-    padding: 0;
-  }
-  .done .dot {
-    background: #1f9d55;
-    border-color: #1f9d55;
   }
   .go {
     align-self: center;
@@ -358,7 +345,8 @@
     font-size: 11px;
   }
   .done .mo {
-    opacity: 0.7;
+    background: rgba(76, 190, 120, 0.22);
+    border-color: rgba(76, 190, 120, 0.55);
   }
   .done .mo b {
     color: #1f9d55;

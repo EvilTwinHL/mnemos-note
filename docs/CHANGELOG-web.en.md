@@ -1,3 +1,7 @@
+## 0.48.22 · 02.12.2026
+### Changed
+- Loan: the tick box is gone; a paid month has a light green background. The next month is paid with the button, any month in the month window (“Paid” / “Unmark”).
+
 ## 0.48.21 «Perseus» · 02.12.2026
 The whole Perseus release (0.48.0–0.48.21).
 ### Added
