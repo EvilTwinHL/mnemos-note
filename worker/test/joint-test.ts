@@ -5,6 +5,7 @@ import { newsSince } from '../../src/modules/joint/news'
 import news from '../../src/modules/joint/news.json'
 import { mergeNote } from '../src/merge'
 import { momentOf, nextDays, occurrences, remindAt } from '../../src/modules/joint/events'
+import { amountText, byCategory, entriesOf, parseAmount, positionOf, totalsOf } from '../../src/modules/joint/fin'
 
 let failed = 0
 const check = (name: string, ok: boolean, extra: unknown = '') => {
@@ -89,6 +90,27 @@ const both = mergeJoint({ items: [{ ...ticked1, t: 5 }] }, { items: [{ ...made, 
 check('злиття зберігає дії обох', both.log?.length === 3 && both.text === 'нова', both.log)
 
 check('копії на наступні дні', nextDays('2026-12-04', 3, false).join() === '2026-12-05,2026-12-06,2026-12-07' && nextDays('2026-12-04', 3, true).join() === '2026-12-07,2026-12-08,2026-12-09' && nextDays('2026-12-31', 1, false)[0] === '2027-01-01')
+
+// ---------- Фінанси ----------
+const mon = (id: string, over: Partial<Item> = {}): Item => ({ id, kind: 'money', text: id, by: 'o', created: 1, t: 1, amount: 1000, cur: 'TRY', flow: 'out', ...over })
+check('сума з комою й пробілами', parseAmount('1 234,56') === 123456 && parseAmount('12') === 1200 && parseAmount('0,5') === 50)
+check('погана сума відкидається', parseAmount('') === null && parseAmount('abc') === null && parseAmount('-5') === null && parseAmount('0') === null && parseAmount('1,234') === null)
+check('сума для поля', amountText(123456) === '1234.56' && amountText(1200) === '12')
+check('запис-гроші очищається', cleanItem(mon('m001'))?.amount === 1000 && cleanItem(mon('m002', { amount: 0 })) === null && cleanItem(mon('m003', { amount: 1.5 })) === null && cleanItem(mon('m004', { amount: -5 })) === null)
+check('валюта й напрям', cleanItem(mon('m005', { cur: 'eur' } as Partial<Item>))?.cur === 'TRY' && cleanItem(mon('m006', { cur: 'EUR', flow: 'in' }))?.flow === 'in' && cleanItem(mon('m007', { flow: 'x' as 'in' }))?.flow === 'out')
+check('початковий стан з мінусом на рахунку', cleanItem({ id: 'o001', kind: 'fopen', text: 'x', by: 'o', created: 1, t: 1, amount: -921474, debt: 5546678, limit: 75739560, on: '2026-12-01' })?.amount === -921474)
+const open = { id: 'o001', kind: 'fopen', text: 'x', by: 'o', created: 1, t: 1, amount: -100000, debt: 500000, limit: 2000000, on: '2026-12-01', cur: 'TRY' } as Item
+const fdays: Record<string, Item[]> = {
+  '2026-11-30': [mon('old', { amount: 99999 })],
+  '2026-12-02': [mon('a1', { amount: 20000 }), mon('a2', { amount: 30000, via: 'card' }), mon('a3', { amount: 500000, flow: 'in' })],
+  '2026-12-05': [mon('a4', { amount: 100000, cat: 'cardpay' }), mon('a5', { amount: 5000, cur: 'EUR' }), mon('gone', { amount: 777, del: true })],
+}
+const pos = positionOf(open, fdays)
+check('рахунок і борг картки рахуються від початкового дня', pos.account === -100000 - 20000 + 500000 - 100000 && pos.debt === 500000 + 30000 - 100000 && pos.limit === 2000000, pos)
+const dec = entriesOf(fdays, '2026-12-01', '2026-12-31')
+const tot = totalsOf(dec)
+check('підсумки місяця по валютах без погашення картки', tot.find((x) => x.cur === 'TRY')?.spent === 50000 && tot.find((x) => x.cur === 'TRY')?.income === 500000 && tot.find((x) => x.cur === 'EUR')?.spent === 5000 && dec.length === 5, tot)
+check('категорії лише витрати', JSON.stringify(byCategory(dec, 'TRY').map((c) => c.sum)) === '[50000]')
 
 console.log(failed ? `\nПровалено: ${failed}` : '\nУсе гаразд')
 process.exit(failed ? 1 : 0)

@@ -24,7 +24,7 @@ const SERVER_NAME = 'Mnemos Note sync'
 import { sendPush, type VapidKeys } from './webpush'
 import { applyText, docFrom, stateOf } from '../../src/core/crdt-core'
 import { applyTaskOp, type TaskOp } from '../../src/core/sharetasks'
-import { cleanItem, dayId, dayOfId, FILE_ID as JOINT_FILE, isIsoDay, jointOf, putItem, ROOT_COLLECTION, SPACE_ID, type Item, type JointData } from '../../src/core/joint'
+import { BOOK_KINDS, cleanItem, dayId, dayOfId, FILE_ID as JOINT_FILE, isIsoDay, jointOf, putItem, ROOT_COLLECTION, SPACE_ID, type Item, type JointData } from '../../src/core/joint'
 
 interface Env extends GoogleEnv {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -467,7 +467,7 @@ async function jointPut(req: Request, env: Env): Promise<Response> {
   const day = body.day
   const now = Date.now()
   const probe = cleanItem({ ...body.item, t: now })
-  if (!probe || (day === null ? probe.kind !== 'recipe' : !isIsoDay(day) || !guestDay(day, now) || probe.kind === 'recipe')) return json({ error: 'Некоректний запит' }, 400)
+  if (!probe || (day === null ? !BOOK_KINDS.includes(probe.kind) : !isIsoDay(day) || !guestDay(day, now) || BOOK_KINDS.includes(probe.kind))) return json({ error: 'Некоректний запит' }, 400)
   const id = day === null ? SPACE_ID : dayId(day as string)
   const row = await env.DB.prepare('SELECT data FROM notes WHERE owner = ?1 AND id = ?2').bind(open.owner, id).first()
   const note: Entity = row

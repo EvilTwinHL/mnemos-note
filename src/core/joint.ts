@@ -2,7 +2,9 @@
 // у meta.joint, а книга рецептів та імена — у нотатці joint-space. Записи зливаються по одному (новіша зміна
 // перемагає), тож обоє можуть писати одночасно. Спільне для застосунку, сторінки гостя й сервера, без залежностей.
 
-export type Kind = 'task' | 'shop' | 'menu' | 'note' | 'event' | 'recipe'
+export type Kind = 'task' | 'shop' | 'menu' | 'note' | 'event' | 'recipe' | 'money' | 'fcat' | 'fopen'
+/** Записи книги (без дня): рецепти й налаштування фінансів. Решта живе в днях */
+export const BOOK_KINDS: Kind[] = ['recipe', 'fcat', 'fopen']
 /** o: власник, g: людина за посиланням */
 export type Who = 'o' | 'g'
 
@@ -23,6 +25,16 @@ export interface Item {
   /** Те саме другою мовою: показується нижче */
   alt?: string
   emoji?: string
+  /** Фінанси. money: сума в копійках (куруш), валюта, прихід чи витрата, категорія, звідки;
+   * fopen: початковий стан (amount: рахунок, debt: борг картки, limit: ліміт картки, on: з якого дня) */
+  amount?: number
+  cur?: string
+  flow?: 'in' | 'out'
+  cat?: string
+  via?: 'acc' | 'card'
+  debt?: number
+  limit?: number
+  on?: string
   /** Фото страви: ідентифікатори файлів «jf-…» */
   imgs?: string[]
   /** Час початку події, 18:30 */
@@ -94,7 +106,8 @@ const SAME_DEED = 5 * 60_000
 export const FILE_ID = /^jf-[a-z0-9]{10,40}$/
 export const ITEMS_MAX = 400
 
-const KINDS: Kind[] = ['task', 'shop', 'menu', 'note', 'event', 'recipe']
+const KINDS: Kind[] = ['task', 'shop', 'menu', 'note', 'event', 'recipe', 'money', 'fcat', 'fopen']
+export const MONEY_MAX = 100_000_000_000
 const line = (v: unknown, max: number) => String(v ?? '').replace(/[\u0000-\u001f\u007f]+/g, ' ').trim().slice(0, max)
 const block = (v: unknown, max: number) => String(v ?? '').replace(/\r\n?/g, '\n').replace(/[\u0000-\u0008\u000b-\u001f\u007f]+/g, '').trim().slice(0, max)
 
@@ -104,6 +117,7 @@ export function cleanItem(raw: unknown): Item | null {
   if (!r || typeof r !== 'object' || typeof r.id !== 'string' || !/^[A-Za-z0-9_-]{4,40}$/.test(r.id) || !KINDS.includes(r.kind as Kind)) return null
   const text = r.kind === 'note' ? block(r.text, MORE_MAX) : line(r.text, TEXT_MAX)
   if (!text && !r.del) return null
+  if (r.kind === 'money' && !r.del && !cents(r.amount, 1)) return null
   const item: Item = { id: r.id, kind: r.kind as Kind, text, by: r.by === 'g' ? 'g' : 'o', created: Number(r.created) || 0, t: Number(r.t) || 0 }
   if (typeof r.order === 'number' && Number.isFinite(r.order)) item.order = r.order
   const more = block(r.more, MORE_MAX)
@@ -116,6 +130,7 @@ export function cleanItem(raw: unknown): Item | null {
   if (imgs.length) item.imgs = imgs
   if (isTime(r.time)) item.time = r.time
   if (item.kind === 'event') cleanEvent(item, r)
+  if (item.kind === 'money' || item.kind === 'fopen') cleanMoney(item, r)
   if (r.done) {
     item.done = true
     item.doneBy = r.doneBy === 'g' ? 'g' : 'o'
@@ -124,6 +139,24 @@ export function cleanItem(raw: unknown): Item | null {
   const log = Array.isArray(r.log) ? r.log.filter((d) => d && (d.w === 'o' || d.w === 'g') && ACTS.includes(d.a) && Number.isFinite(d.t)).slice(-LOG_MAX) : []
   if (log.length) item.log = log.map((d) => ({ w: d.w, a: d.a, t: d.t }))
   return item
+}
+
+/** Сума в копійках: ціле число; у прийомі від гостя некоректна сума відкидає весь запис */
+const cents = (v: unknown, min: number): v is number => typeof v === 'number' && Number.isInteger(v) && v >= min && v <= MONEY_MAX
+
+function cleanMoney(item: Item, r: Partial<Item>) {
+  item.cur = typeof r.cur === 'string' && /^[A-Z]{3}$/.test(r.cur) ? r.cur : 'TRY'
+  if (item.kind === 'money') {
+    item.amount = cents(r.amount, 1) ? r.amount : 0
+    item.flow = r.flow === 'in' ? 'in' : 'out'
+    if (typeof r.cat === 'string' && /^[A-Za-z0-9_-]{2,40}$/.test(r.cat)) item.cat = r.cat
+    if (r.via === 'card') item.via = 'card'
+    return
+  }
+  item.amount = typeof r.amount === 'number' && Number.isInteger(r.amount) && Math.abs(r.amount) <= MONEY_MAX ? r.amount : 0
+  if (cents(r.debt, 0)) item.debt = r.debt
+  if (cents(r.limit, 0)) item.limit = r.limit
+  if (isIsoDay(r.on)) item.on = r.on
 }
 
 const isTime = (v: unknown): v is string => typeof v === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(v)

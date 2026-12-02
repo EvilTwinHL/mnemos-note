@@ -154,7 +154,7 @@
     {#if !loaded && !error}
       <p class="st">{jt('loading')}</p>
     {:else if loaded && !gone}
-      <JointView {days} recipes={shown} {names} me="g" {put} {files} {notify} shared={cities} />
+      <JointView {days} recipes={shown} ledger={recipes} {names} me="g" {put} {files} {notify} shared={cities} />
     {/if}
   </div>
 
