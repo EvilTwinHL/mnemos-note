@@ -1,23 +1,5 @@
-## 0.48.17 · 02.12.2026
-### Changed
-- The Loan tab now looks like a bank’s: a “Paid” ring, “Payments left and the sum”, a timeline of payments with ticks, the next payment with a “Pay” button, “Show all / Hide”, and the last payment.
-
-## 0.48.16 · 02.12.2026
-### Added
-- “Shared”: a Loan tab (for example “Loan from parents”): total amount, usual monthly payment, an editable month-by-month plan (0 means no payment that month), a “Paid” button; the remaining debt and the end of the plan are recalculated.
-- An event can be cancelled for a single day: it is struck through, other repeats stay, and there is no reminder that day.
-- Finance: percentages on the donut chart, the chart can be collapsed, thin dividers between categories, spending in red, a lira sign by the account and a card sign by the card.
-
-## 0.48.15 · 02.12.2026
-### Added
-- Finance: an “Update account and card state” button (every update is kept, so you can see how the state changed), a Sunday-evening reminder, a pie chart of spending with percentages, a month overview, a Taxi category, and a “from the account / from the credit card” choice (card by default).
-
-## 0.48.14 · 02.12.2026
-### Added
-- “Shared”: a Finance section — account, card debt and limit, month totals, categories and entries (lira, euro, dollar).
-
-## 0.48.13 «Perseus» · 01.12.2026
-The whole Perseus release (0.48.0–0.48.13).
+## 0.48.21 «Perseus» · 02.12.2026
+The whole Perseus release (0.48.0–0.48.21).
 ### Added
 - “Shared” module: a space with someone close. A day with Tasks, Menu, Shopping and Notes tabs, events above them, a calendar and a recipe book. Needs server 0.13.6; the link is not available with end-to-end encryption.
 - A permanent link without sign-in: the person sees only the shared space. Language (Ukrainian, Turkish, English), theme, weather and time for two cities.
@@ -28,6 +10,9 @@ The whole Perseus release (0.48.0–0.48.13).
 - The AI connector works with Shared (a separate right, off): a menu for the week, shopping, events, translation. The AI cannot delete. Needs server 0.13.7.
 - Shared: deleted entries can be restored; unfinished tasks and shopping move with one button; a task, shopping item or dish can be copied to a chosen day or to several days in a row (weekdays only if wanted) as unfinished.
 - Event notifications for the person behind the link: “Turn on notifications” in the page settings, and reminders reach their phone even when the page is closed. Needs server 0.13.8.
+- “Shared”: a Finance section — account and card (the state is updated on Sunday evenings, the history is kept), month totals and overview, a donut chart of spending with percentages (it can be collapsed), categories including Taxi, a “from the account / from the credit card” choice, spending in red. The person behind the link needs server 0.13.9.
+- “Shared”: a Loan tab (several loans in different currencies, for example “Loan from parents”): a “Paid” ring, an editable month-by-month plan (0 means no payment that month), a “Pay” button; the remaining debt and the end of the plan are recalculated.
+- An event in Shared can be cancelled for a single day: it is struck through, other repeats stay, and there is no reminder that day.
 ### Changed
 - Pictures in notes: a tap opens a window with the size in the text (25–100%), saving to the device and drawing on top (pencil, colours, eraser, undo). Large screenshots no longer take half the screen.
 - Phone: the editing bar scrolls and “More” is always visible; a “Picture” button was added. Emoji no longer open the keyboard by themselves, and emoji missing from the device font are hidden instead of showing a black frame. Menu text is no longer selected after a long press.
