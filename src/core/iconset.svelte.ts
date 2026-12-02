@@ -37,13 +37,48 @@ async function withoutMissingGlyphs(groups: EmojiGroup[]): Promise<EmojiGroup[]>
     if (!ctx) return groups
     const draw = (s: string) => {
       ctx.clearRect(0, 0, 40, 40)
+      ctx.fillStyle = '#000'
       ctx.font = "28px 'Noto Color Emoji', 'Apple Color Emoji', 'Segoe UI Emoji', sans-serif"
       ctx.textBaseline = 'top'
       ctx.fillText(s, 2, 2)
-      return ctx.getImageData(0, 0, 40, 40).data.join(',')
+      return ctx.getImageData(0, 0, 40, 40).data
     }
-    const missing = draw(String.fromCodePoint(0x10fffd))
-    return groups.map((g) => ({ ...g, items: g.items.filter(([e]) => draw(e) !== missing) }))
+    // Різні пристрої малюють «немає в шрифті» по-різному, тож порівнюємо одразу з кількома невідомими символами
+    const refs = [0x10fffd, 0x1faff, 0x1fa7d, 0xe0001].map((c) => draw(String.fromCodePoint(c)).join(','))
+    // Друга перевірка: заглушка — чорно-біла прямокутна рамка з порожнім центром, а справжній смайл не такий
+    const isTofu = (d: Uint8ClampedArray) => {
+      const on = (x: number, y: number) => d[(y * 40 + x) * 4 + 3] >= 40
+      let x0 = 40, x1 = -1, y0 = 40, y1 = -1
+      for (let y = 0; y < 40; y++) {
+        for (let x = 0; x < 40; x++) {
+          if (!on(x, y)) continue
+          const i = (y * 40 + x) * 4
+          if (Math.abs(d[i] - d[i + 1]) > 12 || Math.abs(d[i + 1] - d[i + 2]) > 12) return false
+          x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y)
+        }
+      }
+      if (x1 < 0 || x1 - x0 < 6 || y1 - y0 < 6) return false
+      if (on((x0 + x1) >> 1, (y0 + y1) >> 1)) return false
+      const run = (n: number, f: (k: number) => boolean) => {
+        let c = 0
+        for (let k = 0; k < n; k++) if (f(k)) c++
+        return c / n >= 0.85
+      }
+      const h = y1 - y0 + 1, w = x1 - x0 + 1
+      return (
+        run(h, (k) => on(x0, y0 + k) || on(x0 + 1, y0 + k)) &&
+        run(h, (k) => on(x1, y0 + k) || on(x1 - 1, y0 + k)) &&
+        run(w, (k) => on(x0 + k, y0) || on(x0 + k, y0 + 1)) &&
+        run(w, (k) => on(x0 + k, y1) || on(x0 + k, y1 - 1))
+      )
+    }
+    return groups.map((g) => ({
+      ...g,
+      items: g.items.filter(([e]) => {
+        const d = draw(e)
+        return !refs.includes(d.join(',')) && !isTofu(d)
+      }),
+    }))
   } catch {
     return groups
   }

@@ -1,5 +1,5 @@
-## 0.48.24 «Perseus» · 02.12.2026
-The whole Perseus release (0.48.0–0.48.24).
+## 0.48.25 «Perseus» · 02.12.2026
+The whole Perseus release (0.48.0–0.48.25).
 ### Added
 - “Shared” module: a space with someone close. A day with Tasks, Menu, Shopping and Notes tabs, events above them, a calendar and a recipe book. Needs server 0.13.6; the link is not available with end-to-end encryption.
 - A permanent link without sign-in: the person sees only the shared space. Language (Ukrainian, Turkish, English), theme, weather and time for two cities.
@@ -19,6 +19,7 @@ The whole Perseus release (0.48.0–0.48.24).
 - Phone: the bottom bar now has categories. “Aa” opens formatting (bold, italic, headings, lists, checklist, quote, link), and the paperclip opens attachments (picture, file, scan, voice note, link to a note). They are no longer duplicated in “More”.
 - On phones the bottom bar has Shared instead of Modules; module tools are reachable from settings.
 ### Fixed
+- Emoji missing from the device font are no longer shown as an empty frame in the picker (iPhone drew it differently, so one frame was left).
 - The “Details” window on the phone no longer shows a doubled close button.
 - Pictures now show in a task list opened by link.
 - Dialogs opened over a tool dim the whole background.
