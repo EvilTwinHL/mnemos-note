@@ -28,7 +28,16 @@ export function loadEmoji(): Promise<EmojiGroup[]> {
  * Емодзі новіші за шрифт пристрою малюються чорною рамкою. Порівнюємо кожен із «порожнім» символом, який шрифт
  * теж не знає: якщо малюнок той самий, смайла в шрифті немає, і в списку його не показуємо.
  */
+/**
+ * Emoji 18: цього набору ще немає у шрифті жодного iPhone чи Mac, але Safari малює їх порожньою рамкою так, що
+ * програмна перевірка її не бачить. Тому на пристроях Apple їх ховаємо за списком (коли система їх отримає,
+ * список можна порожнім).
+ */
+const EMOJI_18 = ['🫫', '🫹', '🫺', '🫌', '🫝', '🛙', '🪋', '🪌', '🪍']
+const isApple = () => typeof navigator !== 'undefined' && /iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent)
+
 async function withoutMissingGlyphs(groups: EmojiGroup[]): Promise<EmojiGroup[]> {
+  if (isApple()) groups = groups.map((g) => ({ ...g, items: g.items.filter(([e]) => !EMOJI_18.includes(e)) }))
   try {
     await document.fonts?.load("24px 'Noto Color Emoji'", '😀')
     const c = document.createElement('canvas')
