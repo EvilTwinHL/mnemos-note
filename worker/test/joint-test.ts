@@ -5,6 +5,7 @@ import { newsSince } from '../../src/modules/joint/news'
 import news from '../../src/modules/joint/news.json'
 import { mergeNote } from '../src/merge'
 import { momentOf, nextDays, occurrences, remindAt } from '../../src/modules/joint/events'
+import { loansOf, planOf } from '../../src/modules/joint/loan'
 import { amountText, byCategory, entriesOf, lastSunday, nextIso, overview, parseAmount, positionOf, snapshots, totalsOf, updateDue } from '../../src/modules/joint/fin'
 
 let failed = 0
@@ -116,5 +117,15 @@ check('нагадування в неділю ввечері', lastSunday(new Da
 check('нагадування лише без свіжого знімка', updateDue([{ ...open, t: new Date(2026, 11, 1).getTime() }], new Date(2026, 11, 6, 19)) && !updateDue([{ ...open, t: new Date(2026, 11, 6, 19).getTime() }], new Date(2026, 11, 6, 20)) && !updateDue([], new Date(2026, 11, 6, 19)) && snapshots([open]).length === 1)
 check('категорії лише витрати', JSON.stringify(byCategory(dec, 'TRY').map((c) => c.sum)) === '[50000]')
 
+const loan = { id: 'loan1', kind: 'loan', text: 'Кредит', by: 'o', created: 1, t: 1, amount: 500000, cur: 'EUR', step: 80000, on: '2026-12-01' } as Item
+const lp = (m: string, amount: number, done = false): Item => ({ id: 'lp' + m, kind: 'lplan', text: m, by: 'o', created: 1, t: 2, amount, cat: 'loan1', on: m + '-01', cur: 'EUR', ...(done ? { done: true } : {}) }) as Item
+const lplan = planOf(loan, [loan, lp('2026-12', 0), lp('2027-01', 25000, true)])
+check('кредит: платіж у грудні нульовий, у січні сплачено 250', lplan.rows[0].amount === 0 && lplan.rows[1].done && lplan.paid === 25000 && lplan.left === 475000, lplan)
+check('кредит: з лютого по 800, останній платіж урізається', lplan.rows[2].amount === 80000 && lplan.rows.at(-1)!.amount === 75000 && lplan.rows.at(-1)!.month === '2027-07' && lplan.end === '2027-07' && lplan.rows.at(-1)!.after === 0)
+check('кредит без платежу не закривається', planOf({ ...loan, step: undefined }, [loan]).end === null && loansOf([loan, { ...loan, id: 'l2', del: true }]).length === 1)
+check('кредит у прийомі: lplan і loan проходять, мінус ні', cleanItem(lp('2027-02', 100))?.cat === 'loan1' && cleanItem({ ...lp('2027-02', 100), amount: -5 })?.amount === 0 && cleanItem({ ...loan })?.step === 80000)
+const pil = { id: 'e0001', kind: 'event', text: 'Пілатес', by: 'g', created: 1, t: 1, skip: ['2026-12-03', 'ні', '2026-12-03'], remind: 30, time: '10:00' } as Item
+check('скасований день зберігається без сміття', JSON.stringify(cleanItem(pil)?.skip) === '["2026-12-03"]')
+check('скасована подія не нагадує', remindAt({ ev: pil, iso: '2026-12-03', own: '2026-12-03', source: '2026-12-01', time: '10:00' }) === null && remindAt({ ev: pil, iso: '2026-12-05', own: '2026-12-05', source: '2026-12-01', time: '10:00' }) !== null)
 console.log(failed ? `\nПровалено: ${failed}` : '\nУсе гаразд')
 process.exit(failed ? 1 : 0)

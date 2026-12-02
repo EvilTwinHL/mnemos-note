@@ -1,3 +1,9 @@
+## 0.48.16 · 02.12.2026
+### Added
+- “Shared”: a Loan tab (for example “Loan from parents”): total amount, usual monthly payment, an editable month-by-month plan (0 means no payment that month), a “Paid” button; the remaining debt and the end of the plan are recalculated.
+- An event can be cancelled for a single day: it is struck through, other repeats stay, and there is no reminder that day.
+- Finance: percentages on the donut chart, the chart can be collapsed, thin dividers between categories, spending in red, a lira sign by the account and a card sign by the card.
+
 ## 0.48.15 · 02.12.2026
 ### Added
 - Finance: an “Update account and card state” button (every update is kept, so you can see how the state changed), a Sunday-evening reminder, a pie chart of spending with percentages, a month overview, a Taxi category, and a “from the account / from the credit card” choice (card by default).

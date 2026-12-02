@@ -12,9 +12,17 @@
 
   let { days, book, me, put, notify }: { days: Record<string, Item[]>; book: Item[]; me: Who; put: (day: string | null, item: Item, from?: string) => void; notify: (m: string) => void } = $props()
 
+  function read(): boolean {
+    try {
+      return localStorage.getItem('mnemos.finChart') !== '0'
+    } catch {
+      return true
+    }
+  }
   const CURS = ['TRY', 'EUR', 'USD']
   const today = isoOf(new Date())
   let month = $state(monthKey(new Date()))
+  let chartOpen = $state(read())
   let sheet = $state<'entry' | 'start' | null>(null)
   let editing = $state<{ item: Item; day: string; isNew: boolean } | null>(null)
 
@@ -48,6 +56,14 @@
   const dayCount = $derived(month === nowKey ? new Date().getDate() : new Date(Number(month.slice(0, 4)), Number(month.slice(5)), 0).getDate())
   const over = $derived(overview(entries, entriesOf(days, ...monthBounds(prevKey)), mainCur, dayCount))
 
+  function toggleChart() {
+    chartOpen = !chartOpen
+    try {
+      localStorage.setItem('mnemos.finChart', chartOpen ? '1' : '0')
+    } catch {
+      /* без сховища просто не запамʼятовується */
+    }
+  }
   function shiftMonth(by: number) {
     const [y, m] = month.split('-').map(Number)
     month = monthKey(new Date(y, m - 1 + by, 1))
@@ -153,10 +169,10 @@
 
   {#if open}
     <div class="pos">
-      <span class="row"><small>{jt('account')}</small><b class:neg={pos.account < 0}>{fmt(pos.account)}</b></span>
+      <span class="row"><small><i class="ic lira">₺</i>{jt('account')}</small><b class:neg={pos.account < 0}>{fmt(pos.account)}</b></span>
       {#if pos.debt || pos.limit}
-        <span class="row"><small>{jt('cardDebt')}</small><b>{fmt(pos.debt)}</b></span>
-        {#if pos.limit}<span class="row"><small>{jt('cardLeft')}</small><b>{fmt(pos.limit - pos.debt)}</b></span>{/if}
+        <span class="row"><small><i class="ic">💳</i>{jt('cardDebt')}</small><b>{fmt(pos.debt)}</b></span>
+        {#if pos.limit}<span class="row"><small><i class="ic">💳</i>{jt('cardLeft')}</small><b>{fmt(pos.limit - pos.debt)}</b></span>{/if}
       {/if}
       <button class="btn upd" onclick={openStart}><Icon name="pencil" size={16} />{jt('updateState')}</button>
     </div>
@@ -168,7 +184,7 @@
     <div class="sums">
       {#each totals as t (t.cur)}
         <div><small>{jt('earned')}</small><b class="inc">+{fmt(t.income, t.cur)}</b></div>
-        <div><small>{jt('spent')}</small><b>−{fmt(t.spent, t.cur)}</b></div>
+        <div><small>{jt('spent')}</small><b class="out">−{fmt(t.spent, t.cur)}</b></div>
       {/each}
     </div>
   {/if}
@@ -185,12 +201,20 @@
   {/if}
 
   {#if split.length}
-    <h3>{jt('byCategory')}{spendCurs.length > 1 ? ` (${mainCur})` : ''}</h3>
-    <div class="pie">
+    <button class="h3" aria-expanded={chartOpen} onclick={toggleChart}>
+      <span>{jt('byCategory')}{spendCurs.length > 1 ? ` (${mainCur})` : ''}</span><small>{chartOpen ? jt('hideChart') : jt('showChart')} {chartOpen ? '▴' : '▾'}</small>
+    </button>
+    {#if chartOpen}<div class="pie">
       <svg viewBox="0 0 42 42" role="img" aria-label={jt('byCategory')}>
         <circle cx="21" cy="21" r="15.915" fill="none" stroke="var(--fl2)" stroke-width="7" />
         {#each arcs as a (a.cat)}
           <circle cx="21" cy="21" r="15.915" fill="none" stroke={a.color} stroke-width="7" stroke-dasharray="{a.len} {100 - a.len}" stroke-dashoffset={25 - a.at} />
+        {/each}
+        {#each arcs as a (a.cat)}
+          {#if a.len >= 6}
+            {@const ang = ((a.at + a.len / 2) / 100) * 2 * Math.PI - Math.PI / 2}
+            <text x={21 + 15.915 * Math.cos(ang)} y={21 + 15.915 * Math.sin(ang)} text-anchor="middle" dominant-baseline="central">{Math.round(a.len)}%</text>
+          {/if}
         {/each}
       </svg>
       <ul class="split">
@@ -199,7 +223,7 @@
           <li><i class="sw" style:background={COLORS[i % COLORS.length]}></i><span>{c.emoji} {c.name}</span><b>{pct(s.sum)}% · {fmt(s.sum, mainCur)}</b></li>
         {/each}
       </ul>
-    </div>
+    </div>{/if}
   {/if}
 
   {#if snaps.length > 1}
@@ -220,7 +244,7 @@
         <button class="ent" onclick={() => editEntry(item, day)}>
           <span class="em">{c.emoji}</span>
           <span class="tx"><span class="nm">{item.text}</span><small>{dayLabel(day)}{item.via === 'card' ? ` · ${jt('card')}` : ''}</small></span>
-          <b class:inc={item.flow === 'in'}>{item.flow === 'in' ? '+' : '−'}{fmt(item.amount ?? 0, item.cur ?? 'TRY')}</b>
+          <b class:inc={item.flow === 'in'} class:out={item.flow !== 'in'}>{item.flow === 'in' ? '+' : '−'}{fmt(item.amount ?? 0, item.cur ?? 'TRY')}</b>
         </button>
       </li>
     {:else}
@@ -422,14 +446,54 @@
     gap: 6px;
   }
   .split li {
-    position: relative;
     display: flex;
     justify-content: space-between;
     gap: 8px;
-    padding: 8px 10px;
-    border-radius: 10px;
-    overflow: hidden;
+    padding: 5px 2px;
+    border-bottom: 1px solid var(--bd);
     font-size: 14px;
+  }
+  .split li:last-child {
+    border-bottom: 0;
+  }
+  .split {
+    gap: 0 !important;
+  }
+  .pie text {
+    font-size: 3.2px;
+    font-weight: 700;
+    fill: #fff;
+    paint-order: stroke;
+    stroke: rgba(0, 0, 0, 0.35);
+    stroke-width: 0.4px;
+    pointer-events: none;
+  }
+  .h3 {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    width: 100%;
+    padding: 6px 0;
+    font-size: 14px;
+    color: var(--ink2);
+    font-weight: 700;
+    text-align: left;
+  }
+  .out {
+    color: var(--dg);
+  }
+  .ic {
+    font-style: normal;
+    display: inline-block;
+    min-width: 20px;
+    margin-right: 6px;
+    text-align: center;
+    font-weight: 700;
+  }
+  .lira {
+    font-size: 16px;
+    line-height: 1;
+    color: var(--ink);
   }
   .add {
     display: flex;

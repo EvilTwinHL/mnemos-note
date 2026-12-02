@@ -1,5 +1,20 @@
 [
   {
+    "version": "1.5.0",
+    "uk": [
+      "Кредит: нова вкладка з планом виплат по місяцях і кнопкою «Сплачено».",
+      "Подію можна скасувати на один день, не чіпаючи інших повторів."
+    ],
+    "tr": [
+      "Kredi: aylık ödeme planı ve «Ödendi» düğmesi olan yeni sekme.",
+      "Bir etkinlik tek bir gün için iptal edilebilir, diğer tekrarlar durur."
+    ],
+    "en": [
+      "Loan: a new tab with a month-by-month payment plan and a “Paid” button.",
+      "An event can be cancelled for a single day without touching other repeats."
+    ]
+  },
+  {
     "version": "1.4.0",
     "uk": [
       "Фінанси: новий розділ поряд із днями — рахунок, картка, витрати за місяць і категорії."

@@ -2,9 +2,9 @@
 // у meta.joint, а книга рецептів та імена — у нотатці joint-space. Записи зливаються по одному (новіша зміна
 // перемагає), тож обоє можуть писати одночасно. Спільне для застосунку, сторінки гостя й сервера, без залежностей.
 
-export type Kind = 'task' | 'shop' | 'menu' | 'note' | 'event' | 'recipe' | 'money' | 'fcat' | 'fopen'
+export type Kind = 'task' | 'shop' | 'menu' | 'note' | 'event' | 'recipe' | 'money' | 'fcat' | 'fopen' | 'loan' | 'lplan'
 /** Записи книги (без дня): рецепти й налаштування фінансів. Решта живе в днях */
-export const BOOK_KINDS: Kind[] = ['recipe', 'fcat', 'fopen']
+export const BOOK_KINDS: Kind[] = ['recipe', 'fcat', 'fopen', 'loan', 'lplan']
 /** o: власник, g: людина за посиланням */
 export type Who = 'o' | 'g'
 
@@ -52,6 +52,10 @@ export interface Item {
   every?: number
   weekdays?: number[]
   until?: string
+  /** Дні (за часовим поясом події), на які цей повтор скасовано */
+  skip?: string[]
+  /** loan: amount — вся сума, step — звичайний платіж на місяць, on — перший місяць. lplan: платіж за місяць on (cat — кредит), done — сплачено */
+  step?: number
   count?: number
   done?: boolean
   by: Who
@@ -106,7 +110,7 @@ const SAME_DEED = 5 * 60_000
 export const FILE_ID = /^jf-[a-z0-9]{10,40}$/
 export const ITEMS_MAX = 400
 
-const KINDS: Kind[] = ['task', 'shop', 'menu', 'note', 'event', 'recipe', 'money', 'fcat', 'fopen']
+const KINDS: Kind[] = ['task', 'shop', 'menu', 'note', 'event', 'recipe', 'money', 'fcat', 'fopen', 'loan', 'lplan']
 export const MONEY_MAX = 100_000_000_000
 const line = (v: unknown, max: number) => String(v ?? '').replace(/[\u0000-\u001f\u007f]+/g, ' ').trim().slice(0, max)
 const block = (v: unknown, max: number) => String(v ?? '').replace(/\r\n?/g, '\n').replace(/[\u0000-\u0008\u000b-\u001f\u007f]+/g, '').trim().slice(0, max)
@@ -130,7 +134,7 @@ export function cleanItem(raw: unknown): Item | null {
   if (imgs.length) item.imgs = imgs
   if (isTime(r.time)) item.time = r.time
   if (item.kind === 'event') cleanEvent(item, r)
-  if (item.kind === 'money' || item.kind === 'fopen') cleanMoney(item, r)
+  if (item.kind === 'money' || item.kind === 'fopen' || item.kind === 'loan' || item.kind === 'lplan') cleanMoney(item, r)
   if (r.done) {
     item.done = true
     item.doneBy = r.doneBy === 'g' ? 'g' : 'o'
@@ -153,6 +157,13 @@ function cleanMoney(item: Item, r: Partial<Item>) {
     if (r.via === 'card') item.via = 'card'
     return
   }
+  if (item.kind === 'loan' || item.kind === 'lplan') {
+    item.amount = typeof r.amount === 'number' && Number.isInteger(r.amount) && r.amount >= 0 && r.amount <= MONEY_MAX ? r.amount : 0
+    if (cents(r.step, 0)) item.step = r.step
+    if (isIsoDay(r.on)) item.on = r.on
+    if (typeof r.cat === 'string' && /^[A-Za-z0-9_-]{4,40}$/.test(r.cat)) item.cat = r.cat
+    return
+  }
   item.amount = typeof r.amount === 'number' && Number.isInteger(r.amount) && Math.abs(r.amount) <= MONEY_MAX ? r.amount : 0
   if (cents(r.debt, 0)) item.debt = r.debt
   if (cents(r.limit, 0)) item.limit = r.limit
@@ -164,6 +175,8 @@ const whole = (v: unknown, min: number, max: number): v is number => typeof v ==
 
 /** Поля події: ті самі, що в щоденнику */
 function cleanEvent(item: Item, r: Partial<Item>) {
+  const skip = Array.isArray(r.skip) ? [...new Set(r.skip.filter(isIsoDay))].sort().slice(-200) : []
+  if (skip.length) item.skip = skip
   if (item.time && typeof r.tz === 'string' && r.tz.length <= 64 && /^[A-Za-z_]+(\/[A-Za-z0-9_+-]+){0,2}$/.test(r.tz)) item.tz = r.tz
   if (item.time && isTime(r.end)) item.end = r.end
   if (r.etype === 'reminder' || r.etype === 'task' || r.etype === 'birthday') item.etype = r.etype

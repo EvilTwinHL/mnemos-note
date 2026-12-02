@@ -113,6 +113,18 @@
     return s
   })
 
+  /** День повтору, на який натиснули (за поясом події) */
+  const ownDay = $derived(at?.own ?? day)
+  const skipped = $derived(!!ev.skip?.includes(ownDay))
+  /** Скасувати лише цей день: інші повтори лишаються */
+  function toggleSkip() {
+    const set = new Set(ev.skip ?? [])
+    if (set.has(ownDay)) set.delete(ownDay)
+    else set.add(ownDay)
+    ev.skip = set.size ? [...set].sort() : undefined
+    save($state.snapshot(ev), date)
+  }
+
   function toggleDone() {
     ev.done = !ev.done
     save($state.snapshot(ev), date)
@@ -124,7 +136,8 @@
     <div class="view">
       <i class="stripe" style:background={color}></i>
       <div>
-        <b class:struck={ev.done}>{ev.emoji ?? ''} {ev.text}</b>
+        <b class:struck={ev.done || skipped}>{ev.emoji ?? ''} {ev.text}</b>
+        {#if skipped}<span class="hint">{jt('cancelledToday')}</span>{/if}
         {#if ev.alt}<span class="alt">{ev.alt}</span>{/if}
         <span>{dateLong}</span>
         <span>{seen.time ? (seen.end ? `${seen.time}–${seen.end}` : seen.time) : jt('allDay')}</span>
@@ -228,6 +241,7 @@
       <button class="btn" onclick={close}>{jt('cancel')}</button>
       <button class="pr" disabled={!ev.text.trim() || !date} onclick={submit}>{isNew ? jt('add') : jt('save')}</button>
     {:else}
+      <button class="btn" onclick={toggleSkip}>{skipped ? jt('restoreToday') : jt('cancelToday')}</button>
       <button class="btn" onclick={close}>{jt('close')}</button>
       <button class="pr" onclick={() => (editing = true)}>{jt('edit')}</button>
     {/if}

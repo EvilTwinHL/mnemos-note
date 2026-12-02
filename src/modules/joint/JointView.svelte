@@ -9,6 +9,7 @@
   import { askEnglish, cityName, zonesOf } from './cities.svelte'
   import EntrySheet from './EntrySheet.svelte'
   import FinView from './FinView.svelte'
+  import LoanView from './LoanView.svelte'
   import { addDays, deviceZone, isoOf, occurrences, parseIso, type Occurrence } from './events'
   import EventSheet from './EventSheet.svelte'
   import type { JointFiles } from './files'
@@ -61,7 +62,7 @@
   const today = isoOf(new Date())
   let day = $state(today)
   let tab = $state<'task' | 'menu' | 'shop' | 'note'>('task')
-  let section = $state<'days' | 'fin'>('days')
+  let section = $state<'days' | 'fin' | 'loan'>('days')
   let month = $state(untrack(() => parseIso(day)))
   let calOpen = $state(false)
   let book = $state(false)
@@ -309,9 +310,12 @@
   <div class="secs" role="tablist">
     <button role="tab" aria-selected={section === 'days'} class:on={section === 'days'} onclick={() => (section = 'days')}>{jt('daysTab')}</button>
     <button role="tab" aria-selected={section === 'fin'} class:on={section === 'fin'} onclick={() => (section = 'fin')}>{jt('finance')}</button>
+    <button role="tab" aria-selected={section === 'loan'} class:on={section === 'loan'} onclick={() => (section = 'loan')}>{jt('loanTab')}</button>
   </div>
   {#if section === 'fin'}
     <FinView {days} book={ledger} {me} {put} {notify} />
+  {:else if section === 'loan'}
+    <LoanView book={ledger} {me} {put} {notify} />
   {:else}
   <section class="daybox">
     <header class="dh">
@@ -368,7 +372,7 @@
           <span class="time">{#if o.time}<b>{o.time}</b>{#if o.end}<small>{o.end}</small>{/if}{:else}<small>{jt('allDay')}</small>{/if}</span>
           <i style:background={colorOf(o.ev)}></i>
           <span class="body">
-            <span class="name" class:struck={o.ev.done}>{o.ev.emoji ?? ''} {o.ev.text}</span>
+            <span class="name" class:struck={o.ev.done || o.ev.skip?.includes(o.own)}>{o.ev.emoji ?? ''} {o.ev.text}</span>
             {#if o.ev.alt}<span class="alt">{o.ev.alt}</span>{/if}
             {#if o.ev.place}<small>📍 {o.ev.place}</small>{/if}
           </span>
@@ -717,7 +721,7 @@
   }
   .secs {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(3, 1fr);
     gap: 4px;
     background: var(--fl2);
     border-radius: 14px;

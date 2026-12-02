@@ -107,6 +107,6 @@ function arrange(list: Occurrence[]): Occurrence[] {
 
 /** Коли нагадати: час початку (для події на весь день 09:00) мінус вказані хвилини */
 export function remindAt(o: Occurrence): number | null {
-  if (o.ev.remind === undefined) return null
+  if (o.ev.remind === undefined || o.ev.skip?.includes(o.own)) return null
   return momentOf(o.own, o.ev.time ?? '09:00', o.ev.time ? o.ev.tz : undefined) - o.ev.remind * 60_000
 }
