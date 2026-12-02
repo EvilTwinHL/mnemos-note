@@ -1,6 +1,5 @@
 <script lang="ts">
   import { tt } from '../core/i18n'
-  import { dlgx } from './dlgclose'
   import {
     app,
     createNote,
@@ -91,7 +90,7 @@
 
   {#if app.details}
     <button class="scrim" aria-label={tt('Закрити відомості')} onclick={() => (app.details = false)}></button>
-    <div class="dlg sheet" use:dlgx role="dialog" aria-label={tt('Відомості')}>
+    <div class="dlg sheet" role="dialog" aria-label={tt('Відомості')}>
       <DetailsPanel />
     </div>
   {/if}

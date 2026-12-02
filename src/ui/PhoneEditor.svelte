@@ -28,7 +28,12 @@
   const note = $derived(app.notes.find((n) => n.id === app.selectedId))
   const path = $derived(note ? collectionPath(note.collectionId) : [])
   const readonly = $derived(app.preview || note?.deletedAt != null)
-  let fmtOpen = $state(false)
+  // Яка категорія нижнього меню розкрита: форматування чи прикріплення
+  let sub = $state<'fmt' | 'att' | null>(null)
+  const att = (fn: () => void) => () => {
+    sub = null
+    fn()
+  }
 
   const statusLine = $derived(note ? registry.status.map((s) => s.text(note)).join(' · ') : '')
   // У слоті «Панель» видно до двох кнопок модулів, решта потрапляє в меню «Ще»
@@ -56,7 +61,6 @@
         },
       },
     ]
-    if (!readonly) items.push({ label: tt('Картинка…'), icon: 'image', run: pickImages }, { label: tt('Прикріпити файл…'), icon: 'clip', run: pickFiles }, { label: tt('Сканувати документ…'), icon: 'scan', run: () => { app.scanFor = app.selectedId } })
     for (const b of overflow) {
       items.push({ label: b.title, icon: b.icon, tag: tt('Модуль'), run: () => safely(() => b.run(getEditorApi())) })
     }
@@ -83,7 +87,7 @@
       <div class="stl"><span class="sch"><Icon name="count" size={16} />{statusLine}</span></div>
     {/if}
 
-    {#if fmtOpen && !readonly}
+    {#if sub === 'fmt' && !readonly}
       <div class="pill pop" role="toolbar" aria-label={tt('Форматування')}>
         <button aria-label={tt('Жирний')} onpointerdown={keep} onclick={bold}><Icon name="bold" size={22} /></button>
         <button aria-label={tt('Курсив')} onpointerdown={keep} onclick={italic}><Icon name="italic" size={22} /></button>
@@ -94,9 +98,17 @@
         <button onpointerdown={keep} onclick={heading2}>H2</button>
         <button aria-label={tt('Список')} onpointerdown={keep} onclick={bulletList}><Icon name="list" size={22} /></button>
         <button aria-label={tt('Нумерація')} onpointerdown={keep} onclick={numberList}><Icon name="ol" size={22} /></button>
+        <button aria-label={tt('Чекліст')} onpointerdown={keep} onclick={checkList}><Icon name="check" size={22} /></button>
         <button aria-label={tt('Цитата')} onpointerdown={keep} onclick={quoteBlock}><Icon name="quote" size={22} /></button>
         <button aria-label={tt('Посилання')} onpointerdown={keep} onclick={insertLink}><Icon name="link" size={22} /></button>
-          <button aria-label={tt('Посилання на нотатку')} onpointerdown={keep} onclick={() => (app.linkPicker = true)}><Icon name="linknote" size={22} /></button>
+      </div>
+    {:else if sub === 'att' && !readonly}
+      <div class="pill pop" role="toolbar" aria-label={tt('Прикріпити')}>
+        <button aria-label={tt('Картинка')} onpointerdown={keep} onclick={att(pickImages)}><Icon name="image" size={22} /></button>
+        <button aria-label={tt('Прикріпити файл…')} onpointerdown={keep} onclick={att(pickFiles)}><Icon name="clip" size={22} /></button>
+        <button aria-label={tt('Сканувати документ…')} onpointerdown={keep} onclick={att(() => { app.scanFor = app.selectedId })}><Icon name="scan" size={22} /></button>
+        <button aria-label={tt('Аудіозапис')} onpointerdown={keep} onclick={att(() => { app.recordFor = app.selectedId })}><Icon name="mic" size={22} /></button>
+        <button aria-label={tt('Посилання на нотатку')} onpointerdown={keep} onclick={att(() => { app.linkPicker = true })}><Icon name="linknote" size={22} /></button>
       </div>
     {/if}
 
@@ -109,11 +121,9 @@
         {#if ed.selWords > 0}
           <button class="sel" aria-label={tt('Дії з виділеним')} title={tt('Дії з виділеним')} onpointerdown={keep} onclick={(e) => menuAt(e.currentTarget, selectionExtraItems(note), { up: true })}><Icon name="copy2" size={22} /></button>
         {/if}
-        <button class:on={fmtOpen} aria-label={tt('Форматування')} onpointerdown={keep} onclick={() => (fmtOpen = !fmtOpen)}>Aa</button>
-        <button aria-label={tt('Чекліст')} onpointerdown={keep} onclick={checkList}><Icon name="check" size={22} /></button>
+        <button class:on={sub === 'fmt'} aria-label={tt('Форматування')} aria-expanded={sub === 'fmt'} onpointerdown={keep} onclick={() => (sub = sub === 'fmt' ? null : 'fmt')}>Aa</button>
+        <button class:on={sub === 'att'} aria-label={tt('Прикріпити')} aria-expanded={sub === 'att'} onpointerdown={keep} onclick={() => (sub = sub === 'att' ? null : 'att')}><Icon name="clip" size={22} /></button>
         <button aria-label={tt('Смайли')} onpointerdown={keep} onclick={() => (app.emojiOpen = !app.emojiOpen)}><Icon name="smile" size={22} /></button>
-        <button aria-label={tt('Картинка')} onpointerdown={keep} onclick={pickImages}><Icon name="image" size={22} /></button>
-        <button aria-label={tt('Аудіозапис')} onpointerdown={keep} onclick={() => (app.recordFor = app.selectedId)}><Icon name="mic" size={22} /></button>
         <button aria-label={tt('Вставити')} onpointerdown={keep} onclick={pasteClipboard}><Icon name="paste" size={22} /></button>
         {#if shown.length}
           <span class="vr"></span>
