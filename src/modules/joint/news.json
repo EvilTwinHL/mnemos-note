@@ -1,5 +1,17 @@
 [
   {
+    "version": "1.4.0",
+    "uk": [
+      "Фінанси: новий розділ поряд із днями — рахунок, картка, витрати за місяць і категорії."
+    ],
+    "tr": [
+      "Finans: günlerin yanında yeni bölüm — hesap, kart, aylık harcamalar ve kategoriler."
+    ],
+    "en": [
+      "Finance: a new section next to the days — account, card, monthly spending and categories."
+    ]
+  },
+  {
     "version": "1.3.1",
     "uk": [
       "Копіювання справи: спершу вибір одного дня, а кілька днів підряд окремо нижче."

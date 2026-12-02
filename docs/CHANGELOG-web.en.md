@@ -1,3 +1,7 @@
+## 0.48.14 · 02.12.2026
+### Added
+- “Shared”: a Finance section — account, card debt and limit, month totals, categories and entries (lira, euro, dollar).
+
 ## 0.48.13 «Perseus» · 01.12.2026
 The whole Perseus release (0.48.0–0.48.13).
 ### Added
