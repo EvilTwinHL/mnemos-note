@@ -13,6 +13,7 @@
   let { book, me, put, notify }: { book: Item[]; me: Who; put: (day: string | null, item: Item, from?: string) => void; notify: (m: string) => void } = $props()
 
   const CURS = ['EUR', 'TRY', 'USD']
+  const SIGNS: Record<string, string> = { EUR: '💶', USD: '💵', TRY: '₺' }
   const nowKey = new Date().toISOString().slice(0, 7)
   const newId = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36)
   const loans = $derived(loansOf(book))
@@ -130,10 +131,10 @@
       </header>
       <div class="ring">
         <svg viewBox="0 0 42 42" role="img" aria-label={jt('loanPaid')}>
-          <circle cx="21" cy="21" r="15.915" fill="none" stroke="var(--bd)" stroke-width="5" />
-          <circle cx="21" cy="21" r="15.915" fill="none" stroke="#1f9d55" stroke-width="5" stroke-dasharray="{pct} {100 - pct}" stroke-dashoffset="25" />
+          <circle cx="21" cy="21" r="15.915" fill="none" stroke="var(--bd)" stroke-width="4" />
+          <circle cx="21" cy="21" r="15.915" fill="none" stroke="#1f9d55" stroke-width="4" stroke-dasharray="{pct} {100 - pct}" stroke-dashoffset="25" />
         </svg>
-        <div class="mid"><b>{fmt(plan.paid, cur)}</b><small>{jt('loanPaid')} · {Math.round(pct)}%</small></div>
+        <div class="mid"><i class="coin">{SIGNS[cur] ?? '💰'}</i><b>{fmt(plan.paid, cur)}</b><small>{jt('loanPaid')} · {Math.round(pct)}%</small></div>
       </div>
       <dl class="sum">
         <div><dt>{jt('loanTotal')}</dt><dd>{fmt(total, cur)}</dd></div>
@@ -235,7 +236,19 @@
     text-align: center;
   }
   .mid b {
-    font-size: 20px;
+    font-size: 16px;
+    max-width: 110px;
+    overflow-wrap: anywhere;
+    line-height: 1.15;
+  }
+  .mid small {
+    font-size: 11px;
+  }
+  .coin {
+    font-style: normal;
+    font-size: 24px;
+    line-height: 1;
+    margin-bottom: 2px;
   }
   .dot {
     flex: none;

@@ -206,14 +206,14 @@
     </button>
     {#if chartOpen}<div class="pie">
       <svg viewBox="0 0 42 42" role="img" aria-label={jt('byCategory')}>
-        <circle cx="21" cy="21" r="15.915" fill="none" stroke="var(--fl2)" stroke-width="7" />
+        <circle cx="21" cy="21" r="15.915" fill="none" stroke="var(--fl2)" stroke-width="8" />
         {#each arcs as a (a.cat)}
-          <circle cx="21" cy="21" r="15.915" fill="none" stroke={a.color} stroke-width="7" stroke-dasharray="{a.len} {100 - a.len}" stroke-dashoffset={25 - a.at} />
+          <circle cx="21" cy="21" r="15.915" fill="none" stroke={a.color} stroke-width="8" stroke-dasharray="{a.len} {100 - a.len}" stroke-dashoffset={25 - a.at} />
         {/each}
         {#each arcs as a (a.cat)}
-          {#if a.len >= 6}
+          {#if a.len >= 8}
             {@const ang = ((a.at + a.len / 2) / 100) * 2 * Math.PI - Math.PI / 2}
-            <text x={21 + 15.915 * Math.cos(ang)} y={21 + 15.915 * Math.sin(ang)} text-anchor="middle" dominant-baseline="central">{Math.round(a.len)}%</text>
+            <text x={21 + 15.915 * Math.cos(ang)} y={21 + 15.915 * Math.sin(ang) + 0.1} text-anchor="middle" dominant-baseline="central">{Math.round(a.len)}%</text>
           {/if}
         {/each}
       </svg>
@@ -460,12 +460,9 @@
     gap: 0 !important;
   }
   .pie text {
-    font-size: 3.2px;
-    font-weight: 700;
+    font-size: 2.4px;
+    font-weight: 600;
     fill: #fff;
-    paint-order: stroke;
-    stroke: rgba(0, 0, 0, 0.35);
-    stroke-width: 0.4px;
     pointer-events: none;
   }
   .h3 {
