@@ -1,5 +1,5 @@
-## 0.25.12 «Perseus» · 01.12.2026 (web part 0.48.12)
-The whole Perseus release (0.25.0–0.25.12). Everything new in the web part is described in its changelog.
+## 0.25.13 «Perseus» · 01.12.2026 (web part 0.48.13)
+The whole Perseus release (0.25.0–0.25.13). Everything new in the web part is described in its changelog.
 - The “Shared” module and fixes from web 0.48.
 - AI in Shared and restoring deleted entries from web 0.48.9.
 - Copying tasks to the next days from web 0.48.10.

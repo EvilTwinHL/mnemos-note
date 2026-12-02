@@ -135,6 +135,10 @@
     overscroll-behavior: contain;
     -webkit-overflow-scrolling: touch;
     touch-action: pan-y;
+    /* Після довгого дотику палець лежить на меню: текст пунктів не має виділятися */
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
   }
   .it {
     width: 100%;

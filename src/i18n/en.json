@@ -1564,5 +1564,15 @@
  "Прочитав «Спільні»": "Read Shared",
  "Додав у «Спільні»": "Added to Shared",
  "Змінив у «Спільних»": "Changed in Shared",
- "Перевищено ліміт обсягу на сервері. Нові зміни не зберігаються: видаліть непотрібне або зверніться до адміністратора": "The server storage limit is reached. New changes are not saved: delete something or contact the administrator"
+ "Перевищено ліміт обсягу на сервері. Нові зміни не зберігаються: видаліть непотрібне або зверніться до адміністратора": "The server storage limit is reached. New changes are not saved: delete something or contact the administrator",
+ "Розмір у тексті": "Size in the text",
+ "Авто": "Auto",
+ "Зберегти на пристрій": "Save to device",
+ "Малювати": "Draw",
+ "Товщина": "Thickness",
+ "Гумка": "Eraser",
+ "Зберегти малюнок": "Save drawing",
+ "Не вдалося зберегти картинку": "Could not save the picture",
+ "Не вдалося відкрити картинку": "Could not open the picture",
+ "Не вдалося зберегти малюнок: відкрийте нотатку для редагування": "Could not save the drawing: open the note for editing"
 }

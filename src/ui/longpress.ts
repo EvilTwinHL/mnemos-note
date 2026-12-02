@@ -48,6 +48,9 @@ export function longpress(node: HTMLElement, handler: (x: number, y: number) => 
   node.addEventListener('click', click, true)
   node.addEventListener('contextmenu', ctx)
   node.style.setProperty('-webkit-touch-callout', 'none')
+  // Довгий дотик відкриває меню, а не виділяє текст картки
+  node.style.setProperty('-webkit-user-select', 'none')
+  node.style.setProperty('user-select', 'none')
 
   return {
     update(next: (x: number, y: number) => void) {
