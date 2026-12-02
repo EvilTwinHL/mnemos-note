@@ -460,9 +460,14 @@
     gap: 0 !important;
   }
   .pie text {
-    font-size: 2.4px;
-    font-weight: 600;
+    font-size: 2.6px;
+    font-weight: 800;
     fill: #fff;
+    paint-order: stroke fill;
+    stroke: #000;
+    stroke-width: 0.55px;
+    stroke-linejoin: round;
+    filter: drop-shadow(0 0.2px 0.25px rgba(0, 0, 0, 0.8));
     pointer-events: none;
   }
   .h3 {
