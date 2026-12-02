@@ -17,7 +17,14 @@
   const nowKey = new Date().toISOString().slice(0, 7)
   const newId = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36)
   const loans = $derived(loansOf(book))
-  const fmt = (c: number, cur: string) => formatMoney(c, cur, locale())
+  // Знак валюти замість коду: 2 630,00 €
+  const fmt = (c: number, cur: string) => {
+    try {
+      return new Intl.NumberFormat(locale(), { style: 'currency', currency: cur, currencyDisplay: 'narrowSymbol' }).format(c / 100)
+    } catch {
+      return formatMoney(c, cur, locale())
+    }
+  }
   const monthName = (k: string) => new Date(Number(k.slice(0, 4)), Number(k.slice(5)) - 1, 1).toLocaleDateString(locale(), { month: 'long', year: 'numeric' })
   /** Сума, де 0 дозволено (місяць без платежу) */
   const amountOrZero = (t: string): number | null => (/^\s*0+([.,]0+)?\s*$/.test(t) ? 0 : parseAmount(t))
@@ -35,7 +42,7 @@
   function openLoan(item?: Item) {
     const base: Item = item ?? { id: newId(), kind: 'loan', text: '', by: me, created: Date.now(), t: Date.now() }
     loanSheet = { item: base, isNew: !item }
-    lName = item?.text ?? jt('loanDefault')
+    lName = item?.text ?? (loans.length ? '' : jt('loanDefault'))
     lTotal = item?.amount ? amountText(item.amount) : ''
     lStep = item?.step ? amountText(item.step) : ''
     lCur = item?.cur ?? 'EUR'
@@ -166,7 +173,7 @@
 
 {#if loanSheet}
   <Sheet title={loanSheet.isNew ? jt('addLoan') : jt('editLoan')} close={() => (loanSheet = null)}>
-    <label class="f"><span>{jt('loanName')}</span><input bind:value={lName} maxlength="80" /></label>
+    <label class="f"><span>{jt('loanName')}</span><input bind:value={lName} maxlength="80" placeholder={jt('loanDefault')} /></label>
     <label class="f"><span>{jt('loanTotal')}</span><input inputmode="decimal" bind:value={lTotal} placeholder="0,00" /></label>
     <div class="seg" role="group" aria-label={jt('currency')}>
       {#each CURS as k (k)}<button class:on={lCur === k} onclick={() => (lCur = k)}>{k}</button>{/each}
@@ -252,14 +259,16 @@
   }
   .dot {
     flex: none;
-    width: 32px;
-    height: 32px;
+    width: 24px;
+    height: 24px;
     align-self: center;
-    border-radius: 16px;
+    border-radius: 7px;
     border: 2px solid var(--ink2);
     background: transparent;
     color: #fff;
+    font-size: 14px;
     font-weight: 700;
+    line-height: 1;
     padding: 0;
   }
   .done .dot {
@@ -319,7 +328,7 @@
   }
   .plan li {
     display: flex;
-    gap: 6px;
+    gap: 8px;
     align-items: stretch;
   }
   .mo {

@@ -213,7 +213,7 @@
         {#each arcs as a (a.cat)}
           {#if a.len >= 8}
             {@const ang = ((a.at + a.len / 2) / 100) * 2 * Math.PI - Math.PI / 2}
-            <text x={21 + 15.915 * Math.cos(ang)} y={21 + 15.915 * Math.sin(ang) + 0.1} text-anchor="middle" dominant-baseline="central">{Math.round(a.len)}%</text>
+            <text x={21 + 15.915 * Math.cos(ang)} y={21 + 15.915 * Math.sin(ang)} text-anchor="middle" dy="0.35em">{Math.round(a.len)}%</text>
           {/if}
         {/each}
       </svg>
