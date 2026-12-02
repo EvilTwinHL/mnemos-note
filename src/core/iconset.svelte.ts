@@ -72,11 +72,17 @@ async function withoutMissingGlyphs(groups: EmojiGroup[]): Promise<EmojiGroup[]>
         run(w, (k) => on(x0 + k, y1) || on(x0 + k, y1 - 1))
       )
     }
+    // Третя перевірка: усі смайли шрифту однієї ширини, заглушка й нерозпізнана послідовність виходять вужчими чи ширшими
+    const base = ctx.measureText('😀').width
+    const oddWidth = (e: string) => {
+      const r = ctx.measureText(e).width / base
+      return r < 0.9 || r > 1.15
+    }
     return groups.map((g) => ({
       ...g,
       items: g.items.filter(([e]) => {
         const d = draw(e)
-        return !refs.includes(d.join(',')) && !isTofu(d)
+        return !refs.includes(d.join(',')) && !isTofu(d) && !oddWidth(e)
       }),
     }))
   } catch {
