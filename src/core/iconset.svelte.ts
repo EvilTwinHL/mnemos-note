@@ -45,6 +45,19 @@ async function withoutMissingGlyphs(groups: EmojiGroup[]): Promise<EmojiGroup[]>
     }
     // Різні пристрої малюють «немає в шрифті» по-різному, тож порівнюємо одразу з кількома невідомими символами
     const refs = [0x10fffd, 0x1faff, 0x1fa7d, 0xe0001].map((c) => draw(String.fromCodePoint(c)).join(','))
+    // Найнадійніше: найновіші смайли зі списку. Якщо пристрій їх не знає, усі вони малюються однією й тією ж рамкою,
+    // і цю картинку ховаємо скрізь. Якщо знає, усі різні, і нічого не ховаємо.
+    const newest = groups
+      .flatMap((g) => g.items.map(([e]) => e))
+      .filter((e) => [...e].length === 1 && (e.codePointAt(0) ?? 0) >= 0x1f300)
+      .sort((a, b) => (b.codePointAt(0) ?? 0) - (a.codePointAt(0) ?? 0))
+      .slice(0, 8)
+    const seen = new Map<string, number>()
+    for (const e of newest) {
+      const k = draw(e).join(',')
+      seen.set(k, (seen.get(k) ?? 0) + 1)
+    }
+    for (const [k, n] of seen) if (n >= 2) refs.push(k)
     // Друга перевірка: заглушка — чорно-біла прямокутна рамка з порожнім центром, а справжній смайл не такий
     const isTofu = (d: Uint8ClampedArray) => {
       const on = (x: number, y: number) => d[(y * 40 + x) * 4 + 3] >= 40
