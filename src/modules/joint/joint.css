@@ -62,6 +62,23 @@
   width: 44px;
   padding: 0;
 }
+/* Мишка й широке вікно: кнопки менші. На телефоні й планшеті лишаються великими */
+@media (min-width: 900px) and (pointer: fine) {
+  .jx .btn,
+  .jx .pr {
+    height: 34px;
+    padding: 0 12px;
+    border-radius: 10px;
+    font-size: 13px;
+  }
+  .jx .sqr {
+    width: 34px;
+    padding: 0;
+  }
+  .jx .chips .btn {
+    height: 30px;
+  }
+}
 .jx .lbl {
   display: flex;
   flex-direction: column;

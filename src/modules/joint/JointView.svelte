@@ -325,6 +325,7 @@
       <button class="btn sqr gear" aria-label={jt('settings')} onclick={() => (settings = true)}><Icon name="gear" size={19} /></button>
     </header>
 
+    <div class="bar">
     <div class="tools">
       <button class="btn calbtn" class:on={calOpen} aria-expanded={calOpen} onclick={() => (calOpen = !calOpen)}><Icon name="calendar" size={18} />{jt('calendar')}</button>
       <button class="btn" onclick={newEvent}><Icon name="plus" size={16} />{jt('addEvent')}</button>
@@ -337,6 +338,9 @@
       </div>
     {/if}
 
+    </div>
+
+    <div class="side">
     <div class="calwrap" class:open={calOpen}>
       <div class="cal">
         <div class="ch">
@@ -386,6 +390,8 @@
         <p class="empty">{jt('noEvents')}</p>
       {/each}
       </div>
+    </div>
+
     </div>
 
     <div class="tabs" role="tablist">
@@ -506,16 +512,31 @@
     grid-column: 1;
     min-width: 0;
   }
-  /* Широкий екран: день ліворуч, календар праворуч і завжди відкритий */
+  /* Обгортки потрібні лише широкому екрану: на телефоні їх ніби немає */
+  .bar,
+  .side {
+    display: contents;
+  }
+  .bar > *,
+  .side > * {
+    grid-column: 1;
+    min-width: 0;
+  }
+  /* Широкий екран: день ліворуч, календар (завжди відкритий) і події праворуч */
   @container (min-width: 720px) {
     .daybox {
-      grid-template-columns: minmax(0, 1fr) 320px;
-      column-gap: 24px;
+      grid-template-columns: minmax(0, 1fr) 300px;
+      column-gap: 20px;
+    }
+    .side {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      grid-column: 2 !important;
+      grid-row: 1 / span 20;
     }
     .calwrap {
       display: block !important;
-      grid-column: 2 !important;
-      grid-row: 1 / span 20;
     }
     .calbtn {
       display: none !important;
@@ -900,5 +921,72 @@
     justify-content: center;
     border-radius: 12px;
     color: var(--ink2);
+  }
+  /* Мишка й широке вікно (браузер, Windows): щільніше. Дотику це не стосується */
+  @media (pointer: fine) {
+    @container (min-width: 720px) {
+      .secs {
+        width: min(420px, 100%);
+        margin-bottom: 12px;
+      }
+      .secs button,
+      .tabs button {
+        height: 32px;
+        font-size: 13px;
+      }
+      .secs,
+      .tabs {
+        padding: 3px;
+        border-radius: 12px;
+      }
+      .daybox {
+        row-gap: 10px;
+      }
+      .dh h2 {
+        flex: none;
+        min-width: 250px;
+      }
+      .dh .gear {
+        margin-left: auto;
+      }
+      .bar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+      }
+      .cal,
+      .events {
+        border-radius: 14px;
+      }
+      .cd {
+        height: 32px;
+      }
+      .box {
+        width: 34px;
+        padding-top: 8px;
+        min-height: 36px;
+      }
+      .check input {
+        width: 18px;
+        height: 18px;
+        margin-top: 2px;
+      }
+      button.body,
+      .pad {
+        padding: 7px 0;
+      }
+      .name {
+        font-size: 15px;
+        line-height: 20px;
+      }
+      .pen,
+      .grip {
+        width: 30px;
+        height: 34px;
+        border-radius: 8px;
+      }
+    }
   }
 </style>

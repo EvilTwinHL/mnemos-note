@@ -157,6 +157,7 @@
 </script>
 
 <div class="jx fv">
+  <div class="colA">
   <header class="dh">
     <button class="btn sqr" aria-label="‹" onclick={() => shiftMonth(-1)}><Icon name="chev-l" size={20} /></button>
     <h2>{monthTitle}</h2>
@@ -235,6 +236,9 @@
     </ul>
   {/if}
 
+  </div>
+
+  <div class="colB">
   <button class="pr add" onclick={newEntry}><Icon name="plus" size={18} />{jt('addMoney')}</button>
 
   <ul class="list">
@@ -251,6 +255,7 @@
       <li class="empty">{jt('noMoney')}</li>
     {/each}
   </ul>
+  </div>
 </div>
 
 {#if sheet === 'entry' && editing}
@@ -304,6 +309,35 @@
     display: flex;
     flex-direction: column;
     gap: 12px;
+  }
+  .colA,
+  .colB {
+    display: contents;
+  }
+  /* Широке вікно з мишкою: стан і огляд ліворуч, записи праворуч */
+  @media (pointer: fine) {
+    @container (min-width: 720px) {
+      .fv {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 24px;
+        align-items: start;
+      }
+      .colA,
+      .colB {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        min-width: 0;
+      }
+      .ent {
+        min-height: 40px;
+        padding: 5px 10px;
+      }
+      .em {
+        font-size: 18px;
+      }
+    }
   }
   .dh {
     display: flex;
