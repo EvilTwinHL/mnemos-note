@@ -1,5 +1,17 @@
 [
   {
+    "version": "1.7.0",
+    "uk": [
+      "Фінанси: нові категорії витрат «Замовлення їжі» та «Ресторани»."
+    ],
+    "tr": [
+      "Finans: yeni harcama kategorileri «Yemek siparişi» ve «Restoranlar»."
+    ],
+    "en": [
+      "Finance: new spending categories “Food delivery” and “Restaurants”."
+    ]
+  },
+  {
     "version": "1.6.1",
     "uk": [
       "Кредит на комп'ютері: увесь план виплат видно одразу у два стовпці, діаграма окремим блоком."
