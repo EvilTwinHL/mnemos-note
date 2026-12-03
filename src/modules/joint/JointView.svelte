@@ -309,7 +309,9 @@
   function toShop(dish: Item) {
     const have = new Set(listOf(items, 'shop').map((i) => i.text.toLowerCase()))
     const add = ingredients(dish).filter((t) => !have.has(t.toLowerCase()))
-    for (const text of add) put(day, make('shop', text.slice(0, 500)))
+    // Додані разом ідуть тим самим порядком, що й у рецепті
+    const base = Date.now()
+    add.forEach((text, i) => put(day, make('shop', text.slice(0, 500), { created: base + i })))
     if (add.length) celebrate()
     notify(jt('toShopDone') + add.length)
   }

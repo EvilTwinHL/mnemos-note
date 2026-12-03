@@ -69,7 +69,7 @@
   const options = $derived.by(() => {
     if (!listDay) return []
     const own = listDay === item.on ? linked.map((e) => e.item).filter((i) => !i.del) : []
-    return [...new Map([...own, ...freeShop(days, listDay, index, item.id)].map((i) => [i.id, i])).values()]
+    return [...new Map([...own, ...freeShop(days, listDay, index, item.id)].map((i) => [i.id, i])).values()].sort((a, b) => (a.order ?? a.created) - (b.order ?? b.created) || a.id.localeCompare(b.id))
   })
 
   const dayLabel = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString(locale(), { weekday: 'short', day: 'numeric', month: 'short' })

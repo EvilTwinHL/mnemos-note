@@ -34,15 +34,15 @@
   } = $props()
 
   const today = isoOf(new Date())
-  // svelte-ignore state_referenced_locally
-  let who = $state<Who>(me)
+  // Вага починається з людини, з якою ділять планер (g), хто б не відкрив сторінку
+  let who = $state<Who>('g')
   let view = $state<'over' | 'history' | 'charts'>('over')
   let range = $state<Range>(90)
   let grouping = $state<Grouping>('month')
   let opened = $state<string | null>(null)
   let metric = $state<Metric>('kg')
 
-  const PEOPLE: Who[] = ['o', 'g']
+  const PEOPLE: Who[] = ['g', 'o']
   const nameOf = (w: Who) => (w === 'o' ? names?.o : names?.g) || (w === me ? jt('weightMine') : jt('weightOther'))
   const VIEWS: { v: 'over' | 'history' | 'charts'; word: Word }[] = [
     { v: 'over', word: 'overviewTab' },

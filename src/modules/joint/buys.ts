@@ -3,6 +3,9 @@
 import type { Item } from '../../core/joint'
 import type { Entry } from './fin'
 
+/** Той самий порядок, що й у списку покупок: за часом додання (або як переставили руками) */
+const inOrder = (a: Item, b: Item): number => (a.order ?? a.created) - (b.order ?? b.created) || a.id.localeCompare(b.id)
+
 /** Яка витрата оплатила кожну покупку */
 export function boughtIndex(days: Record<string, Item[]>): Map<string, Entry> {
   const out = new Map<string, Entry>()
@@ -24,11 +27,11 @@ export function findShop(days: Record<string, Item[]>, on: string, id: string): 
 }
 
 /** Покупки, які оплатила ця витрата */
-export const buysOf = (days: Record<string, Item[]>, money: Item): Entry[] => (money.buys ?? []).flatMap((id) => findShop(days, money.on ?? '', id) ?? [])
+export const buysOf = (days: Record<string, Item[]>, money: Item): Entry[] => (money.buys ?? []).flatMap((id) => findShop(days, money.on ?? '', id) ?? []).sort((a, b) => inOrder(a.item, b.item))
 
 /** Покупки дня, ще не прив'язані до жодної витрати (або прив'язані до цієї) */
 export const freeShop = (days: Record<string, Item[]>, day: string, index: Map<string, Entry>, money?: string): Item[] =>
-  (days[day] ?? []).filter((i) => i.kind === 'shop' && !i.del && (!index.has(i.id) || index.get(i.id)!.item.id === money))
+  (days[day] ?? []).filter((i) => i.kind === 'shop' && !i.del && (!index.has(i.id) || index.get(i.id)!.item.id === money)).sort(inOrder)
 
 /** Дні, зі списків яких ще є що прив'язати, найновіші перші */
 export const listDays = (days: Record<string, Item[]>, index: Map<string, Entry>, money?: string): string[] =>
