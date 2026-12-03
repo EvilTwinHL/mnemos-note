@@ -2,17 +2,17 @@
   {
     "version": "1.8.0",
     "uk": [
-      "Веселка над квадратиком, коли справу чи покупку позначено.",
+      "Веселки: над позначеною справою чи покупкою і посеред екрана, коли щось додано.",
       "Вага: нова вкладка зі зважуваннями, графіком і ціллю.",
       "«Спільні» тепер називаються «Планер». Посилання, записи й доступ лишилися без змін."
     ],
     "tr": [
-      "Bir iş veya alışveriş işaretlenince kutunun üstünde gökkuşağı açar.",
+      "Gökkuşakları: işaretlenen işin üstünde ve bir şey eklenince ekranın ortasında.",
       "Kilo: tartılar, grafik ve hedef içeren yeni sekme.",
       "«Ortak» artık «Planlayıcı» adını taşıyor. Bağlantı, kayıtlar ve erişim değişmedi."
     ],
     "en": [
-      "A rainbow blooms over the box when you tick a task or a shopping item.",
+      "Rainbows: over a ticked task or shopping item, and in the middle of the screen when something is added.",
       "Weight: a new tab with weigh-ins, a chart and a goal.",
       "Shared is now called Planner. The link, your entries and access are unchanged."
     ]

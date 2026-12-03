@@ -6,6 +6,7 @@
   import { isoOf } from './events'
   import { BUILTIN, amountText, byCategory, entriesOf, formatMoney, monthBounds, monthKey, overview, parseAmount, positionOf, snapshots, totalsOf, updateDue } from './fin'
   import { locale } from './prefs.svelte'
+  import { celebrate } from './rainbow'
   import Sheet from './Sheet.svelte'
   import { jt } from './words'
   import './joint.css'
@@ -114,6 +115,7 @@
     const item: Item = { ...base, kind: 'money', amount, cur, flow, cat, text: what.trim() || catOf(cat).name, t: Date.now() }
     if (flow === 'out' && card && cat !== 'cardpay') item.via = 'card'
     else delete item.via
+    if (editing.isNew) celebrate()
     put(when, item, editing.isNew || when === editing.day ? undefined : editing.day)
     sheet = null
   }
@@ -217,6 +219,7 @@
             <text x={21 + 15.915 * Math.cos(ang)} y={21 + 15.915 * Math.sin(ang)} text-anchor="middle" dy="0.35em">{Math.round(a.len)}%</text>
           {/if}
         {/each}
+        <text class="bow" x="21" y="21" text-anchor="middle" dy="0.35em" aria-hidden="true">🌈</text>
       </svg>
       <ul class="split">
         {#each split as s, i (s.cat)}
@@ -502,6 +505,9 @@
     font-weight: 800;
     fill: #fff;
     pointer-events: none;
+  }
+  .pie text.bow {
+    font-size: 10px;
   }
   .h3 {
     display: flex;

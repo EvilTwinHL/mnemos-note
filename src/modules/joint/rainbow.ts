@@ -1,5 +1,5 @@
-// Маленьке свято над квадратиком, коли справу чи покупку позначено: веселка розквітає, росте й тане,
-// довкола розлітаються кольорові іскри. Чистий DOM, щоб працювало і в застосунку, і на сторінці за посиланням.
+// Маленьке свято: веселка розквітає, росте й тане, довкола розлітаються кольорові іскри. Над квадратиком, коли
+// справу чи покупку позначено, і посеред екрана, коли щось додано. Чистий DOM, щоб працювало й за посиланням.
 
 const COLORS = ['#ff4d4d', '#ff9f1c', '#ffd60a', '#38c172', '#2ec4e6', '#4c6ef5', '#a855f7']
 const NS = 'http://www.w3.org/2000/svg'
@@ -13,15 +13,29 @@ const shape = (tag: string, attrs: Record<string, string | number>): SVGElement 
   return el
 }
 
+// Хто просив менше руху, анімації не бачить
+const calm = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
+
+/** Над квадратиком, який щойно позначили */
 export function bloom(from: Element) {
-  // Хто просив менше руху, анімації не бачить
-  if (typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches) return
+  if (calm()) return
   const box = from.getBoundingClientRect()
   const x = box.left + box.width / 2
   // Біля лівого краю веселка трохи відсувається, щоб не обрізатись
   const left = Math.min(Math.max(4, x - W / 2), window.innerWidth - W - 4)
-  const svg = shape('svg', { width: W, height: H, viewBox: `0 0 ${W} ${H}`, 'aria-hidden': 'true' }) as SVGSVGElement
-  Object.assign(svg.style, { position: 'fixed', left: `${left}px`, top: `${box.top - H + 6}px`, zIndex: '90', pointerEvents: 'none', overflow: 'visible', transformOrigin: `${x - left}px ${H}px` })
+  draw(left, box.top - H + 6, 1, x - left, TIME)
+}
+
+/** Велика посеред екрана: щось додано */
+export function celebrate() {
+  if (calm()) return
+  const scale = Math.min(2.2, (window.innerWidth - 48) / (W * 1.4))
+  draw((window.innerWidth - W * scale) / 2, (window.innerHeight - H * scale) / 2, scale, (W * scale) / 2, 1500)
+}
+
+function draw(left: number, top: number, scale: number, origin: number, time: number) {
+  const svg = shape('svg', { width: W * scale, height: H * scale, viewBox: `0 0 ${W} ${H}`, 'aria-hidden': 'true', class: 'rainbow' }) as SVGSVGElement
+  Object.assign(svg.style, { position: 'fixed', left: `${left}px`, top: `${top}px`, zIndex: '90', pointerEvents: 'none', overflow: 'visible', transformOrigin: `${origin}px ${H * scale}px` })
   const cx = W / 2
   COLORS.forEach((color, i) => {
     const r = 52 - i * 5
@@ -51,10 +65,10 @@ export function bloom(from: Element) {
       { transform: 'scale(1.18)', opacity: 1, offset: 0.7 },
       { transform: 'scale(1.38)', opacity: 0 },
     ],
-    { duration: TIME, easing: 'ease-out', fill: 'forwards' },
+    { duration: time, easing: 'ease-out', fill: 'forwards' },
   )
   const done = () => svg.remove()
   grow.onfinish = done
   // У прихованій вкладці анімація може не закінчитись: прибираємо й за часом
-  setTimeout(done, TIME + 600)
+  setTimeout(done, time + 600)
 }

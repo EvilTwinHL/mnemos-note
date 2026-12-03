@@ -5,6 +5,7 @@
   import Icon from '../../ui/Icon.svelte'
   import { isoOf } from './events'
   import { locale } from './prefs.svelte'
+  import { celebrate } from './rainbow'
   import Sheet from './Sheet.svelte'
   import {
     BMI_BANDS, BMI_STOPS, bmiBand, csvOf, deadlineOf, goalDay, goalId, goalOf, heightOf, metricOf, parseNumber, periodsOf, rangeOf, ratePerWeek, readWTrack, statsOf, trendOf, weekdaysOf, weighId, weighsOf, weightForBmi,
@@ -184,6 +185,7 @@
     const day = fDay || today
     const time = from ? days[from]?.find((i) => i.id === weighId(who))?.time : undefined
     if (from && from !== day) drop(from)
+    if (!from) celebrate()
     put(day, make(day, { kg, fat, fatKg, bmi: b, note: fNote.trim(), time }))
     sheet = null
   }
@@ -247,6 +249,7 @@
     found = null
     sheet = null
     notify(`${jt('imported')}: ${count}`)
+    if (count) celebrate()
   }
   // Мітка на початку файлу, щоб Excel прочитав кирилицю
   const exportCsv = () => download?.(new Blob(['﻿', csvOf(list)], { type: 'text/csv;charset=utf-8' }), `weight-${who === 'o' ? 'owner' : 'partner'}-${today}.csv`)

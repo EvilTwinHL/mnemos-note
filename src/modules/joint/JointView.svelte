@@ -15,7 +15,7 @@
   import EventSheet from './EventSheet.svelte'
   import type { JointFiles } from './files'
   import Photo from './Photo.svelte'
-  import { bloom } from './rainbow'
+  import { bloom, celebrate } from './rainbow'
   import { locale, prefs, savePrefs } from './prefs.svelte'
   import { sortable } from './sortable'
   import SettingsSheet from './SettingsSheet.svelte'
@@ -145,6 +145,7 @@
   const openEntry = (item: Item, where: string | null, isNew = false) => (entry = { item, day: where, isNew, key: ++opened })
   function saveEntry(item: Item, again: boolean) {
     if (!entry) return
+    if (entry.isNew) celebrate()
     put(entry.day, item)
     if (again) entry = { ...entry, item: make(item.kind, '') }
     else entry = null
@@ -241,6 +242,7 @@
   function saveEvent(item: Item, date: string) {
     if (!event) return
     const from = event.day
+    if (event.isNew) celebrate()
     if (event.isNew || date === from) put(date, item)
     else {
       // Перенесення на інший день: спершу запис у новому дні, потім позначка видалення в старому
@@ -290,6 +292,7 @@
     const have = new Set(listOf(items, 'shop').map((i) => i.text.toLowerCase()))
     const add = ingredients(dish).filter((t) => !have.has(t.toLowerCase()))
     for (const text of add) put(day, make('shop', text.slice(0, 500)))
+    if (add.length) celebrate()
     notify(jt('toShopDone') + add.length)
   }
 </script>
@@ -343,6 +346,7 @@
     {#if cities.length}
       <div class="weather">
         {#each cities as c (c.name + c.lat)}<span>{chip(c)}</span>{/each}
+        <span class="bow" aria-hidden="true">🌈</span>
       </div>
     {/if}
 
@@ -590,6 +594,12 @@
     border-radius: 10px;
     background: var(--fl2);
     font-variant-numeric: tabular-nums;
+  }
+  .weather .bow {
+    background: none;
+    padding: 0 2px;
+    font-size: 20px;
+    line-height: 28px;
   }
   h2 {
     flex: 1;

@@ -6,6 +6,7 @@
   import { amountText, formatMoney, parseAmount } from './fin'
   import { loansOf, monthAfter, planOf, type LoanRow } from './loan'
   import { locale } from './prefs.svelte'
+  import { celebrate } from './rainbow'
   import Sheet from './Sheet.svelte'
   import { jt } from './words'
   import './joint.css'
@@ -57,6 +58,7 @@
     const item: Item = { ...loanSheet.item, kind: 'loan', text: lName.trim() || jt('loanDefault'), amount: total, cur: lCur, on: `${lStart || nowKey}-01`, t: Date.now() }
     if (step) item.step = step
     else delete item.step
+    if (loanSheet.isNew) celebrate()
     put(null, item)
     loanSheet = null
   }
@@ -88,8 +90,10 @@
   function togglePaid(loan: Item, row: LoanRow) {
     const done = !row.done
     const item = planItem(loan, row, { amount: row.amount, done })
-    if (done) item.doneBy = me
-    else {
+    if (done) {
+      item.doneBy = me
+      celebrate()
+    } else {
       delete item.done
       delete item.doneBy
     }
