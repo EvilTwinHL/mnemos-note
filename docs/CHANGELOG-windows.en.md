@@ -1,5 +1,5 @@
-## 0.25.15 «Perseus» · 03.12.2026 (web part 0.48.31)
-The whole Perseus release (0.25.0–0.25.15). Everything new in the web part is described in its changelog.
+## 0.25.16 «Perseus» · 03.12.2026 (web part 0.48.32)
+The whole Perseus release (0.25.0–0.25.16). Everything new in the web part is described in its changelog.
 - The “Shared” module and fixes from web 0.48.
 - AI in Shared and restoring deleted entries from web 0.48.9.
 - Copying tasks to the next days from web 0.48.10.
@@ -7,6 +7,7 @@ The whole Perseus release (0.25.0–0.25.15). Everything new in the web part is 
 - Finance and Loan in Shared and cancelling an event for one day, from web 0.48.21.
 - A more compact Shared view and emoji list fixes from web 0.48.29.
 - The new wide Loan view from web 0.48.31.
+- New spending categories from web 0.48.32.
 
 ## 0.24.9 «Hyperion» · 30.11.2026 (web part 0.47.9)
 The whole Hyperion release (0.24.0–0.24.9).

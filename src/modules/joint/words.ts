@@ -234,6 +234,8 @@ const WORDS = {
   badAmount: ['Введіть суму, наприклад 1250,50', 'Tutarı girin, örneğin 1250,50', 'Enter an amount, for example 1250.50'],
   cardNote: ['Погашення картки не рахується витратою', 'Kart ödemesi gider sayılmaz', 'Paying off the card is not counted as spending'],
   cFood: ['Їжа й продукти', 'Yiyecek', 'Food'],
+  cDelivery: ['Замовлення їжі', 'Yemek siparişi', 'Food delivery'],
+  cRestaurant: ['Ресторани', 'Restoranlar', 'Restaurants'],
   cHome: ['Дім і побут', 'Ev', 'Home'],
   cTransport: ['Транспорт', 'Ulaşım', 'Transport'],
   cHealth: ['Здоровʼя', 'Sağlık', 'Health'],

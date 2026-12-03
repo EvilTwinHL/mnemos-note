@@ -1,6 +1,7 @@
-## 0.48.31 «Perseus» · 03.12.2026
-The whole Perseus release (0.48.0–0.48.31).
+## 0.48.32 «Perseus» · 03.12.2026
+The whole Perseus release (0.48.0–0.48.32).
 ### Added
+- Finance: spending categories “Food delivery” and “Restaurants”.
 - “Shared” module: a space with someone close. A day with Tasks, Menu, Shopping and Notes tabs, events above them, a calendar and a recipe book. Needs server 0.13.6; the link is not available with end-to-end encryption.
 - A permanent link without sign-in: the person sees only the shared space. Language (Ukrainian, Turkish, English), theme, weather and time for two cities.
 - Events as in the diary: types, repeats, reminders to the owner; the time is given for a city and each person sees it in their own time zone.

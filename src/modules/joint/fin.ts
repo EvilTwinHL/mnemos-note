@@ -18,6 +18,8 @@ export interface BuiltinCat {
 /** Готові категорії; свої додаються записами «fcat» у книзі. «cardpay» гасить борг картки й не є витратою */
 export const BUILTIN: BuiltinCat[] = [
   { id: 'food', emoji: '🛒', flow: 'out', word: 'cFood' },
+  { id: 'delivery', emoji: '🛵', flow: 'out', word: 'cDelivery' },
+  { id: 'restaurant', emoji: '🍽️', flow: 'out', word: 'cRestaurant' },
   { id: 'home', emoji: '🏠', flow: 'out', word: 'cHome' },
   { id: 'transport', emoji: '🚌', flow: 'out', word: 'cTransport' },
   { id: 'taxi', emoji: '🚕', flow: 'out', word: 'cTaxi' },
