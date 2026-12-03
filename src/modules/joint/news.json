@@ -1,5 +1,17 @@
 [
   {
+    "version": "1.9.0",
+    "uk": [
+      "Вага: кнопка «Зі знімка» читає числа зі знімка екрана ваг прямо на вашому пристрої."
+    ],
+    "tr": [
+      "Kilo: «Görüntüden» düğmesi tartı ekran görüntüsündeki sayıları doğrudan cihazınızda okur."
+    ],
+    "en": [
+      "Weight: “From a screenshot” reads the numbers off a scale screenshot right on your device."
+    ]
+  },
+  {
     "version": "1.8.0",
     "uk": [
       "Покупки пов’язані з фінансами: значок ₺ біля покупки вносить витрачену суму, а у витраті видно, що куплено.",

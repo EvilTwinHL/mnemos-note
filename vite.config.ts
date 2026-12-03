@@ -1,4 +1,4 @@
-import { readFileSync, writeFileSync } from 'node:fs'
+import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { svelte } from '@sveltejs/vite-plugin-svelte'
 import { defineConfig, type Plugin } from 'vite'
 
@@ -46,11 +46,22 @@ const changelogFiles: Plugin = {
   },
 }
 
+// Рушій розпізнавання знімка ваг лежить поруч зі сторінкою (public/ocr), щоб не тягнути його зі сторонніх адрес
+const ocrFiles: Plugin = {
+  name: 'mynote-ocr-files',
+  buildStart() {
+    const dir = new URL('./public/ocr/', import.meta.url)
+    mkdirSync(dir, { recursive: true })
+    const files = ['tesseract.js/dist/worker.min.js', ...['', '-simd', '-relaxedsimd'].map((v) => `tesseract.js-core/tesseract-core${v}-lstm.wasm.js`)]
+    for (const f of files) copyFileSync(new URL(`./node_modules/${f}`, import.meta.url), new URL(f.slice(f.lastIndexOf('/') + 1), dir))
+  },
+}
+
 // https://vite.dev/config/
 export default defineConfig({
   // Відносні шляхи: збірка працює і на сервері, і в оболонці Tauri
   base: './',
-  plugins: [svelte(), versionFile, changelogFiles, betaBrand],
+  plugins: [svelte(), ocrFiles, versionFile, changelogFiles, betaBrand],
   // Сторінку за посиланнями (shared.html) збирає окремо vite.shared.config.ts
   build: { outDir: beta ? 'dist-beta' : pub ? 'dist-public' : 'dist' },
   define: {

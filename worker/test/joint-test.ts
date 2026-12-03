@@ -6,6 +6,7 @@ import news from '../../src/modules/joint/news.json'
 import { mergeNote } from '../src/merge'
 import { momentOf, nextDays, occurrences, remindAt } from '../../src/modules/joint/events'
 import { loansOf, planOf } from '../../src/modules/joint/loan'
+import { deriveMissing, findSuspect, parseScaleText } from '../../src/modules/joint/ocr'
 import { boughtIndex, buysOf, listDays, paidFor } from '../../src/modules/joint/buys'
 import { csvOf, deadlineOf, goalDay, heightOf, periodsOf, ratePerWeek, rangeOf, readWTrack, statsOf, trendOf, weekdaysOf, weighsOf } from '../../src/modules/joint/weight'
 import { amountText, byCategory, entriesOf, lastSunday, nextIso, overview, parseAmount, positionOf, snapshots, totalsOf, updateDue } from '../../src/modules/joint/fin'
@@ -164,5 +165,61 @@ check('оплачені покупки видно, перенесена знах
 check('вільні списки: лише дні з неоплаченим', listDays(sdays, idx).join() === '2026-12-01' && listDays(sdays, idx, 'money-buy').join() === '2026-12-02,2026-12-01')
 check('витрата списку рахується раз', paidFor(sdays['2026-12-01'], idx).length === 1)
 check('видалена витрата звільняє покупки', boughtIndex({ '2026-12-02': [{ ...cp, del: true }] }).size === 0)
+// ---------- Знімок ваг ----------
+// Raw text exactly as Tesseract returned it for the two real screenshots.
+const SHOT_30_NOV = `« Ayrintilar Ei ©
+Viicut Slgtimleri Rapor analizi
+liksel 2) Bi
+67.45.
+30/11/2026 06:09
+49.15 66.16 79.44
+— —— J — —
+Diigiik Saglikh Yiiksek Obez
+@ son Olglime Gore (19/10/2026) +3.85
+( 30 Gunliik En iyi Kilo 67.45
+Viicut dlgiimleri
+© Agirlik (Kg) 67.45
+Yiiksek 8
+€ BMI 25.4
+Yiiksek ®
+& Yag(%) 35.6
+Yiiksek 8
+[@} Viicut Yag Agirhgi(Kg) 24.0
+Yiiksek 0`;
+
+const SHOT_2_DEC = `06:112 al =
+4 Ayrintilar Bf @
+Viicut dlglimleri Rapor analizi
+liksel (©) Bi
+66.45.
+02/12/2026 06:11
+49.15 66.16 79.44
+— —— J — ——
+Diigiik Saglikli Yiiksek Obez
+@ son Olglime Gore (01/12/2026) +0.70
+() 30 Giinliik En iyi Kilo 65.75
+Viicut dlgiimleri
+® Agirlik (Kg) 66.45
+Yiiksek 0
+€) BMI 25.0
+Yiiksek #8
+& Yag(%) 35.0
+Yiiksek 8
+[@} Viicut Yag Agirhgi(Kg) 23.2
+Yiiksek 0
+Bi
+© ler <3 ©, trendyolge ~`;
+
+const NOW = new Date('2026-12-02T12:00:00Z')
+const read = (t: string) => parseScaleText(t, NOW)
+const sameShot = (t: string, w: number, bmi: number, pct: number, kg: number) => {
+  const v = read(t).values
+  return v.weight === w && v.bmi === bmi && v.bodyFatPct === pct && v.bodyFatKg === kg
+}
+check('знімок 30 листопада', sameShot(SHOT_30_NOV, 67.45, 25.4, 35.6, 24) && read(SHOT_30_NOV).measuredAt!.startsWith('2026-11'))
+check('знімок 2 грудня', sameShot(SHOT_2_DEC, 66.45, 25, 35, 23.2))
+check('зіпсована назва та загублена кома', sameShot(SHOT_2_DEC.replace('Viicut Yag Agirhgi(Kg)', 'Vucut Yaq Aqirlqi (Ka)').replace('23.2', '232'), 66.45, 25, 35, 23.2))
+check('порожній текст нічого не вигадує', Object.keys(read('06:12 trendyol').values).length === 0)
+check('незбіжні числа позначаються, відсутні дораховуються', findSuspect({ weight: 66, bodyFatPct: 35, bodyFatKg: 30 }, null).length === 2 && deriveMissing({ weight: 80, bodyFatPct: 25 }, 180).bodyFatKg === 20)
 console.log(failed ? `\nПровалено: ${failed}` : '\nУсе гаразд')
 process.exit(failed ? 1 : 0)

@@ -53,6 +53,7 @@ worker/wrangler.jsonc
 site/dist/
 worker/wrangler.public.jsonc
 dist-public
+public/ocr/*.js
 
 scripts/i18n/.*
 

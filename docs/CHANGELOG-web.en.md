@@ -1,6 +1,7 @@
-## 0.48.39 «Perseus» · 03.12.2026
-The whole Perseus release (0.48.0–0.48.39).
+## 0.48.40 «Perseus» · 03.12.2026
+The whole Perseus release (0.48.0–0.48.40).
 ### Added
+- Weight: “From a screenshot” reads the weight, date, BMI and body fat off a scale screenshot (or a Ctrl+V paste). Recognition runs on the device and the image is not sent anywhere; the site now allows WebAssembly for this.
 - “Shared” is now called “Planner”; links, entries and access are unchanged.
 - Planner: a Weight tab (moved from WTrack) for both people: an overview with a BMI scale and a goal with a target date, history by week, month and year, charts, a CSV table, and import of the history from a WTrack file. The person behind the link needs server 0.14.0.
 - Planner: shopping is linked to finance — the ₺ next to an item records an expense, and the expense shows what was bought; a shopping list can be linked to an expense.

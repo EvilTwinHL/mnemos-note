@@ -1,7 +1,7 @@
 {
   "name": "mynote",
   "private": true,
-  "version": "0.48.39",
+  "version": "0.48.40",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -61,6 +61,7 @@
     "pdfjs-dist": "^6.5.438",
     "pdfmake": "^0.3.15",
     "qrcode-generator": "^2.0.4",
+    "tesseract.js": "7.0.0",
     "yjs": "^13.6.33"
   },
   "overrides": {
