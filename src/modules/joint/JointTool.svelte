@@ -147,12 +147,12 @@
     .jt {
       position: relative;
     }
-    .linkbtn {
+    .ghost.linkbtn {
       position: absolute;
-      top: 8px;
+      top: 7px;
       right: 16px;
       z-index: 1;
-      height: 34px;
+      height: 36px;
       font-size: 13px;
     }
     .panel {

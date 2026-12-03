@@ -117,6 +117,11 @@
     monthSheet = null
   }
 
+  // Широке вікно з мишкою показує весь план одразу: місця вистачає
+  const fine = typeof matchMedia === 'function' && matchMedia('(pointer: fine)').matches
+  let width = $state(0)
+  const wide = $derived(fine && width >= 720)
+
   /** Останній сплачений і три найближчі */
   function compact(rows: LoanRow[]): LoanRow[] {
     const first = rows.findIndex((r) => !r.done && r.amount > 0)
@@ -126,7 +131,7 @@
   }
 </script>
 
-<div class="jx lv">
+<div class="jx lv" class:wide bind:clientWidth={width}>
   {#each loans as loan (loan.id)}
     {@const plan = planOf(loan, book)}
     {@const cur = loan.cur ?? 'EUR'}
@@ -134,7 +139,7 @@
     {@const left = plan.rows.filter((r) => !r.done && r.amount > 0)}
     {@const pct = total ? Math.min(100, (plan.paid / total) * 100) : 0}
     {@const next = plan.rows.find((r) => !r.done && r.amount > 0)}
-    {@const all = open[loan.id]}
+    {@const all = wide || open[loan.id]}
     {@const list = all ? plan.rows : compact(plan.rows)}
     <section class="card">
       <div class="inner">
@@ -171,8 +176,10 @@
           </li>
         {/each}
       </ul>
-      <button class="lnk" onclick={() => (open[loan.id] = !all)}>{all ? jt('hideAll') : jt('showAll')}</button>
-      {#if plan.end}<p class="hint">{jt('lastPay')} {monthName(plan.end)}</p>{/if}
+      {#if !wide}
+        <button class="lnk" onclick={() => (open[loan.id] = !all)}>{all ? jt('hideAll') : jt('showAll')}</button>
+        {#if plan.end}<p class="hint">{jt('lastPay')} {monthName(plan.end)}</p>{/if}
+      {/if}
       </div>
       </div>
     </section>
@@ -216,7 +223,6 @@
     gap: 14px;
   }
   .card {
-    container-type: inline-size;
     padding: 14px;
     border-radius: 16px;
     background: var(--fl2);
@@ -230,42 +236,62 @@
   .half {
     display: contents;
   }
-  /* Широка картка з мишкою: кільце й підсумки ліворуч, план праворуч */
-  @media (pointer: fine) {
-    @container (min-width: 640px) {
-      .inner {
-        display: grid;
-        grid-template-columns: 260px minmax(0, 1fr);
-        column-gap: 24px;
-        align-items: start;
-      }
-      header {
-        grid-column: 1 / -1;
-      }
-      .half {
-        display: flex;
-        flex-direction: column;
-        gap: 8px;
-        min-width: 0;
-      }
-      .ring {
-        width: 170px;
-        height: 170px;
-      }
-      .mo {
-        min-height: 40px;
-        padding: 5px 10px;
-      }
-      .go {
-        padding: 6px 12px;
-        font-size: 13px;
-      }
-    }
-    @container (min-width: 720px) {
-      .lv > .pr {
-        align-self: flex-start;
-      }
-    }
+  /* Широке вікно з мишкою: назва зверху, кільце з підсумками окремим блоком, поряд увесь план у кілька стовпців */
+  .wide .card {
+    padding: 0;
+    border: 0;
+    background: none;
+  }
+  .wide .inner {
+    display: grid;
+    grid-template-columns: 300px minmax(0, 1fr);
+    gap: 12px 16px;
+    align-items: start;
+  }
+  .wide header {
+    grid-column: 1 / -1;
+  }
+  .wide .half {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-width: 0;
+    padding: 14px;
+    border-radius: 14px;
+    background: var(--fl2);
+    border: 1px solid var(--bd);
+  }
+  .wide .half:first-of-type {
+    position: sticky;
+    top: 0;
+  }
+  .wide .sum dd {
+    white-space: nowrap;
+  }
+  .wide h3 {
+    margin: 0;
+  }
+  .wide .plan {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .wide .mo {
+    min-height: 44px;
+    padding: 6px 10px;
+    background: var(--fl);
+  }
+  .wide .done .mo {
+    background: rgba(76, 190, 120, 0.22);
+  }
+  .wide .go {
+    align-self: center;
+    padding: 8px 14px;
+    font-size: 13px;
+    white-space: nowrap;
+  }
+  .wide > .pr {
+    align-self: flex-start;
   }
   header {
     display: flex;
@@ -381,8 +407,8 @@
     min-height: 48px;
     background: var(--bg, transparent);
   }
-  .mo .nm {
-    text-transform: capitalize;
+  .mo .nm::first-letter {
+    text-transform: uppercase;
   }
   .mo b {
     text-align: right;
