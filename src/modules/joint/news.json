@@ -1,5 +1,17 @@
 [
   {
+    "version": "1.6.1",
+    "uk": [
+      "Кредит на комп'ютері: увесь план виплат видно одразу в кілька стовпців, діаграма окремим блоком."
+    ],
+    "tr": [
+      "Bilgisayarda kredi: tüm ödeme planı birkaç sütunda bir arada görünür, grafik ayrı bir blokta."
+    ],
+    "en": [
+      "Loan on a computer: the whole payment plan is visible at once in several columns, with the chart in its own block."
+    ]
+  },
+  {
     "version": "1.6.0",
     "uk": [
       "На комп'ютері «Спільні» стали компактнішими: менші кнопки, події під календарем, фінанси й кредит у дві колонки."
