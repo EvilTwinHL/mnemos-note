@@ -32,6 +32,7 @@
     notify,
     shared,
     share,
+    download,
   }: {
     days: Record<string, Item[]>
     recipes: Item[]
@@ -48,6 +49,8 @@
     shared: City[]
     /** Є лише у власника: зберегти спільні міста */
     share?: (list: City[]) => void
+    /** Є лише в застосунку: зберегти файл (вікно «Зберегти як» у Windows) */
+    download?: (blob: Blob, name: string) => void
   } = $props()
 
   // Власник міняє спільний список; людина за посиланням бачить його, доки не вибере власні міста
@@ -319,7 +322,7 @@
   {:else if section === 'loan'}
     <LoanView book={ledger} {me} {put} {notify} />
   {:else if section === 'weight'}
-    <WeightView {days} book={ledger} {me} {names} {put} {notify} />
+    <WeightView {days} book={ledger} {me} {names} {put} {notify} {download} />
   {:else}
   <section class="daybox">
     <header class="dh">

@@ -56,7 +56,7 @@ export interface Item {
   skip?: string[]
   /** loan: amount — вся сума, step — звичайний платіж на місяць, on — перший місяць. lplan: платіж за місяць on (cat — кредит), done — сплачено */
   step?: number
-  /** weigh: чия вага (who), кг, жир у % і кг, ІМТ. wgoal (у книзі): ціль у кг і зріст у см */
+  /** weigh: чия вага (who), кг, жир у % і кг, ІМТ. wgoal (у книзі): ціль у кг, зріст у см і бажаний термін (on) */
   who?: Who
   kg?: number
   fat?: number
@@ -189,6 +189,7 @@ function cleanWeight(item: Item, r: Partial<Item>) {
   if (item.kind === 'wgoal') {
     if (within(r.goal, WEIGHT_MIN, WEIGHT_MAX)) item.goal = r.goal
     if (within(r.height, 100, 250)) item.height = r.height
+    if (isIsoDay(r.on)) item.on = r.on
     return
   }
   if (within(r.kg, WEIGHT_MIN, WEIGHT_MAX)) item.kg = r.kg

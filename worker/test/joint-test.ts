@@ -6,7 +6,7 @@ import news from '../../src/modules/joint/news.json'
 import { mergeNote } from '../src/merge'
 import { momentOf, nextDays, occurrences, remindAt } from '../../src/modules/joint/events'
 import { loansOf, planOf } from '../../src/modules/joint/loan'
-import { goalDay, ratePerWeek, rangeOf, readWTrack, trendOf, weighsOf } from '../../src/modules/joint/weight'
+import { csvOf, deadlineOf, goalDay, heightOf, periodsOf, ratePerWeek, rangeOf, readWTrack, statsOf, trendOf, weekdaysOf, weighsOf } from '../../src/modules/joint/weight'
 import { amountText, byCategory, entriesOf, lastSunday, nextIso, overview, parseAmount, positionOf, snapshots, totalsOf, updateDue } from '../../src/modules/joint/fin'
 
 let failed = 0
@@ -142,6 +142,14 @@ const pace = ratePerWeek(series)
 check('темп і прогноз ведуть до цілі', pace !== null && pace < 0 && goalDay(trendOf(series)[2], 75, pace, '2026-11-15')! > '2026-11-15' && goalDay(79, 90, pace, '2026-11-15') === null)
 check('зміна за період рахується від зважування перед ним', rangeOf(series, 7, '2026-11-15').change === -1)
 const wt = readWTrack(JSON.stringify({ measurements: [{ measuredAt: '2026-11-01T06:00:00Z', weight: 80.4, bodyFatPct: 22 }, { measuredAt: '2026-11-01T07:00:00Z', weight: 80.1 }, { measuredAt: 'ні', weight: 70 }], settings: { goalWeight: 75, heightCm: 180 } }))
+const months = periodsOf(weighsOf(Object.fromEntries([wg('2026-10-30', 82), wg('2026-11-01', 80), wg('2026-11-08', 79)]), 'o'), 'month')
+check('історія за місяцями: середнє і зміна від попереднього', months.map((m) => m.start).join() === '2026-11-01,2026-10-01' && months[0].avg === 79.5 && months[0].change === -3 && months[1].change === null)
+check('тиждень починається з понеділка', periodsOf(series, 'week')[0].start === '2026-11-09')
+check('середнє, найменша й найбільша', statsOf(series)?.avg === 79 && statsOf(series)?.min.kg === 78 && statsOf(series)?.max.day === '2026-11-01')
+check('термін: темп лише від тижня', deadlineOf(80, 73, '2026-11-15', '2026-11-01')?.perWeek === 3.5 && deadlineOf(80, 73, '2026-11-04', '2026-11-01')?.perWeek === null && deadlineOf(80, 73, '2026-10-01', '2026-11-01') === null)
+check('дні тижня як відхилення від середнього', weekdaysOf([{ day: '2026-11-02', v: 80 }, { day: '2026-11-03', v: 78 }]).slice(0, 3).join() === '1,-1,')
+check('зріст з пари вага та ІМТ', heightOf(weighsOf({ '2026-11-01': [{ ...wg('2026-11-01', 81)[1][0], bmi: 25 }] }, 'o')) === 180)
+check('таблиця не перетворює примітку на формулу', csvOf(weighsOf({ '2026-11-01': [{ ...wg('2026-11-01', 81)[1][0], more: '=1+1' }] }, 'o')).includes("'=1+1"))
 check('файл WTrack: останнє за день, ціль і зріст', wt?.weighs.length === 1 && wt.weighs[0].kg === 80.1 && wt.goal === 75 && wt.height === 180 && readWTrack('{}') === null)
 console.log(failed ? `\nПровалено: ${failed}` : '\nУсе гаразд')
 process.exit(failed ? 1 : 0)

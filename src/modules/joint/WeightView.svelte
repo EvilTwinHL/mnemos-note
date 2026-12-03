@@ -1,12 +1,16 @@
 <script lang="ts">
-  // «Вага»: зважування кожної людини, графік зі згладженою лінією, ціль із прогнозом, історія.
+  // «Вага» (перенесено з WTrack): огляд, історія за періодами та графіки; окремо для кожної людини.
   // Власник може один раз перенести історію з WTrack (його файл «Експорт JSON»).
   import { WEIGHT_MAX, WEIGHT_MIN, type Item, type Names, type Who } from '../../core/joint'
   import Icon from '../../ui/Icon.svelte'
   import { isoOf } from './events'
   import { locale } from './prefs.svelte'
   import Sheet from './Sheet.svelte'
-  import { bmiOf, goalDay, goalId, goalOf, parseNumber, rangeOf, ratePerWeek, readWTrack, trendOf, weighId, weighsOf, type Imported, type Range, type Weigh } from './weight'
+  import {
+    BMI_BANDS, BMI_STOPS, bmiBand, csvOf, deadlineOf, goalDay, goalId, goalOf, heightOf, metricOf, parseNumber, periodsOf, rangeOf, ratePerWeek, readWTrack, statsOf, trendOf, weekdaysOf, weighId, weighsOf, weightForBmi,
+    type Grouping, type Imported, type Metric, type Period, type Range, type Weigh,
+  } from './weight'
+  import WeightChart from './WeightChart.svelte'
   import { jt, type Word } from './words'
   import './joint.css'
 
@@ -17,6 +21,7 @@
     names,
     put,
     notify,
+    download,
   }: {
     days: Record<string, Item[]>
     book: Item[]
@@ -24,16 +29,25 @@
     names: Names | null
     put: (day: string | null, item: Item, from?: string) => void
     notify: (m: string) => void
+    download?: (blob: Blob, name: string) => void
   } = $props()
 
   const today = isoOf(new Date())
   // svelte-ignore state_referenced_locally
   let who = $state<Who>(me)
+  let view = $state<'over' | 'history' | 'charts'>('over')
   let range = $state<Range>(90)
-  let all = $state(false)
+  let grouping = $state<Grouping>('month')
+  let opened = $state<string | null>(null)
+  let metric = $state<Metric>('kg')
 
   const PEOPLE: Who[] = ['o', 'g']
   const nameOf = (w: Who) => (w === 'o' ? names?.o : names?.g) || (w === me ? jt('weightMine') : jt('weightOther'))
+  const VIEWS: { v: 'over' | 'history' | 'charts'; word: Word }[] = [
+    { v: 'over', word: 'overviewTab' },
+    { v: 'history', word: 'historyTab' },
+    { v: 'charts', word: 'chartsTab' },
+  ]
   const RANGES: { v: Range; word: Word }[] = [
     { v: 7, word: 'rg7' },
     { v: 30, word: 'rg30' },
@@ -41,54 +55,83 @@
     { v: 365, word: 'rg365' },
     { v: 0, word: 'rgAll' },
   ]
+  const GROUPS: { v: Grouping; word: Word }[] = [
+    { v: 'week', word: 'weekGroup' },
+    { v: 'month', word: 'monthGroup' },
+    { v: 'year', word: 'yearGroup' },
+  ]
+  const METRICS: { v: Metric; word: Word }[] = [
+    { v: 'kg', word: 'weightWord' },
+    { v: 'bmi', word: 'bmi' },
+    { v: 'fat', word: 'fatPct' },
+    { v: 'fatKg', word: 'fatKg' },
+  ]
+  const BAND_WORD: Record<string, Word> = { under: 'bmiUnder', normal: 'bmiNormal', over: 'bmiOver', obese: 'bmiObese' }
+  const BAND_COLOR: Record<string, string> = { under: '#4c8dd6', normal: '#2fa866', over: '#d69a1f', obese: '#d9534f' }
 
   const list = $derived(weighsOf(days, who))
   const last = $derived(list[list.length - 1])
+  const previous = $derived(list[list.length - 2])
   const goal = $derived(goalOf(book, who))
-  const view = $derived(rangeOf(list, range, today))
-  const rate = $derived(ratePerWeek(list))
+  const height = $derived(heightOf(list, goal))
+  const span = $derived(rangeOf(list, range, today))
+  const stats = $derived(statsOf(span.inside))
   const trend = $derived(trendOf(list))
+  const rate = $derived(ratePerWeek(list))
   const eta = $derived(goal?.goal && last ? goalDay(trend[trend.length - 1], goal.goal, rate, today) : null)
-  const bmi = $derived(last ? (last.item.bmi ?? bmiOf(last.kg, goal?.height)) : null)
+  const due = $derived(goal?.goal && goal.on && last ? deadlineOf(last.kg, goal.goal, goal.on, today) : null)
+  const bmi = $derived(last ? metricOf(last, 'bmi', height) : null)
 
   const n = (v: number, digits = 1) => v.toLocaleString(locale(), { minimumFractionDigits: 0, maximumFractionDigits: digits })
-  const signed = (v: number, digits = 1) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${n(Math.abs(v), digits)}`
+  const signed = (v: number, digits = 2) => `${v > 0 ? '+' : v < 0 ? '−' : ''}${n(Math.abs(v), digits)}`
   const dayLabel = (d: string, year = false) => new Date(`${d}T12:00:00`).toLocaleDateString(locale(), { day: 'numeric', month: 'short', ...(year ? { year: 'numeric' } : {}) })
+  const weekday = (d: string) => new Date(`${d}T12:00:00`).toLocaleDateString(locale(), { weekday: 'short' })
+  const unit = (m: Metric) => (m === 'kg' || m === 'fatKg' ? ` ${jt('kg')}` : m === 'fat' ? '%' : '')
 
-  // ---------- Графік ----------
-  const W = 320
-  const H = 170
-  const chart = $derived.by(() => {
-    const pts = view.inside
-    if (pts.length < 2) return null
-    const from = list.length - pts.length
-    const line = trend.slice(from)
-    const values = [...pts.map((p) => p.kg), ...line]
-    // Лінію цілі показуємо, лише коли вона поруч: інакше вона сплющує графік
-    const spread = Math.max(...values) - Math.min(...values)
-    const near = goal?.goal !== undefined && goal.goal >= Math.min(...values) - spread - 3 && goal.goal <= Math.max(...values) + spread + 3
-    if (near) values.push(goal!.goal!)
-    const lo = Math.min(...values) - 0.5
-    const hi = Math.max(...values) + 0.5
-    const t = (d: string) => Date.parse(`${d}T00:00:00Z`)
-    const x0 = t(pts[0].day)
-    const span = t(pts[pts.length - 1].day) - x0 || 1
-    const x = (d: string) => 34 + ((t(d) - x0) / span) * (W - 42)
-    const y = (v: number) => 8 + ((hi - v) / (hi - lo)) * (H - 28)
-    return {
-      dots: pts.map((p) => ({ x: x(p.day), y: y(p.kg), day: p.day })),
-      path: pts.map((p, i) => `${x(p.day).toFixed(1)},${y(line[i]).toFixed(1)}`).join(' '),
-      ticks: [hi - 0.5, (hi + lo) / 2, lo + 0.5].map((v) => ({ v, y: y(v) })),
-      goal: near ? y(goal!.goal!) : null,
-      first: pts[0].day,
-      last: pts[pts.length - 1].day,
-    }
+  // ---------- Інші показники: останнє значення і зміна від попереднього ----------
+  const others = $derived.by(() => {
+    if (!last) return []
+    return METRICS.filter((m) => m.v !== 'kg').flatMap((m) => {
+      const now = metricOf(last, m.v, height)
+      if (now === null) return []
+      const before = [...list].slice(0, -1).reverse().find((w) => metricOf(w, m.v, height) !== null)
+      return [{ ...m, now, before, delta: before ? now - metricOf(before, m.v, height)! : null }]
+    })
   })
 
-  const history = $derived([...list].reverse())
-  const delta = (w: Weigh) => {
-    const i = list.indexOf(w)
+  // ---------- Графіки ----------
+  const overPoints = $derived(span.line.map((w) => ({ day: w.day, v: w.kg })))
+  const chartPoints = $derived(
+    span.inside.flatMap((w) => {
+      const v = metricOf(w, metric, height)
+      return v === null ? [] : [{ day: w.day, v }]
+    }),
+  )
+  const smooth = (points: { day: string; v: number }[]) => (points.length > 2 ? trendOf(points.map((p) => ({ day: p.day, kg: p.v, item: last!.item }))) : undefined)
+  const healthy = $derived(metric === 'kg' && height ? { from: weightForBmi(18.5, height), to: weightForBmi(25, height) } : metric === 'bmi' ? { from: 18.5, to: 25 } : undefined)
+  const byDay = $derived(weekdaysOf(chartPoints))
+  const dayPeak = $derived(Math.max(0.01, ...byDay.map((v) => Math.abs(v ?? 0))))
+  // Понеділок 2026-01-05: назви днів тижня мовою пристрою
+  const weekdayNames = $derived(Array.from({ length: 7 }, (_, i) => new Date(2026, 0, 5 + i).toLocaleDateString(locale(), { weekday: 'short' })))
+
+  // ---------- Історія ----------
+  const periods = $derived(periodsOf(list, grouping))
+  const openKey = $derived(opened ?? periods[0]?.start ?? '')
+  function periodName(p: Period): string {
+    const d = new Date(`${p.start}T12:00:00`)
+    if (grouping === 'year') return String(d.getFullYear())
+    if (grouping === 'month') return d.toLocaleDateString(locale(), { month: 'long' })
+    const end = new Date(d)
+    end.setDate(end.getDate() + 6)
+    return `${dayLabel(p.start)} – ${dayLabel(isoOf(end))}`
+  }
+  const deltaOf = (w: Weigh) => {
+    const i = list.findIndex((x) => x.day === w.day)
     return i > 0 ? w.kg - list[i - 1].kg : null
+  }
+  const details = (w: Weigh) => {
+    const b = metricOf(w, 'bmi', height)
+    return [b ? `${jt('bmi')} ${n(b)}` : '', w.item.fat ? `${jt('fatPct').replace(', %', '')} ${n(w.item.fat)}%` : '', w.item.more ?? ''].filter(Boolean).join(' · ')
   }
 
   // ---------- Запис ----------
@@ -100,6 +143,7 @@
   let fFatKg = $state('')
   let fBmi = $state('')
   let fNote = $state('')
+  let sure = $state<string | null>(null)
   const taken = $derived(sheet === 'weigh' && fDay !== from && list.some((w) => w.day === fDay))
 
   function openWeigh(w?: Weigh) {
@@ -110,6 +154,7 @@
     fFatKg = w?.item.fatKg ? String(w.item.fatKg) : ''
     fBmi = w?.item.bmi ? String(w.item.bmi) : ''
     fNote = w?.item.more ?? ''
+    sure = null
     sheet = 'weigh'
   }
 
@@ -137,39 +182,46 @@
     const b = opt(fBmi, 8, 90)
     if (kg === null || fat === null || fatKg === null || b === null) return notify(jt('badNumber'))
     const day = fDay || today
+    const time = from ? days[from]?.find((i) => i.id === weighId(who))?.time : undefined
     if (from && from !== day) drop(from)
-    put(day, make(day, { kg, fat, fatKg, bmi: b, note: fNote.trim() }))
+    put(day, make(day, { kg, fat, fatKg, bmi: b, note: fNote.trim(), time }))
     sheet = null
   }
 
-  function removeWeigh() {
-    if (from) drop(from)
+  /** Перший дотик питає, другий видаляє */
+  function remove(day: string) {
+    if (sure !== day) return (sure = day)
+    drop(day)
+    sure = null
     sheet = null
   }
 
   // ---------- Ціль і зріст ----------
   let gGoal = $state('')
   let gHeight = $state('')
+  let gOn = $state('')
   function openGoal() {
     gGoal = goal?.goal ? String(goal.goal) : ''
     gHeight = goal?.height ? String(goal.height) : ''
+    gOn = goal?.on ?? ''
     sheet = 'goal'
   }
-  function writeGoal(target: number | undefined, height: number | undefined) {
+  function writeGoal(target: number | undefined, cm: number | undefined, on: string | undefined) {
     const item: Item = { id: goalId(who), kind: 'wgoal', text: 'goal', who, by: me, created: goal?.created ?? Date.now(), t: Date.now() }
     if (target) item.goal = target
-    if (height) item.height = height
+    if (cm) item.height = cm
+    if (on) item.on = on
     put(null, item)
   }
   function saveGoal() {
     const target = gGoal.trim() ? parseNumber(gGoal, WEIGHT_MIN, WEIGHT_MAX) : undefined
-    const height = gHeight.trim() ? parseNumber(gHeight, 100, 250) : undefined
-    if (target === null || height === null) return notify(jt('badNumber'))
-    writeGoal(target, height)
+    const cm = gHeight.trim() ? parseNumber(gHeight, 100, 250) : undefined
+    if (target === null || cm === null) return notify(jt('badNumber'))
+    writeGoal(target, cm, gOn || undefined)
     sheet = null
   }
 
-  // ---------- Перенесення з WTrack ----------
+  // ---------- Перенесення з WTrack і таблиця ----------
   let found = $state.raw<Imported | null>(null)
   async function pickFile(e: Event & { currentTarget: HTMLInputElement }) {
     const file = e.currentTarget.files?.[0]
@@ -189,95 +241,211 @@
     const count = fresh.length
     for (const w of fresh) put(w.day, make(w.day, w))
     const target = goal?.goal ?? found.goal
-    const height = goal?.height ?? found.height
-    if (target !== goal?.goal || height !== goal?.height) writeGoal(target, height)
+    const cm = goal?.height ?? found.height
+    const on = goal?.on ?? found.goalDay
+    if (target !== goal?.goal || cm !== goal?.height || on !== goal?.on) writeGoal(target, cm, on)
     found = null
     sheet = null
     notify(`${jt('imported')}: ${count}`)
   }
+  // Мітка на початку файлу, щоб Excel прочитав кирилицю
+  const exportCsv = () => download?.(new Blob(['﻿', csvOf(list)], { type: 'text/csv;charset=utf-8' }), `weight-${who === 'o' ? 'owner' : 'partner'}-${today}.csv`)
 </script>
 
+{#snippet pill(v: number, suffix = '')}
+  <span class="pill" class:up={v > 0.004} class:down={v < -0.004}>{v > 0.004 ? '▲' : v < -0.004 ? '▼' : ''} {signed(v)}{suffix}</span>
+{/snippet}
+
+{#snippet ranges()}
+  <div class="seg small" role="group" aria-label={jt('period')}>
+    {#each RANGES as r (r.v)}<button class:on={range === r.v} onclick={() => (range = r.v)}>{jt(r.word)}</button>{/each}
+  </div>
+{/snippet}
+
 <div class="jx wv">
-  <div class="seg" role="group" aria-label={jt('weightWho')}>
-    {#each PEOPLE as p (p)}<button class:on={who === p} onclick={() => ((who = p), (all = false))}>{nameOf(p)}</button>{/each}
+  <div class="top">
+    <div class="seg" role="group" aria-label={jt('weightWho')}>
+      {#each PEOPLE as p (p)}<button class:on={who === p} onclick={() => ((who = p), (opened = null))}>{nameOf(p)}</button>{/each}
+    </div>
+    <button class="pr add" onclick={() => openWeigh()}><Icon name="plus" size={18} />{jt('addWeigh')}</button>
+  </div>
+  <div class="seg views" role="tablist">
+    {#each VIEWS as v (v.v)}<button role="tab" aria-selected={view === v.v} class:on={view === v.v} onclick={() => (view = v.v)}>{jt(v.word)}</button>{/each}
   </div>
 
-  <div class="cols">
-    <div class="half">
-      <div class="now">
-        <small>{last ? dayLabel(last.day, true) : jt('noWeigh')}</small>
-        <b>{last ? `${n(last.kg, 2)} ${jt('kg')}` : '—'}</b>
-        {#if view.change !== null}<span class:up={view.change > 0} class:down={view.change < 0}>{view.change > 0 ? '▲' : view.change < 0 ? '▼' : ''} {signed(view.change)} {jt('kg')}</span>{/if}
-      </div>
-
-      <div class="seg small" role="group" aria-label={jt('period')}>
-        {#each RANGES as r (r.v)}<button class:on={range === r.v} onclick={() => (range = r.v)}>{jt(r.word)}</button>{/each}
-      </div>
-
-      {#if chart}
-        <svg viewBox="0 0 {W} {H}" role="img" aria-label={jt('weightTab')}>
-          {#each chart.ticks as t (t.y)}
-            <line class="grid" x1="34" x2={W - 8} y1={t.y} y2={t.y} />
-            <text x="28" y={t.y} text-anchor="end" dy="0.35em">{n(t.v)}</text>
-          {/each}
-          {#if chart.goal !== null}<line class="goal" x1="34" x2={W - 8} y1={chart.goal} y2={chart.goal} />{/if}
-          <polyline class="trend" points={chart.path} />
-          {#each chart.dots as d (d.day)}<circle cx={d.x} cy={d.y} r="2.4" />{/each}
-          <text x="34" y={H - 4}>{dayLabel(chart.first)}</text>
-          <text x={W - 8} y={H - 4} text-anchor="end">{dayLabel(chart.last)}</text>
-        </svg>
-      {/if}
-
-      <dl class="sum">
-        {#if rate !== null}<div><dt>{jt('rate')}</dt><dd>{signed(rate, 2)} {jt('kg')}</dd></div>{/if}
-        <div><dt>{jt('goalWeight')}</dt><dd>{goal?.goal ? `${n(goal.goal)} ${jt('kg')}` : '—'}</dd></div>
-        {#if goal?.goal && last}
-          <div><dt>{jt('toGoal')}</dt><dd>{n(Math.abs(last.kg - goal.goal))} {jt('kg')}</dd></div>
-          <div><dt>{jt('goalWhen')}</dt><dd>{eta ? dayLabel(eta, true) : '—'}</dd></div>
+  {#if !last}
+    <p class="hint">{jt('noWeigh')}</p>
+  {:else if view === 'over'}
+    <div class="hero">
+      <section class="card">
+        <h3>{jt('currentWeight')}</h3>
+        <small>{dayLabel(last.day, true)}</small>
+        <b class="big">{n(last.kg, 2)} <i>{jt('kg')}</i></b>
+        {#if previous}<p class="since">{@render pill(last.kg - previous.kg, ` ${jt('kg')}`)} <span>{jt('sinceDay')} {dayLabel(previous.day)}</span></p>{/if}
+        {#if bmi && height}
+          {@const band = bmiBand(bmi)}
+          {@const at = (v: number) => Math.max(0, Math.min(100, ((v - BMI_STOPS[0]) / (BMI_STOPS[4] - BMI_STOPS[0])) * 100))}
+          <div class="bmi">
+            <div class="bt"><span>{jt('bmi')} <b>{n(bmi)}</b></span><span style:color={BAND_COLOR[band]}>● {jt(BAND_WORD[band])}</span></div>
+            <div class="track">
+              {#each BMI_BANDS as b, i (b)}<span style:flex={BMI_STOPS[i + 1] - BMI_STOPS[i]} style:background={BAND_COLOR[b]} style:opacity={b === band ? 1 : 0.3}></span>{/each}
+              <i style:left="{at(bmi)}%"></i>
+            </div>
+            <div class="marks">{#each BMI_STOPS.slice(1, -1) as s (s)}<span style:left="{at(s)}%">{n(weightForBmi(s, height))}</span>{/each}</div>
+            <small>{jt('bmiLimits')}</small>
+          </div>
         {/if}
-        {#if bmi}<div><dt>{jt('bmi')}</dt><dd>{n(bmi)}</dd></div>{/if}
-        {#if last?.item.fat}<div><dt>{jt('fatPct')}</dt><dd>{n(last.item.fat)}%{last.item.fatKg ? ` · ${n(last.item.fatKg)} ${jt('kg')}` : ''}</dd></div>{/if}
-      </dl>
-      <button class="btn" onclick={openGoal}><Icon name="pencil" size={16} />{jt('goalEdit')}</button>
+      </section>
+
+      <section class="card">
+        <h3>{jt('goalWeight')}</h3>
+        {#if goal?.goal}
+          {@const left = goal.goal - last.kg}
+          <b class="mid">{n(goal.goal)} <i>{jt('kg')}</i></b>
+          <p class="status">{Math.abs(left) < 0.1 ? jt('goalReached') : `${jt(left < 0 ? 'toLose' : 'toGain')}: ${n(Math.abs(left), 2)} ${jt('kg')}`}</p>
+          <dl>
+            {#if goal.on && due}
+              <div><dt>{jt('deadline')}</dt><dd>{dayLabel(goal.on, true)}</dd></div>
+              <div><dt>{jt('daysLeft')}</dt><dd>{due.days}</dd></div>
+              {#if due.perWeek !== null}<div><dt>{jt('needPerWeek')}</dt><dd>{n(due.perWeek, 2)} {jt('kg')}</dd></div>{/if}
+            {/if}
+            {#if rate !== null}<div><dt>{jt('rate')}</dt><dd>{signed(rate)} {jt('kg')}</dd></div>{/if}
+            <div><dt>{jt('goalWhen')}</dt><dd>{eta ? dayLabel(eta, true) : '—'}</dd></div>
+          </dl>
+        {:else}
+          <p class="hint">{jt('noGoal')}</p>
+        {/if}
+        <button class="btn" onclick={openGoal}><Icon name="pencil" size={16} />{jt('goalEdit')}</button>
+      </section>
     </div>
 
-    <div class="half">
-      <button class="pr" onclick={() => openWeigh()}><Icon name="plus" size={18} />{jt('addWeigh')}</button>
-      <ul>
-        {#each all ? history : history.slice(0, 14) as w (w.day)}
-          {@const d = delta(w)}
-          <li>
-            <button class="row" onclick={() => openWeigh(w)}>
-              <span class="when">{dayLabel(w.day, true)}{#if w.item.more}<small>{w.item.more}</small>{/if}</span>
-              {#if d !== null && Math.abs(d) >= 0.005}<small class:up={d > 0} class:down={d < 0}>{d > 0 ? '▲' : '▼'} {signed(d, 2)}</small>{/if}
-              <b>{n(w.kg, 2)}</b>
-            </button>
-          </li>
-        {/each}
-      </ul>
-      {#if history.length > 14}<button class="lnk" onclick={() => (all = !all)}>{all ? jt('hideAll') : jt('showAll')} ({history.length})</button>{/if}
-      {#if me === 'o'}
-        <label class="lnk file">{jt('importWtrack')}<input type="file" accept=".json,application/json" onchange={pickFile} /></label>
+    <section class="card">
+      <h3>{jt('dynamics')}</h3>
+      <small>{jt('colors')}</small>
+      {@render ranges()}
+      {#if stats}
+        <div class="tiles four">
+          <div class="tile" class:bad={(span.change ?? 0) > 0} class:good={(span.change ?? 0) < 0}>
+            <small>{jt('changeWord')}</small>
+            <b>{span.change !== null ? `${signed(span.change)} ${jt('kg')}` : '—'}</b>
+            <small>{span.change !== null && span.reference ? `${n(span.reference.kg, 2)} → ${n(span.inside[span.inside.length - 1].kg, 2)}` : jt('onlyOne')}</small>
+          </div>
+          <div class="tile"><small>{jt('avgWeight')}</small><b>{n(stats.avg, 2)} {jt('kg')}</b><small>{jt('weighCount')}: {stats.count}</small></div>
+          <div class="tile"><small>{jt('lowest')}</small><b>{n(stats.min.kg, 2)} {jt('kg')}</b><small>{dayLabel(stats.min.day)}</small></div>
+          <div class="tile"><small>{jt('highest')}</small><b>{n(stats.max.kg, 2)} {jt('kg')}</b><small>{dayLabel(stats.max.day)}</small></div>
+        </div>
+        <WeightChart points={overPoints} trend={overPoints.length > 4 ? smooth(overPoints) : undefined} value={(v) => `${n(v, 2)} ${jt('kg')}`} axis={(v) => n(v)} date={dayLabel} />
+      {:else}
+        <p class="hint">{jt('emptyRange')}</p>
       {/if}
+    </section>
+
+    {#if others.length}
+      <section class="card">
+        <h3>{jt('otherMetrics')}</h3>
+        <div class="tiles three">
+          {#each others as m (m.v)}
+            <div class="tile">
+              <small>{jt(m.word)}</small>
+              <b>{n(m.now)}{unit(m.v)}</b>
+              {#if m.delta !== null && m.before}<small>{@render pill(m.delta)} {dayLabel(m.before.day)}</small>{/if}
+            </div>
+          {/each}
+        </div>
+      </section>
+    {/if}
+  {:else if view === 'history'}
+    <div class="seg small narrow" role="group">
+      {#each GROUPS as g (g.v)}<button class:on={grouping === g.v} onclick={() => ((grouping = g.v), (opened = null))}>{jt(g.word)}</button>{/each}
     </div>
-  </div>
+    <small>{jt('changeHint')}</small>
+    {#each periods as p, i (p.start)}
+      {#if grouping !== 'year' && p.start.slice(0, 4) !== periods[i - 1]?.start.slice(0, 4)}<h2>{p.start.slice(0, 4)}</h2>{/if}
+      {@const open = openKey === p.start}
+      <div class="period" class:open>
+        <button class="ph" aria-expanded={open} onclick={() => (opened = open ? '' : p.start)}>
+          <span class="chev" aria-hidden="true">›</span>
+          <span class="pn"><b>{periodName(p)}</b><small>{jt('weighCount')}: {p.entries.length}</small></span>
+          <span class="avg"><b>{n(p.avg, 2)} {jt('kg')}</b><small>{jt('avgWeight')}</small></span>
+          <span class="ch">{#if p.change !== null}{@render pill(p.change)}{:else}—{/if}</span>
+        </button>
+        {#if open}
+          <ul>
+            {#each p.entries as w (w.day)}
+              {@const d = deltaOf(w)}
+              <li>
+                <span class="when"><b>{dayLabel(w.day)}</b><small>{weekday(w.day)}</small></span>
+                <button class="what" onclick={() => openWeigh(w)}><b>{n(w.kg, 2)} {jt('kg')}</b><small>{details(w)}</small></button>
+                {#if d !== null}{@render pill(d)}{/if}
+                <button class="ic" aria-label={jt('edit')} onclick={() => openWeigh(w)}><Icon name="pencil" size={16} /></button>
+                <button class="ic" class:sure={sure === w.day} aria-label={sure === w.day ? jt('sureDelete') : jt('remove')} title={sure === w.day ? jt('sureDelete') : jt('remove')} onclick={() => remove(w.day)}><Icon name="trash" size={16} /></button>
+              </li>
+            {/each}
+          </ul>
+        {/if}
+      </div>
+    {/each}
+    <div class="files">
+      {#if download}<button class="lnk" onclick={exportCsv}>{jt('exportCsv')}</button>{/if}
+    </div>
+  {:else}
+    {@render ranges()}
+    <section class="card">
+      <select bind:value={metric} aria-label={jt('metric')}>
+        {#each METRICS as m (m.v)}<option value={m.v}>{jt(m.word)}</option>{/each}
+      </select>
+      {#if chartPoints.length > 1}
+        <WeightChart points={chartPoints} trend={smooth(chartPoints)} goal={metric === 'kg' ? goal?.goal : undefined} band={healthy} height={280} value={(v) => `${n(v, 2)}${unit(metric)}`} axis={(v) => n(v)} date={dayLabel} />
+        {#if metric === 'kg' && !height}<small>{jt('heightCm')}: {jt('goalEdit')}</small>{/if}
+      {:else}
+        <p class="hint">{jt('emptyRange')}</p>
+      {/if}
+    </section>
+    {#if chartPoints.length > 1}
+      <details class="card">
+        <summary>{jt('byWeekdays')}</summary>
+        <small>{jt('byWeekdaysHint')}</small>
+        <ul class="week">
+          {#each byDay as v, i (i)}
+            <li>
+              <span>{weekdayNames[i]}</span>
+              <span class="bar">{#if v !== null}<i class:up={v > 0} style:width="{(Math.abs(v) / dayPeak) * 50}%" style:left={v > 0 ? '50%' : `${50 - (Math.abs(v) / dayPeak) * 50}%`}></i>{/if}</span>
+              <b>{v === null ? '—' : signed(v)}</b>
+            </li>
+          {/each}
+        </ul>
+      </details>
+      <details class="card">
+        <summary>{jt('asTable')}</summary>
+        <table>
+          <tbody>
+            {#each [...chartPoints].reverse().slice(0, 60) as p (p.day)}<tr><td>{dayLabel(p.day, true)}</td><td>{n(p.v, 2)}{unit(metric)}</td></tr>{/each}
+          </tbody>
+        </table>
+      </details>
+    {/if}
+  {/if}
+
+  {#if me === 'o' && (view === 'history' || !last)}
+    <label class="lnk file">{jt('importWtrack')}<input type="file" accept=".json,application/json" onchange={pickFile} /></label>
+  {/if}
 </div>
 
 {#if sheet === 'weigh'}
   <Sheet title={from ? jt('editWeigh') : jt('addWeigh')} close={() => (sheet = null)}>
-    <div class="pair">
-      <label class="f"><span>{jt('weightKg')}</span><input inputmode="decimal" bind:value={fKg} placeholder="0,0" /></label>
-      <label class="f"><span>{jt('entryDay')}</span><input type="date" bind:value={fDay} max={today} /></label>
+    <div class="wpair">
+      <label class="wf"><span>{jt('weightKg')}</span><input inputmode="decimal" bind:value={fKg} placeholder="0,0" /></label>
+      <label class="wf"><span>{jt('entryDay')}</span><input type="date" bind:value={fDay} max={today} /></label>
     </div>
-    {#if taken}<p class="hint">{jt('weighTaken')}</p>{/if}
-    <div class="pair">
-      <label class="f"><span>{jt('fatPct')}</span><input inputmode="decimal" bind:value={fFat} /></label>
-      <label class="f"><span>{jt('fatKg')}</span><input inputmode="decimal" bind:value={fFatKg} /></label>
+    {#if taken}<p class="whint">{jt('weighTaken')}</p>{/if}
+    <div class="wpair">
+      <label class="wf"><span>{jt('fatPct')}</span><input inputmode="decimal" bind:value={fFat} /></label>
+      <label class="wf"><span>{jt('fatKg')}</span><input inputmode="decimal" bind:value={fFatKg} /></label>
     </div>
-    <label class="f"><span>{jt('bmi')}</span><input inputmode="decimal" bind:value={fBmi} /></label>
-    <label class="f"><span>{jt('weighNote')}</span><input bind:value={fNote} maxlength="200" /></label>
+    <label class="wf"><span>{jt('bmi')}</span><input inputmode="decimal" bind:value={fBmi} /></label>
+    <label class="wf"><span>{jt('weighNote')}</span><input bind:value={fNote} maxlength="200" /></label>
     {#snippet footer()}
-      {#if from}<button class="btn" onclick={removeWeigh}>{jt('remove')}</button>{/if}
+      {#if from}<button class="btn" onclick={() => remove(from!)}>{sure === from ? jt('sureDelete') : jt('remove')}</button>{/if}
       <button class="pr" onclick={saveWeigh}>{jt('save')}</button>
     {/snippet}
   </Sheet>
@@ -285,8 +453,9 @@
 
 {#if sheet === 'goal'}
   <Sheet title={`${jt('goalEdit')}: ${nameOf(who)}`} close={() => (sheet = null)}>
-    <label class="f"><span>{jt('goalWeight')} ({jt('kg')})</span><input inputmode="decimal" bind:value={gGoal} /></label>
-    <label class="f"><span>{jt('heightCm')}</span><input inputmode="numeric" bind:value={gHeight} /></label>
+    <label class="wf"><span>{jt('goalWeight')} ({jt('kg')})</span><input inputmode="decimal" bind:value={gGoal} /></label>
+    <label class="wf"><span>{jt('goalDate')}</span><input type="date" bind:value={gOn} /></label>
+    <label class="wf"><span>{jt('heightCm')}</span><input inputmode="numeric" bind:value={gHeight} /></label>
     {#snippet footer()}<button class="pr" onclick={saveGoal}>{jt('save')}</button>{/snippet}
   </Sheet>
 {/if}
@@ -294,20 +463,28 @@
 {#if sheet === 'import' && found}
   <Sheet title={jt('importWtrack')} close={() => (sheet = null)}>
     <p>{jt('importFound')}: {found.weighs.length}. {jt('importNew')}: {fresh.length}.</p>
-    <p class="hint">{jt('importFor')}: <b>{nameOf(who)}</b></p>
+    <p class="whint">{jt('importFor')}: <b>{nameOf(who)}</b></p>
     {#snippet footer()}<button class="pr" onclick={runImport}>{jt('importGo')}</button>{/snippet}
   </Sheet>
 {/if}
 
 <style>
-  .wv,
-  .cols {
+  .wv {
     display: flex;
     flex-direction: column;
     gap: 12px;
+    font-variant-numeric: tabular-nums;
   }
-  .half {
-    display: contents;
+  .top {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .add {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
   }
   .seg {
     display: flex;
@@ -332,114 +509,336 @@
     color: var(--oninv);
     border-color: var(--inv);
   }
-  .now {
+  .views {
+    gap: 2px;
+    border-bottom: 1px solid var(--bd);
+  }
+  .views button {
+    border: 0;
+    background: none;
+    border-radius: 0;
+    border-bottom: 2px solid transparent;
+    color: var(--ink2);
+    font-weight: 700;
+  }
+  .views button.on {
+    background: none;
+    color: var(--ink);
+    border-bottom-color: var(--ink);
+  }
+  .hero {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+  .card {
     display: flex;
     flex-direction: column;
-    align-items: center;
+    align-items: stretch;
+    gap: 8px;
+    min-width: 0;
     padding: 14px;
     border-radius: 16px;
-    background: var(--fl2);
     border: 1px solid var(--bd);
+    background: var(--fl);
   }
-  .now b {
-    line-height: 1.25;
-    font-size: 34px;
-    font-variant-numeric: tabular-nums;
+  details.card {
+    display: block;
+  }
+  summary {
+    cursor: pointer;
+    font-weight: 700;
+  }
+  h3 {
+    margin: 0;
+    font-size: 15px;
+  }
+  h2 {
+    margin: 4px 0 0;
+    font-size: 18px;
   }
   small {
     color: var(--ink2);
     font-size: 12px;
   }
-  .up {
+  p {
+    margin: 0;
+  }
+  .big {
+    font-size: 40px;
+    line-height: 1.2;
+  }
+  .mid {
+    font-size: 30px;
+    line-height: 1.2;
+  }
+  i {
+    font-style: normal;
+  }
+  .big i,
+  .mid i {
+    font-size: 15px;
+    color: var(--ink2);
+  }
+  .since {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+  }
+  .pill {
+    display: inline-block;
+    white-space: nowrap;
+    padding: 2px 8px;
+    border-radius: 10px;
+    background: var(--fl2);
+    font-size: 12px;
+    font-weight: 700;
+  }
+  .pill.up,
+  .tile.bad {
+    background: rgba(217, 83, 79, 0.14);
+  }
+  .pill.up {
     color: var(--dg);
   }
-  .down {
+  .pill.down,
+  .tile.good {
+    background: rgba(76, 190, 120, 0.18);
+  }
+  .pill.down {
     color: #1f9d55;
   }
-  svg {
-    width: 100%;
-    height: auto;
-    display: block;
+  .bmi {
+    border-top: 1px solid var(--bd);
+    padding-top: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
   }
-  svg .grid {
-    stroke: var(--bd);
-    stroke-width: 0.6;
+  .bt {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 13px;
   }
-  svg .goal {
-    stroke: #1f9d55;
-    stroke-width: 1;
-    stroke-dasharray: 4 3;
+  .track {
+    position: relative;
+    display: flex;
+    gap: 3px;
+    height: 8px;
   }
-  svg .trend {
-    fill: none;
-    stroke: #4c8dd6;
-    stroke-width: 2;
-    stroke-linejoin: round;
-    stroke-linecap: round;
+  .track span {
+    border-radius: 4px;
   }
-  svg circle {
-    fill: var(--ink2);
+  .track i {
+    position: absolute;
+    top: -3px;
+    width: 14px;
+    height: 14px;
+    margin-left: -7px;
+    border-radius: 7px;
+    background: var(--ink);
+    border: 2px solid var(--fl);
   }
-  svg text {
-    font-size: 9px;
-    fill: var(--ink2);
+  .marks {
+    position: relative;
+    height: 15px;
+    font-size: 11px;
+    color: var(--ink2);
   }
-  .sum {
+  .marks span {
+    position: absolute;
+    transform: translateX(-50%);
+  }
+  .status {
+    padding: 8px 10px;
+    border-radius: 10px;
+    background: var(--fl2);
+    font-weight: 700;
+    font-size: 14px;
+  }
+  dl {
     margin: 0;
     display: flex;
     flex-direction: column;
     gap: 4px;
   }
-  .sum div {
+  dl div {
     display: flex;
     justify-content: space-between;
     gap: 12px;
     font-size: 14px;
   }
-  .sum dt {
+  dt {
     color: var(--ink2);
   }
-  .sum dd {
+  dd {
     margin: 0;
     font-weight: 700;
+    text-align: right;
+  }
+  .tiles {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .tiles.three {
+    grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  }
+  .tile {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+    padding: 10px 12px;
+    border-radius: 12px;
+    border: 1px solid var(--bd);
+  }
+  .tile b {
+    font-size: 18px;
+  }
+  .period {
+    border: 1px solid var(--bd);
+    border-radius: 14px;
+    overflow: hidden;
+    background: var(--fl);
+  }
+  .ph {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 12px;
+    text-align: left;
+  }
+  .chev {
+    flex: none;
+    width: 10px;
+    color: var(--ink2);
+    transition: transform 0.15s;
+  }
+  .open .chev {
+    transform: rotate(90deg);
+  }
+  .pn,
+  .avg,
+  .when,
+  .what {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+  .pn {
+    flex: 1;
+  }
+  .pn b::first-letter {
+    text-transform: uppercase;
+  }
+  .avg {
+    align-items: flex-end;
+  }
+  .ch {
+    flex: none;
+    min-width: 72px;
     text-align: right;
   }
   ul {
     list-style: none;
     margin: 0;
     padding: 0;
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
   }
-  .row {
-    width: 100%;
+  .period li {
     display: flex;
     align-items: center;
-    gap: 10px;
-    min-height: 48px;
-    padding: 8px 12px;
-    border-radius: 12px;
-    border: 1px solid var(--bd);
-    text-align: left;
-    font-variant-numeric: tabular-nums;
+    gap: 8px;
+    padding: 6px 8px 6px 12px;
+    border-top: 1px solid var(--bd);
+    background: var(--fl2);
   }
   .when {
+    width: 58px;
+    flex: none;
+    font-size: 13px;
+  }
+  .what {
     flex: 1;
-    min-width: 0;
+    text-align: left;
+    align-items: flex-start;
+  }
+  .what small {
+    overflow-wrap: anywhere;
+  }
+  .ic {
+    flex: none;
+    width: 32px;
+    height: 36px;
     display: flex;
-    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    border-radius: 8px;
+    color: var(--ink2);
   }
-  .when small {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+  .ic.sure {
+    background: var(--dg);
+    color: #fff;
   }
-  .row small.up {
-    color: var(--dg);
+  .card select {
+    align-self: flex-start;
+    width: min(260px, 100%);
+    min-height: 40px;
+    padding: 0 12px;
+    border-radius: 12px;
+    border: 1px solid var(--cbd);
+    background: var(--cfield);
+    color: var(--ink);
+    font: inherit;
   }
-  .row small.down {
-    color: #1f9d55;
+  .week li {
+    display: grid;
+    grid-template-columns: 34px 1fr 52px;
+    align-items: center;
+    gap: 8px;
+    padding: 3px 0;
+    font-size: 13px;
+  }
+  .week b {
+    text-align: right;
+  }
+  .bar {
+    position: relative;
+    height: 12px;
+    background: linear-gradient(var(--bd), var(--bd)) center / 1px 100% no-repeat;
+  }
+  .bar i {
+    position: absolute;
+    top: 1px;
+    height: 10px;
+    border-radius: 3px;
+    background: #2fa866;
+  }
+  .bar i.up {
+    background: var(--dg);
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 8px;
+    font-size: 14px;
+  }
+  td {
+    padding: 5px 0;
+    border-bottom: 1px solid var(--bd);
+  }
+  td + td {
+    text-align: right;
+    font-weight: 700;
+  }
+  .files {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
   }
   .lnk {
     align-self: flex-start;
@@ -455,13 +854,13 @@
     height: 1px;
     opacity: 0;
   }
-  .pair {
+  .wpair {
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 8px;
     align-items: end;
   }
-  .f {
+  .wf {
     display: flex;
     flex-direction: column;
     gap: 4px;
@@ -469,40 +868,39 @@
     color: var(--ink2);
     min-width: 0;
   }
-  .hint {
+  .whint {
     font-size: 13px;
     color: var(--ink2);
     margin: 0;
   }
-  /* Широке вікно з мишкою: підсумки й графік ліворуч, зважування праворуч */
+  @container (min-width: 720px) {
+    .hero {
+      grid-template-columns: minmax(0, 2fr) minmax(0, 1.2fr);
+    }
+    .tiles.four {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+    .top {
+      flex-direction: row;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .top .seg {
+      width: 320px;
+    }
+    .card .seg.small,
+    .narrow,
+    .wv > .seg.small,
+    .views {
+      width: min(480px, 100%);
+    }
+  }
+  /* Мишка й широке вікно: щільніше */
   @media (pointer: fine) {
     @container (min-width: 720px) {
-      .wv > .seg {
-        width: min(320px, 100%);
-      }
       .seg button {
         min-height: 32px;
         font-size: 13px;
-      }
-      .cols {
-        display: grid;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 24px;
-        align-items: start;
-      }
-      .half {
-        display: flex;
-        flex-direction: column;
-        gap: 10px;
-        min-width: 0;
-      }
-      .row {
-        min-height: 40px;
-        padding: 5px 10px;
-      }
-      .half > .btn,
-      .half > .pr {
-        align-self: flex-start;
       }
     }
   }
