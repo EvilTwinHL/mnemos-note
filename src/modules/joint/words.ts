@@ -2,7 +2,7 @@
 import { uiLang } from './prefs.svelte'
 
 const WORDS = {
-  shared: ['Спільні', 'Ortak', 'Shared'],
+  shared: ['Планер', 'Planlayıcı', 'Planner'],
   tasks: ['Справи', 'İşler', 'Tasks'],
   menu: ['Меню', 'Menü', 'Menu'],
   shop: ['Покупки', 'Alışveriş', 'Shopping'],

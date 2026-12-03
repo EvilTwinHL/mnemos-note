@@ -1,5 +1,17 @@
 [
   {
+    "version": "1.8.0",
+    "uk": [
+      "«Спільні» тепер називаються «Планер». Посилання, записи й доступ лишилися без змін."
+    ],
+    "tr": [
+      "«Ortak» artık «Planlayıcı» adını taşıyor. Bağlantı, kayıtlar ve erişim değişmedi."
+    ],
+    "en": [
+      "Shared is now called Planner. The link, your entries and access are unchanged."
+    ]
+  },
+  {
     "version": "1.7.0",
     "uk": [
       "Фінанси: нові категорії витрат «Замовлення їжі» та «Ресторани»."
