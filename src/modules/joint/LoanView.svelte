@@ -273,7 +273,7 @@
   }
   .wide .plan {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 8px;
   }
   .wide .mo {
@@ -285,9 +285,10 @@
     background: rgba(76, 190, 120, 0.22);
   }
   .wide .go {
-    align-self: stretch;
-    padding: 0 12px;
+    align-self: center;
+    padding: 8px 14px;
     font-size: 13px;
+    white-space: nowrap;
   }
   .wide > .pr {
     align-self: flex-start;

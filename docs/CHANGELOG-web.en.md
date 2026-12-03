@@ -1,5 +1,5 @@
-## 0.48.30 «Perseus» · 03.12.2026
-The whole Perseus release (0.48.0–0.48.30).
+## 0.48.31 «Perseus» · 03.12.2026
+The whole Perseus release (0.48.0–0.48.31).
 ### Added
 - “Shared” module: a space with someone close. A day with Tasks, Menu, Shopping and Notes tabs, events above them, a calendar and a recipe book. Needs server 0.13.6; the link is not available with end-to-end encryption.
 - A permanent link without sign-in: the person sees only the shared space. Language (Ukrainian, Turkish, English), theme, weather and time for two cities.
@@ -14,7 +14,7 @@ The whole Perseus release (0.48.0–0.48.30).
 - “Shared”: a Loan tab (several loans in different currencies, for example “Loan from parents”): a “Paid” ring, an editable month-by-month plan (0 means no payment that month), a “Pay” button; the remaining debt and the end of the plan are recalculated.
 - An event in Shared can be cancelled for a single day: it is struck through, other repeats stay, and there is no reminder that day.
 ### Changed
-- Loan on a computer: the chart and totals in their own block, the whole payment plan visible at once in several columns.
+- Loan on a computer: the chart and totals in their own block, the whole payment plan visible at once in two columns.
 - Shared is more compact on a computer: smaller buttons and switches, events under the calendar, Finance and Loan in two columns. Phones are unchanged.
 - Pictures in notes: a tap opens a window with the size in the text (25–100%), saving to the device and drawing on top (pencil, colours, eraser, undo). Large screenshots no longer take half the screen.
 - Phone: the editing bar scrolls and “More” is always visible; a “Picture” button was added. Emoji no longer open the keyboard by themselves, and emoji missing from the device font are hidden instead of showing a black frame. Menu text is no longer selected after a long press.
