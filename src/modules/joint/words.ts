@@ -332,6 +332,12 @@ const WORDS = {
   purchase: ['Покупка', 'Alışveriş', 'Purchase'],
   boughtList: ['Куплене зі списку', 'Listeden alınanlar', 'Bought from the list'],
   paidMark: ['Внесено у фінанси', 'Finansa işlendi', 'Added to finance'],
+  fromShot: ['Зі знімка', 'Görüntüden', 'From a screenshot'],
+  scanning: ['Читаю знімок. Першого разу це довше: завантажується розпізнавання.', 'Görüntü okunuyor. İlk seferde daha uzun sürer: tanıma yükleniyor.', 'Reading the screenshot. The first time takes longer while the reader loads.'],
+  scanOk: ['Прочитано. Перевірте числа й збережіть.', 'Okundu. Sayıları kontrol edip kaydedin.', 'Read. Check the numbers and save.'],
+  scanCheck: ['Числа не сходяться між собою: перевірте виділені червоним.', 'Sayılar birbiriyle uyuşmuyor: kırmızı olanları kontrol edin.', 'The numbers disagree: check the ones marked in red.'],
+  scanPartial: ['Вагу прочитати не вдалося: впишіть її самі.', 'Kilo okunamadı: elle yazın.', 'The weight could not be read: type it in.'],
+  scanFailed: ['Не вдалося прочитати знімок: впишіть числа самі.', 'Görüntü okunamadı: sayıları elle yazın.', 'The screenshot could not be read: type the numbers in.'],
   cSalary: ['Зарплата', 'Maaş', 'Salary'],
   cOtherIn: ['Інший прихід', 'Diğer gelir', 'Other income'],
 } satisfies Record<string, [string, string, string]>

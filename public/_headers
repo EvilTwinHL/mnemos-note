@@ -6,6 +6,6 @@
 
 # Захист на випадок помилки в застосунку: виконуються лише власні скрипти й вхід Google, сторінку не вбудувати в чужу
 /*
-  Content-Security-Policy: script-src 'self' https://accounts.google.com/gsi/client; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'
+  Content-Security-Policy: script-src 'self' 'wasm-unsafe-eval' https://accounts.google.com/gsi/client; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin

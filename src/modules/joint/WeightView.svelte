@@ -3,6 +3,7 @@
   // Власник може один раз перенести історію з WTrack (його файл «Експорт JSON»).
   import { WEIGHT_MAX, WEIGHT_MIN, type Item, type Names, type Who } from '../../core/joint'
   import Icon from '../../ui/Icon.svelte'
+  import type { MetricKey } from './ocr'
   import { isoOf } from './events'
   import { locale } from './prefs.svelte'
   import { celebrate } from './rainbow'
@@ -147,7 +148,67 @@
   let sure = $state<string | null>(null)
   const taken = $derived(sheet === 'weigh' && fDay !== from && list.some((w) => w.day === fDay))
 
+  // ---------- Зі знімка екрана ваг ----------
+  let progress = $state<number | null>(null)
+  let shot = $state<{ url: string; message: Word; bad: boolean; suspect: MetricKey[]; time?: string } | null>(null)
+  let reading = 0
+
+  function dropShot() {
+    reading++
+    if (shot) URL.revokeObjectURL(shot.url)
+    shot = null
+    progress = null
+  }
+  async function readShot(file: Blob) {
+    openWeigh()
+    const mine = reading
+    shot = { url: URL.createObjectURL(file), message: 'scanning', bad: false, suspect: [] }
+    progress = 0
+    try {
+      const { scanScreenshot } = await import('./ocr')
+      const result = await scanScreenshot(file, { heightCm: height, onProgress: (r) => mine === reading && (progress = r) })
+      // Вікно вже закрили чи взяли інший знімок
+      if (mine !== reading || !shot) return
+      const v = result.values
+      fKg = v.weight ? String(v.weight) : ''
+      fFat = v.bodyFatPct ? String(v.bodyFatPct) : ''
+      fFatKg = v.bodyFatKg ? String(v.bodyFatKg) : ''
+      fBmi = v.bmi ? String(v.bmi) : ''
+      let time: string | undefined
+      if (result.measuredAt) {
+        const at = new Date(result.measuredAt)
+        fDay = isoOf(at)
+        if (at.getHours() || at.getMinutes()) time = at.toTimeString().slice(0, 5)
+      }
+      const message: Word = !Object.keys(v).length ? 'scanFailed' : !v.weight ? 'scanPartial' : result.suspect.length ? 'scanCheck' : 'scanOk'
+      shot = { ...shot, message, bad: message !== 'scanOk', suspect: result.suspect, time }
+    } catch {
+      if (mine === reading && shot) shot = { ...shot, message: 'scanFailed', bad: true }
+    } finally {
+      if (mine === reading) progress = null
+    }
+  }
+  function pickShot(e: Event & { currentTarget: HTMLInputElement }) {
+    const file = e.currentTarget.files?.[0]
+    e.currentTarget.value = ''
+    if (file) void readShot(file)
+  }
+  /** Знімок із буфера (Ctrl+V), коли відкрита «Вага» */
+  function paste(e: ClipboardEvent) {
+    if (sheet && sheet !== 'weigh') return
+    const file = [...(e.clipboardData?.files ?? [])].find((f) => f.type.startsWith('image/'))
+    if (!file) return
+    e.preventDefault()
+    void readShot(file)
+  }
+  const doubt = (k: MetricKey) => !!shot?.suspect.includes(k)
+  function closeSheet() {
+    dropShot()
+    sheet = null
+  }
+
   function openWeigh(w?: Weigh) {
+    dropShot()
     from = w?.day ?? null
     fDay = w?.day ?? today
     fKg = w ? String(w.kg) : ''
@@ -183,11 +244,11 @@
     const b = opt(fBmi, 8, 90)
     if (kg === null || fat === null || fatKg === null || b === null) return notify(jt('badNumber'))
     const day = fDay || today
-    const time = from ? days[from]?.find((i) => i.id === weighId(who))?.time : undefined
+    const time = shot?.time ?? (from ? days[from]?.find((i) => i.id === weighId(who))?.time : undefined)
     if (from && from !== day) drop(from)
     if (!from) celebrate()
     put(day, make(day, { kg, fat, fatKg, bmi: b, note: fNote.trim(), time }))
-    sheet = null
+    closeSheet()
   }
 
   /** Перший дотик питає, другий видаляє */
@@ -265,12 +326,17 @@
   </div>
 {/snippet}
 
+<svelte:window onpaste={paste} />
+
 <div class="jx wv">
   <div class="top">
     <div class="seg" role="group" aria-label={jt('weightWho')}>
       {#each PEOPLE as p (p)}<button class:on={who === p} onclick={() => ((who = p), (opened = null))}>{nameOf(p)}</button>{/each}
     </div>
-    <button class="pr add" onclick={() => openWeigh()}><Icon name="plus" size={18} />{jt('addWeigh')}</button>
+    <div class="adds">
+      <button class="pr add" onclick={() => openWeigh()}><Icon name="plus" size={18} />{jt('addWeigh')}</button>
+      <label class="btn shotbtn">📷 {jt('fromShot')}<input type="file" accept="image/*" onchange={pickShot} /></label>
+    </div>
   </div>
   <div class="seg views" role="tablist">
     {#each VIEWS as v (v.v)}<button role="tab" aria-selected={view === v.v} class:on={view === v.v} onclick={() => (view = v.v)}>{jt(v.word)}</button>{/each}
@@ -435,21 +501,30 @@
 </div>
 
 {#if sheet === 'weigh'}
-  <Sheet title={from ? jt('editWeigh') : jt('addWeigh')} close={() => (sheet = null)}>
+  <Sheet title={from ? jt('editWeigh') : jt('addWeigh')} close={closeSheet}>
+    {#if shot}
+      <div class="shot">
+        <img src={shot.url} alt="" />
+        <div>
+          <p class:bad={shot.bad} aria-live="polite">{jt(shot.message)}</p>
+          {#if progress !== null}<progress max="1" value={progress}></progress>{/if}
+        </div>
+      </div>
+    {/if}
     <div class="wpair">
-      <label class="wf"><span>{jt('weightKg')}</span><input inputmode="decimal" bind:value={fKg} placeholder="0,0" /></label>
+      <label class="wf" class:doubt={doubt('weight')}><span>{jt('weightKg')}</span><input inputmode="decimal" bind:value={fKg} placeholder="0,0" /></label>
       <label class="wf"><span>{jt('entryDay')}</span><input type="date" bind:value={fDay} max={today} /></label>
     </div>
     {#if taken}<p class="whint">{jt('weighTaken')}</p>{/if}
     <div class="wpair">
-      <label class="wf"><span>{jt('fatPct')}</span><input inputmode="decimal" bind:value={fFat} /></label>
-      <label class="wf"><span>{jt('fatKg')}</span><input inputmode="decimal" bind:value={fFatKg} /></label>
+      <label class="wf" class:doubt={doubt('bodyFatPct')}><span>{jt('fatPct')}</span><input inputmode="decimal" bind:value={fFat} /></label>
+      <label class="wf" class:doubt={doubt('bodyFatKg')}><span>{jt('fatKg')}</span><input inputmode="decimal" bind:value={fFatKg} /></label>
     </div>
-    <label class="wf"><span>{jt('bmi')}</span><input inputmode="decimal" bind:value={fBmi} /></label>
+    <label class="wf" class:doubt={doubt('bmi')}><span>{jt('bmi')}</span><input inputmode="decimal" bind:value={fBmi} /></label>
     <label class="wf"><span>{jt('weighNote')}</span><input bind:value={fNote} maxlength="200" /></label>
     {#snippet footer()}
       {#if from}<button class="btn" onclick={() => remove(from!)}>{sure === from ? jt('sureDelete') : jt('remove')}</button>{/if}
-      <button class="pr" onclick={saveWeigh}>{jt('save')}</button>
+      <button class="pr" onclick={saveWeigh} disabled={progress !== null}>{jt('save')}</button>
     {/snippet}
   </Sheet>
 {/if}
@@ -482,6 +557,54 @@
     display: flex;
     flex-direction: column;
     gap: 8px;
+  }
+  .adds {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .adds > * {
+    flex: 1 1 200px;
+  }
+  .shotbtn {
+    cursor: pointer;
+    position: relative;
+  }
+  .shotbtn input {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    opacity: 0;
+  }
+  .shot {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+  }
+  .shot img {
+    width: 54px;
+    height: 90px;
+    object-fit: cover;
+    object-position: top;
+    border-radius: 8px;
+    border: 1px solid var(--bd);
+  }
+  .shot > div {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    font-size: 13px;
+  }
+  .shot p.bad {
+    color: var(--dg);
+  }
+  .shot progress {
+    width: 100%;
+  }
+  .wf.doubt input {
+    border-color: var(--dg);
+    border-width: 2px;
   }
   .add {
     display: flex;
@@ -890,6 +1013,9 @@
     }
     .top .seg {
       width: 320px;
+    }
+    .adds > * {
+      flex: none;
     }
     .card .seg.small,
     .narrow,
