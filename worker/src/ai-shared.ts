@@ -28,7 +28,7 @@ export async function readShared(store: AiStore, from: string, to: string) {
   const repeating: unknown[] = []
   for (const n of await store.notes()) {
     const day = n.deletedAt ? null : dayOfId(n.id)
-    const items = day ? jointOf(n.meta)?.items.filter((i) => !i.del) : undefined
+    const items = day ? jointOf(n.meta)?.items.filter((i) => !i.del && i.kind !== 'weigh') : undefined
     if (!day || !items?.length) continue
     if (day >= from && day <= to) days[day] = items.map(view)
     else if (day < from) for (const e of items) if (e.kind === 'event' && e.repeat) repeating.push({ since: day, ...view(e) })

@@ -78,8 +78,8 @@
           onclick={() => (held ? (held = false) : openNote(createNote().id))}
         ><Icon name="plus" size={26} /></button>
         {#if registry.enabled['joint']}
-          <!-- «Спільні» замість «Модулів»; решта інструментів: «Налаштування» → «Модулі» -->
-          <button class="dki" onclick={() => (app.tool = 'joint')}><Icon name="users" size={22} />{tt('Спільні')}</button>
+          <!-- «Планер» замість «Модулів»; решта інструментів: «Налаштування» → «Модулі» -->
+          <button class="dki" onclick={() => (app.tool = 'joint')}><Icon name="users" size={22} />{tt('Планер')}</button>
         {:else}
           <button class="dki" class:on={app.pane === 'views'} onclick={() => (app.pane = 'views')}><Icon name="module" size={22} />{tt('Модулі')}</button>
         {/if}

@@ -4,6 +4,8 @@
   import type { Item, Who } from '../../core/joint'
   import Icon from '../../ui/Icon.svelte'
   import { isoOf } from './events'
+  import MoneySheet from './MoneySheet.svelte'
+  import { RAINBOW } from './rainbow'
   import { BUILTIN, amountText, byCategory, entriesOf, formatMoney, monthBounds, monthKey, overview, parseAmount, positionOf, snapshots, totalsOf, updateDue } from './fin'
   import { locale } from './prefs.svelte'
   import Sheet from './Sheet.svelte'
@@ -19,7 +21,6 @@
       return true
     }
   }
-  const CURS = ['TRY', 'EUR', 'USD']
   const today = isoOf(new Date())
   let month = $state(monthKey(new Date()))
   let chartOpen = $state(read())
@@ -71,56 +72,13 @@
   const monthTitle = $derived(new Date(Number(month.slice(0, 4)), Number(month.slice(5)) - 1, 1).toLocaleDateString(locale(), { month: 'long', year: 'numeric' }))
 
   // ---------- Форма запису ----------
-  let flow = $state<'in' | 'out'>('out')
-  let amountIn = $state('')
-  let cur = $state('TRY')
-  let cat = $state('food')
-  let card = $state(false)
-  let when = $state(today)
-  let what = $state('')
-
   function newEntry() {
     editing = { item: { id: newId(), kind: 'money', text: '', by: me, created: Date.now(), t: Date.now() }, day: today, isNew: true }
-    flow = 'out'
-    amountIn = ''
-    cur = open?.cur ?? 'TRY'
-    cat = 'food'
-    card = true
-    when = today
-    what = ''
     sheet = 'entry'
   }
   function editEntry(item: Item, day: string) {
     editing = { item, day, isNew: false }
-    flow = item.flow ?? 'out'
-    amountIn = amountText(item.amount ?? 0)
-    cur = item.cur ?? 'TRY'
-    cat = item.cat ?? 'other'
-    card = item.via === 'card'
-    when = day
-    what = item.text === catOf(item.cat).name ? '' : item.text
     sheet = 'entry'
-  }
-  const flowCats = $derived(cats.filter((c) => c.flow === flow))
-  $effect(() => {
-    if (sheet === 'entry' && !flowCats.some((c) => c.id === cat)) cat = flowCats[0]?.id ?? 'other'
-  })
-
-  function saveEntry() {
-    if (!editing) return
-    const amount = parseAmount(amountIn)
-    if (amount === null) return notify(jt('badAmount'))
-    const base = editing.item
-    const item: Item = { ...base, kind: 'money', amount, cur, flow, cat, text: what.trim() || catOf(cat).name, t: Date.now() }
-    if (flow === 'out' && card && cat !== 'cardpay') item.via = 'card'
-    else delete item.via
-    put(when, item, editing.isNew || when === editing.day ? undefined : editing.day)
-    sheet = null
-  }
-  function removeEntry() {
-    if (!editing || editing.isNew) return
-    put(editing.day, { ...editing.item, del: true, t: Date.now() })
-    sheet = null
   }
 
   // ---------- Початковий стан ----------
@@ -217,6 +175,7 @@
             <text x={21 + 15.915 * Math.cos(ang)} y={21 + 15.915 * Math.sin(ang)} text-anchor="middle" dy="0.35em">{Math.round(a.len)}%</text>
           {/if}
         {/each}
+        {#if RAINBOW}<text class="bow" x="21" y="21" text-anchor="middle" dy="0.35em" aria-hidden="true">🌈</text>{/if}
       </svg>
       <ul class="split">
         {#each split as s, i (s.cat)}
@@ -247,7 +206,7 @@
       <li>
         <button class="ent" onclick={() => editEntry(item, day)}>
           <span class="em">{c.emoji}</span>
-          <span class="tx"><span class="nm">{item.text}</span><small>{dayLabel(day)}{item.via === 'card' ? ` · ${jt('card')}` : ''}</small></span>
+          <span class="tx"><span class="nm">{item.text}</span><small>{dayLabel(day)}{item.via === 'card' ? ` · ${jt('card')}` : ''}{item.buys?.length ? ` · 🛒 ${item.buys.length}` : ''}</small></span>
           <b class:inc={item.flow === 'in'} class:out={item.flow !== 'in'}>{item.flow === 'in' ? '+' : '−'}{fmt(item.amount ?? 0, item.cur ?? 'TRY')}</b>
         </button>
       </li>
@@ -259,37 +218,7 @@
 </div>
 
 {#if sheet === 'entry' && editing}
-  <Sheet title={jt('addMoney')} close={() => (sheet = null)}>
-    <div class="seg" role="group">
-      <button class:on={flow === 'out'} onclick={() => (flow = 'out')}>{jt('expense')}</button>
-      <button class:on={flow === 'in'} onclick={() => (flow = 'in')}>{jt('income')}</button>
-    </div>
-    <div class="pair amt">
-      <label class="f"><span>{jt('amount')}</span><input inputmode="decimal" bind:value={amountIn} placeholder="0,00" /></label>
-      <div class="seg" role="group" aria-label={jt('currency')}>
-        {#each CURS as k (k)}<button class:on={cur === k} onclick={() => (cur = k)}>{k}</button>{/each}
-      </div>
-    </div>
-    <div class="cats" role="group" aria-label={jt('category')}>
-      {#each flowCats as c (c.id)}<button class:on={cat === c.id} onclick={() => (cat = c.id)}>{c.emoji} {c.name}</button>{/each}
-    </div>
-    {#if flow === 'out' && cat !== 'cardpay'}
-      <div class="seg" role="group" aria-label={jt('payFrom')}>
-        <button class:on={!card} onclick={() => (card = false)}>{jt('fromAccount')}</button>
-        <button class:on={card} onclick={() => (card = true)}>{jt('fromCard')}</button>
-      </div>
-    {:else if cat === 'cardpay'}
-      <p class="hint">{jt('cardNote')}</p>
-    {/if}
-    <div class="pair">
-      <label class="f"><span>{jt('whatFor')}</span><input bind:value={what} maxlength="200" /></label>
-      <label class="f"><span>{jt('entryDay')}</span><input type="date" bind:value={when} /></label>
-    </div>
-    {#snippet footer()}
-      {#if !editing?.isNew}<button class="btn" onclick={removeEntry}>{jt('remove')}</button>{/if}
-      <button class="pr" onclick={saveEntry}>{jt('save')}</button>
-    {/snippet}
-  </Sheet>
+  <MoneySheet item={editing.item} day={editing.day} isNew={editing.isNew} {days} {book} {me} {put} {notify} close={() => (sheet = null)} />
 {/if}
 
 {#if sheet === 'start'}
@@ -503,6 +432,9 @@
     fill: #fff;
     pointer-events: none;
   }
+  .pie text.bow {
+    font-size: 10px;
+  }
   .h3 {
     display: flex;
     justify-content: space-between;
@@ -565,53 +497,6 @@
     color: var(--ink2);
     text-align: center;
     padding: 16px;
-  }
-  .seg,
-  .cats {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-  }
-  .seg button,
-  .cats button {
-    min-height: 40px;
-    padding: 0 12px;
-    border-radius: 12px;
-    border: 1px solid var(--bd);
-    background: var(--fl2);
-  }
-  .seg button {
-    flex: 1;
-  }
-  /* Два поля в один рядок, щоб вікно не доводилось прокручувати */
-  .pair {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 8px;
-    align-items: end;
-  }
-  .pair .f {
-    min-width: 0;
-  }
-  .pair input {
-    min-width: 0;
-    width: 100%;
-  }
-  .amt .seg {
-    flex-wrap: nowrap;
-  }
-  .amt .seg button {
-    padding: 0 4px;
-  }
-  .cats button {
-    min-height: 34px;
-    padding: 0 10px;
-  }
-  .seg button.on,
-  .cats button.on {
-    background: var(--inv);
-    color: var(--oninv);
-    border-color: var(--inv);
   }
   .f {
     display: flex;

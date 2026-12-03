@@ -8,6 +8,7 @@
   import { serverRequest } from '../../core/sync.svelte'
   import { createJointShare, jointLink, revokeShare, sync, type ShareInfo } from '../../core/sync.svelte'
   import Icon from '../../ui/Icon.svelte'
+  import { saveFile } from '../../core/save'
   import JointView from './JointView.svelte'
   import { ownDays, ownPut, setCities, setNames, spaceData } from './owner'
   import { prefs } from './prefs.svelte'
@@ -123,7 +124,7 @@
     </div>
   {/if}
 
-  <JointView {days} {recipes} ledger={space.items} names={space.names ?? null} me="o" put={ownPut} {files} {notify} shared={space.cities?.list ?? []} share={setCities} />
+  <JointView {days} {recipes} ledger={space.items} names={space.names ?? null} me="o" put={ownPut} {files} {notify} shared={space.cities?.list ?? []} share={setCities} download={(blob, name) => void saveFile(blob, name)} />
 </div>
 
 <style>

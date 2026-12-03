@@ -1,6 +1,10 @@
-## 0.48.32 «Perseus» · 03.12.2026
-The whole Perseus release (0.48.0–0.48.32).
+## 0.48.39 «Perseus» · 03.12.2026
+The whole Perseus release (0.48.0–0.48.39).
 ### Added
+- “Shared” is now called “Planner”; links, entries and access are unchanged.
+- Planner: a Weight tab (moved from WTrack) for both people: an overview with a BMI scale and a goal with a target date, history by week, month and year, charts, a CSV table, and import of the history from a WTrack file. The person behind the link needs server 0.14.0.
+- Planner: shopping is linked to finance — the ₺ next to an item records an expense, and the expense shows what was bought; a shopping list can be linked to an expense.
+- Diary: “All emoji” with search in the event window; the quick icons are reordered.
 - Finance: spending categories “Food delivery” and “Restaurants”.
 - “Shared” module: a space with someone close. A day with Tasks, Menu, Shopping and Notes tabs, events above them, a calendar and a recipe book. Needs server 0.13.6; the link is not available with end-to-end encryption.
 - A permanent link without sign-in: the person sees only the shared space. Language (Ukrainian, Turkish, English), theme, weather and time for two cities.

@@ -10,10 +10,15 @@
   import EntrySheet from './EntrySheet.svelte'
   import FinView from './FinView.svelte'
   import LoanView from './LoanView.svelte'
+  import WeightView from './WeightView.svelte'
   import { addDays, deviceZone, isoOf, occurrences, parseIso, type Occurrence } from './events'
   import EventSheet from './EventSheet.svelte'
+  import { boughtIndex, paidFor } from './buys'
+  import { BUILTIN, formatMoney } from './fin'
+  import MoneySheet from './MoneySheet.svelte'
   import type { JointFiles } from './files'
   import Photo from './Photo.svelte'
+  import { bloom, celebrate, RAINBOW } from './rainbow'
   import { locale, prefs, savePrefs } from './prefs.svelte'
   import { sortable } from './sortable'
   import SettingsSheet from './SettingsSheet.svelte'
@@ -31,6 +36,7 @@
     notify,
     shared,
     share,
+    download,
   }: {
     days: Record<string, Item[]>
     recipes: Item[]
@@ -47,6 +53,8 @@
     shared: City[]
     /** Є лише у власника: зберегти спільні міста */
     share?: (list: City[]) => void
+    /** Є лише в застосунку: зберегти файл (вікно «Зберегти як» у Windows) */
+    download?: (blob: Blob, name: string) => void
   } = $props()
 
   // Власник міняє спільний список; людина за посиланням бачить його, доки не вибере власні міста
@@ -62,7 +70,7 @@
   const today = isoOf(new Date())
   let day = $state(today)
   let tab = $state<'task' | 'menu' | 'shop' | 'note'>('task')
-  let section = $state<'days' | 'fin' | 'loan'>('days')
+  let section = $state<'days' | 'fin' | 'loan' | 'weight'>('days')
   let month = $state(untrack(() => parseIso(day)))
   let calOpen = $state(false)
   let book = $state(false)
@@ -98,7 +106,7 @@
       const key = isoOf(d)
       // Крапки подій тими самими кольорами, що й самі події (не більше трьох різних)
       const colors = [...new Set((marks.get(key) ?? []).map((o) => colorOf(o.ev)))].slice(0, 3)
-      return { key, num: d.getDate(), other: d.getMonth() !== month.getMonth(), full: !!days[key]?.some((x) => !x.del && x.kind !== 'event' && x.kind !== 'money'), colors }
+      return { key, num: d.getDate(), other: d.getMonth() !== month.getMonth(), full: !!days[key]?.some((x) => !x.del && x.kind !== 'event' && x.kind !== 'money' && x.kind !== 'weigh'), colors }
     })
   })
 
@@ -140,6 +148,7 @@
   const openEntry = (item: Item, where: string | null, isNew = false) => (entry = { item, day: where, isNew, key: ++opened })
   function saveEntry(item: Item, again: boolean) {
     if (!entry) return
+    if (entry.isNew) celebrate()
     put(entry.day, item)
     if (again) entry = { ...entry, item: make(item.kind, '') }
     else entry = null
@@ -172,6 +181,21 @@
     entry = null
   }
   const toggle = (item: Item, done: boolean) => put(day, { ...item, done, doneBy: done ? me : undefined })
+
+  // ---------- Покупки й витрати ----------
+  const bought = $derived(boughtIndex(days))
+  const shopList = $derived(listOf(items, 'shop'))
+  const paid = $derived(paidFor(shopList, bought))
+  const emojiOf = (id?: string) => BUILTIN.find((c) => c.id === id)?.emoji ?? ledger.find((i) => i.id === id)?.emoji ?? '🧾'
+  let spend = $state.raw<{ item: Item; day: string; isNew: boolean; start?: { on: string; ids: string[] }; key: number } | null>(null)
+  const openSpend = (item: Item, at: string) => (spend = { item, day: at, isNew: false, key: ++opened })
+  /** Значок ₺ біля покупки: оплачена показує свою витрату, інакше нова витрата з нею та всім уже позначеним */
+  function spendFor(item: Item) {
+    const have = bought.get(item.id)
+    if (have) return openSpend(have.item, have.day)
+    const ids = shopList.filter((i) => !bought.has(i.id) && (i.done || i.id === item.id)).map((i) => i.id)
+    spend = { item: make('money', '', { flow: 'out' }), day: today, isNew: true, start: { on: day, ids }, key: ++opened }
+  }
 
   const DID = { done: ['✓', 'didDone'], undone: ['↩', 'didUndone'], note: ['💬', 'didNote'], edit: ['✏️', 'didEdit'], move: ['➡️', 'didMove'] } as const
 
@@ -236,6 +260,7 @@
   function saveEvent(item: Item, date: string) {
     if (!event) return
     const from = event.day
+    if (event.isNew) celebrate()
     if (event.isNew || date === from) put(date, item)
     else {
       // Перенесення на інший день: спершу запис у новому дні, потім позначка видалення в старому
@@ -284,7 +309,10 @@
   function toShop(dish: Item) {
     const have = new Set(listOf(items, 'shop').map((i) => i.text.toLowerCase()))
     const add = ingredients(dish).filter((t) => !have.has(t.toLowerCase()))
-    for (const text of add) put(day, make('shop', text.slice(0, 500)))
+    // Додані разом ідуть тим самим порядком, що й у рецепті
+    const base = Date.now()
+    add.forEach((text, i) => put(day, make('shop', text.slice(0, 500), { created: base + i })))
+    if (add.length) celebrate()
     notify(jt('toShopDone') + add.length)
   }
 </script>
@@ -311,11 +339,14 @@
     <button role="tab" aria-selected={section === 'days'} class:on={section === 'days'} onclick={() => (section = 'days')}>{jt('daysTab')}</button>
     <button role="tab" aria-selected={section === 'fin'} class:on={section === 'fin'} onclick={() => (section = 'fin')}>{jt('finance')}</button>
     <button role="tab" aria-selected={section === 'loan'} class:on={section === 'loan'} onclick={() => (section = 'loan')}>{jt('loanTab')}</button>
+    <button role="tab" aria-selected={section === 'weight'} class:on={section === 'weight'} onclick={() => (section = 'weight')}>{jt('weightTab')}</button>
   </div>
   {#if section === 'fin'}
     <FinView {days} book={ledger} {me} {put} {notify} />
   {:else if section === 'loan'}
     <LoanView book={ledger} {me} {put} {notify} />
+  {:else if section === 'weight'}
+    <WeightView {days} book={ledger} {me} {names} {put} {notify} {download} />
   {:else}
   <section class="daybox">
     <header class="dh">
@@ -335,6 +366,7 @@
     {#if cities.length}
       <div class="weather">
         {#each cities as c (c.name + c.lat)}<span>{chip(c)}</span>{/each}
+        {#if RAINBOW}<span class="bow" aria-hidden="true">🌈</span>{/if}
       </div>
     {/if}
 
@@ -408,7 +440,7 @@
           {#if it.kind === 'task' || it.kind === 'shop'}
             <!-- Позначає лише сам квадратик: дотик до тексту відкриває запис і нічого не змінює -->
             <div class="check" class:done={it.done}>
-              <label class="box"><input type="checkbox" checked={!!it.done} aria-label={it.text} onchange={(e) => toggle(it, e.currentTarget.checked)} /></label>
+              <label class="box"><input type="checkbox" checked={!!it.done} aria-label={it.text} onchange={(e) => (e.currentTarget.checked && bloom(e.currentTarget), toggle(it, e.currentTarget.checked))} /></label>
               <button class="body" onclick={() => openEntry(it, day)}>
                 <span class="name">{it.emoji ?? ''} {it.text}</span>
                 {#if it.alt}<span class="alt">{it.alt}</span>{/if}
@@ -433,6 +465,10 @@
               {/if}
             </div>
           {/if}
+          {#if it.kind === 'shop'}
+            {@const paidBy = bought.has(it.id)}
+            <button class="pen lira" class:paid={paidBy} aria-label={jt(paidBy ? 'paidMark' : 'spendAdd')} title={jt(paidBy ? 'paidMark' : 'spendAdd')} onclick={() => spendFor(it)}>₺</button>
+          {/if}
           <button class="pen" aria-label={jt('edit')} onclick={() => openEntry(it, day)}><Icon name="pencil" size={17} /></button>
           {#if shown.length > 1}{@render grip()}{/if}
         </li>
@@ -440,6 +476,19 @@
         <li class="empty">{jt('empty')}</li>
       {/each}
     </ul>
+
+    {#if tab === 'shop' && paid.length}
+      <div class="spent">
+          <h3>{jt('spentOnList')}</h3>
+          {#each paid as e (e.item.id)}
+            <button class="sp" onclick={() => openSpend(e.item, e.day)}>
+              <span>{emojiOf(e.item.cat)}</span>
+              <span class="body"><span>{e.item.text}</span><small>{parseIso(e.day).toLocaleDateString(locale(), { day: 'numeric', month: 'short' })} · 🛒 {e.item.buys?.length}</small></span>
+              <b>{formatMoney(e.item.amount ?? 0, e.item.cur ?? 'TRY', locale())}</b>
+            </button>
+          {/each}
+      </div>
+    {/if}
 
     <div class="tools">
       <button class="pr" onclick={() => openEntry(make(tab, ''), day, true)}><Icon name="plus" size={18} />{jt(current.add)}</button>
@@ -494,6 +543,11 @@
 {/if}
 {#if event}
   <EventSheet item={event.item} day={event.day} isNew={event.isNew} at={event.at} {zones} save={saveEvent} remove={removeEvent} close={() => (event = null)} />
+{/if}
+{#if spend}
+  {#key spend.key}
+    <MoneySheet item={spend.item} day={spend.day} isNew={spend.isNew} start={spend.start} {days} book={ledger} {me} {put} {notify} close={() => (spend = null)} />
+  {/key}
 {/if}
 {#if settings}<SettingsSheet {cities} {setCities} close={() => (settings = false)} />{/if}
 
@@ -582,6 +636,45 @@
     border-radius: 10px;
     background: var(--fl2);
     font-variant-numeric: tabular-nums;
+  }
+  .weather .bow {
+    background: none;
+    padding: 0 2px;
+    font-size: 20px;
+    line-height: 28px;
+  }
+  .spent {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    align-items: stretch;
+  }
+  .sp {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 12px;
+    border-radius: 12px;
+    border: 1px solid var(--bd);
+    background: var(--fl2);
+    text-align: left;
+  }
+  .sp small {
+    font-size: 12px;
+    color: var(--ink2);
+  }
+  .sp b {
+    white-space: nowrap;
+    color: var(--dg);
+  }
+  .lira {
+    font-size: 19px;
+    font-weight: 700;
+    line-height: 1;
+  }
+  .lira.paid {
+    color: #1f9d55;
+    background: rgba(76, 190, 120, 0.18);
   }
   h2 {
     flex: 1;
@@ -742,7 +835,7 @@
   }
   .secs {
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 4px;
     background: var(--fl2);
     border-radius: 14px;
@@ -926,7 +1019,7 @@
   @media (pointer: fine) {
     @container (min-width: 720px) {
       .secs {
-        width: min(420px, 100%);
+        width: min(520px, 100%);
         margin-bottom: 12px;
       }
       .secs button,

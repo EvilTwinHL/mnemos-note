@@ -6,6 +6,8 @@ import news from '../../src/modules/joint/news.json'
 import { mergeNote } from '../src/merge'
 import { momentOf, nextDays, occurrences, remindAt } from '../../src/modules/joint/events'
 import { loansOf, planOf } from '../../src/modules/joint/loan'
+import { boughtIndex, buysOf, listDays, paidFor } from '../../src/modules/joint/buys'
+import { csvOf, deadlineOf, goalDay, heightOf, periodsOf, ratePerWeek, rangeOf, readWTrack, statsOf, trendOf, weekdaysOf, weighsOf } from '../../src/modules/joint/weight'
 import { amountText, byCategory, entriesOf, lastSunday, nextIso, overview, parseAmount, positionOf, snapshots, totalsOf, updateDue } from '../../src/modules/joint/fin'
 
 let failed = 0
@@ -127,5 +129,40 @@ check('кредит у прийомі: lplan і loan проходять, мін�
 const pil = { id: 'e0001', kind: 'event', text: 'Пілатес', by: 'g', created: 1, t: 1, skip: ['2026-12-03', 'ні', '2026-12-03'], remind: 30, time: '10:00' } as Item
 check('скасований день зберігається без сміття', JSON.stringify(cleanItem(pil)?.skip) === '["2026-12-03"]')
 check('скасована подія не нагадує', remindAt({ ev: pil, iso: '2026-12-03', own: '2026-12-03', source: '2026-12-01', time: '10:00' }) === null && remindAt({ ev: pil, iso: '2026-12-05', own: '2026-12-05', source: '2026-12-01', time: '10:00' }) !== null)
+// ---------- Вага ----------
+const wg = (day: string, kg: number, who: 'o' | 'g' = 'o'): [string, Item[]] => [day, [{ id: `weigh-${who}`, kind: 'weigh', text: String(kg), who, kg, by: 'o', created: 1, t: 1 } as Item]]
+check('зважування без ваги не приймається', cleanItem({ id: 'weigh-o', kind: 'weigh', text: 'x', by: 'o', created: 1, t: 1 }) === null && cleanItem({ id: 'weigh-o', kind: 'weigh', text: '9', kg: 900, by: 'o', created: 1, t: 1 }) === null)
+const cw = cleanItem({ id: 'weigh-g', kind: 'weigh', text: '60.5', who: 'g', kg: 60.5, fat: 25, bmi: 500, by: 'g', created: 1, t: 1 })
+check('зважування чиститься: хибний ІМТ відкинуто', cw?.who === 'g' && cw.kg === 60.5 && cw.fat === 25 && cw.bmi === undefined)
+check('ціль і зріст у книзі', cleanItem({ id: 'wgoal-o', kind: 'wgoal', text: 'goal', goal: 70, height: 20, by: 'o', created: 1, t: 1 })?.goal === 70)
+const wdays = Object.fromEntries([wg('2026-11-08', 79), wg('2026-11-01', 80), wg('2026-11-15', 60, 'g')])
+const own = weighsOf(wdays, 'o')
+check('зважування кожного окремо, за датами', own.map((w) => w.kg).join() === '80,79' && weighsOf(wdays, 'g').length === 1)
+const series = weighsOf(Object.fromEntries([wg('2026-11-01', 80), wg('2026-11-08', 79), wg('2026-11-15', 78)]), 'o')
+const pace = ratePerWeek(series)
+check('темп і прогноз ведуть до цілі', pace !== null && pace < 0 && goalDay(trendOf(series)[2], 75, pace, '2026-11-15')! > '2026-11-15' && goalDay(79, 90, pace, '2026-11-15') === null)
+check('зміна за період рахується від зважування перед ним', rangeOf(series, 7, '2026-11-15').change === -1)
+const wt = readWTrack(JSON.stringify({ measurements: [{ measuredAt: '2026-11-01T06:00:00Z', weight: 80.4, bodyFatPct: 22 }, { measuredAt: '2026-11-01T07:00:00Z', weight: 80.1 }, { measuredAt: 'ні', weight: 70 }], settings: { goalWeight: 75, heightCm: 180 } }))
+const months = periodsOf(weighsOf(Object.fromEntries([wg('2026-10-30', 82), wg('2026-11-01', 80), wg('2026-11-08', 79)]), 'o'), 'month')
+check('історія за місяцями: середнє і зміна від попереднього', months.map((m) => m.start).join() === '2026-11-01,2026-10-01' && months[0].avg === 79.5 && months[0].change === -3 && months[1].change === null)
+check('тиждень починається з понеділка', periodsOf(series, 'week')[0].start === '2026-11-09')
+check('середнє, найменша й найбільша', statsOf(series)?.avg === 79 && statsOf(series)?.min.kg === 78 && statsOf(series)?.max.day === '2026-11-01')
+check('термін: темп лише від тижня', deadlineOf(80, 73, '2026-11-15', '2026-11-01')?.perWeek === 3.5 && deadlineOf(80, 73, '2026-11-04', '2026-11-01')?.perWeek === null && deadlineOf(80, 73, '2026-10-01', '2026-11-01') === null)
+check('дні тижня як відхилення від середнього', weekdaysOf([{ day: '2026-11-02', v: 80 }, { day: '2026-11-03', v: 78 }]).slice(0, 3).join() === '1,-1,')
+check('зріст з пари вага та ІМТ', heightOf(weighsOf({ '2026-11-01': [{ ...wg('2026-11-01', 81)[1][0], bmi: 25 }] }, 'o')) === 180)
+check('таблиця не перетворює примітку на формулу', csvOf(weighsOf({ '2026-11-01': [{ ...wg('2026-11-01', 81)[1][0], more: '=1+1' }] }, 'o')).includes("'=1+1"))
+check('файл WTrack: останнє за день, ціль і зріст', wt?.weighs.length === 1 && wt.weighs[0].kg === 80.1 && wt.goal === 75 && wt.height === 180 && readWTrack('{}') === null)
+// ---------- Покупки й витрати ----------
+const sh = (id: string, text: string, extra: Partial<Item> = {}): Item => ({ id, kind: 'shop', text, by: 'o', created: 1, t: 1, ...extra }) as Item
+const paidItem = { id: 'money-buy', kind: 'money', text: 'Покупки', amount: 5000, flow: 'out', buys: ['shop-a', 'shop-b', 'shop-a', 'x'], on: '2026-12-01', by: 'g', created: 1, t: 1 } as Item
+const cp = cleanItem(paidItem)!
+check('зв’язок із покупками чиститься', cp.buys?.join() === 'shop-a,shop-b' && cp.on === '2026-12-01')
+check('прихід покупок не тримає', cleanItem({ ...paidItem, flow: 'in' })?.buys === undefined)
+const sdays: Record<string, Item[]> = { '2026-12-01': [sh('shop-a', 'Хліб'), sh('shop-b', 'Сир', { del: true }), sh('shop-c', 'Кава')], '2026-12-02': [cp, sh('shop-b', 'Сир')] }
+const idx = boughtIndex(sdays)
+check('оплачені покупки видно, перенесена знаходиться', idx.get('shop-a')?.item.id === 'money-buy' && buysOf(sdays, cp).map((e) => `${e.item.text}${e.day}`).join() === 'Хліб2026-12-01,Сир2026-12-02')
+check('вільні списки: лише дні з неоплаченим', listDays(sdays, idx).join() === '2026-12-01' && listDays(sdays, idx, 'money-buy').join() === '2026-12-02,2026-12-01')
+check('витрата списку рахується раз', paidFor(sdays['2026-12-01'], idx).length === 1)
+check('видалена витрата звільняє покупки', boughtIndex({ '2026-12-02': [{ ...cp, del: true }] }).size === 0)
 console.log(failed ? `\nПровалено: ${failed}` : '\nУсе гаразд')
 process.exit(failed ? 1 : 0)

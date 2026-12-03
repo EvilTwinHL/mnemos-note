@@ -4,6 +4,7 @@
   import { tick, untrack } from 'svelte'
   import { ensureNotifyPermission } from '../../core/reminders'
   import { HUES, hueFor } from '../../core/hues'
+  import { loadEmoji, type EmojiGroup } from '../../core/iconset.svelte'
   import { app, noteTitle, peekNote } from '../../core/store.svelte'
   import DateField from '../../ui/DateField.svelte'
   import Icon from '../../ui/Icon.svelte'
@@ -62,6 +63,8 @@
     }
     if (s === shown) return
     shown = s
+    emOpen = false
+    emQuery = ''
     untrack(() => {
       ev = { ...s.ev }
       iso = s.iso
@@ -78,7 +81,25 @@
     }
   })
 
-  const PRESET = ['🎂', '🍽️', '✈️', '🏥', '💼', '📞', '🎓', '🛒', '🏋️', '🎬', '🚗', '🎁', '💊', '📚', '☎️', '🎉']
+  // Швидкі значки за змістом: свята, робота й навчання, здоров'я, їжа й покупки, дорога й дім, відпочинок
+  const PRESET = ['🎂', '🎉', '🎁', '💼', '🤝', '📞', '📝', '🎓', '📚', '🏥', '💊', '🏋️', '🍽️', '☕', '🛒', '✈️', '🚗', '🏠', '🎬', '🎵', '💰', '❤️']
+
+  // Решта смайлів: той самий набір і пошук, що й у значку нотатки
+  let emOpen = $state(false)
+  let emGroups = $state.raw<EmojiGroup[]>([])
+  let emTab = $state(0)
+  let emQuery = $state('')
+  const emLow = $derived(emQuery.trim().toLowerCase())
+  const emList = $derived(emLow ? emGroups.flatMap((g) => g.items.filter(([e, k]) => k.includes(emLow) || e === emLow)).map(([e]) => e) : (emGroups[emTab]?.items.map(([e]) => e) ?? []))
+  async function toggleEmoji() {
+    emOpen = !emOpen
+    if (emOpen && !emGroups.length) emGroups = await loadEmoji()
+  }
+  function pickEmoji(e: string) {
+    ev.emoji = e
+    emOpen = false
+    emQuery = ''
+  }
   const glist = $derived(groups())
   const color = $derived(colorOfEvent(ev, glist))
   const group = $derived(ev.group ? glist.find((g) => g.id === ev.group) : undefined)
@@ -333,7 +354,21 @@
           <div class="em">
             <input class="ein" maxlength="8" bind:value={ev.emoji} placeholder="🙂" aria-label={tt('Емодзі')} />
             {#each PRESET as e (e)}<button class="eb" class:on={ev.emoji === e} onclick={() => (ev.emoji = ev.emoji === e ? undefined : e)}>{e}</button>{/each}
+            <button class="gb" class:on={emOpen} aria-expanded={emOpen} onclick={toggleEmoji}><Icon name="smile" size={14} />{tt('Усі смайли')}</button>
           </div>
+          {#if emOpen}
+            <div class="ep">
+              <input type="text" bind:value={emQuery} placeholder={tt('Пошук')} aria-label={tt('Пошук')} />
+              {#if !emLow}
+                <div class="et">
+                  {#each emGroups as g, i (g.name)}<button class="eb" class:on={emTab === i} title={g.name} aria-label={g.name} onclick={() => (emTab = i)}>{g.items[0]?.[0]}</button>{/each}
+                </div>
+              {/if}
+              <div class="eg">
+                {#each emList as e (e)}<button class="eb" class:on={ev.emoji === e} onclick={() => pickEmoji(e)}>{e}</button>{/each}
+              </div>
+            </div>
+          {/if}
         </div>
 
         {#if !ev.group}
@@ -692,6 +727,34 @@
   .eb.on {
     background: var(--hv);
     box-shadow: inset 0 0 0 1.5px var(--ink);
+  }
+  .ep {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-top: 6px;
+    padding: 8px;
+    border: 1px solid var(--bd);
+    border-radius: 12px;
+  }
+  .et {
+    display: flex;
+    gap: 2px;
+    overflow-x: auto;
+  }
+  .et .eb {
+    flex: none;
+  }
+  .eg {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(34px, 1fr));
+    max-height: 180px;
+    overflow-y: auto;
+  }
+  .eg .eb {
+    width: 34px;
+    height: 34px;
+    font-size: 20px;
   }
   .cols {
     display: flex;
