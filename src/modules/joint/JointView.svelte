@@ -15,6 +15,7 @@
   import EventSheet from './EventSheet.svelte'
   import type { JointFiles } from './files'
   import Photo from './Photo.svelte'
+  import { bloom } from './rainbow'
   import { locale, prefs, savePrefs } from './prefs.svelte'
   import { sortable } from './sortable'
   import SettingsSheet from './SettingsSheet.svelte'
@@ -415,7 +416,7 @@
           {#if it.kind === 'task' || it.kind === 'shop'}
             <!-- Позначає лише сам квадратик: дотик до тексту відкриває запис і нічого не змінює -->
             <div class="check" class:done={it.done}>
-              <label class="box"><input type="checkbox" checked={!!it.done} aria-label={it.text} onchange={(e) => toggle(it, e.currentTarget.checked)} /></label>
+              <label class="box"><input type="checkbox" checked={!!it.done} aria-label={it.text} onchange={(e) => (e.currentTarget.checked && bloom(e.currentTarget), toggle(it, e.currentTarget.checked))} /></label>
               <button class="body" onclick={() => openEntry(it, day)}>
                 <span class="name">{it.emoji ?? ''} {it.text}</span>
                 {#if it.alt}<span class="alt">{it.alt}</span>{/if}
