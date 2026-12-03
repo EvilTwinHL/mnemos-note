@@ -180,28 +180,22 @@
     if (entry) put(entry.day, { ...entry.item, del: true })
     entry = null
   }
-  function toggle(item: Item, done: boolean) {
-    const others = item.kind === 'shop' ? listOf(items, 'shop').filter((i) => i.id !== item.id) : []
-    put(day, { ...item, done, doneBy: done ? me : undefined })
-    // Увесь список куплено: пропонуємо записати, скільки витрачено (після веселки над квадратиком)
-    if (!done || item.kind !== 'shop' || !others.every((i) => i.done)) return
-    const ids = [...others, item].filter((i) => !bought.has(i.id)).map((i) => i.id)
-    const at = day
-    if (ids.length) setTimeout(() => day === at && !spend && spendOn(ids, at), 900)
-  }
+  const toggle = (item: Item, done: boolean) => put(day, { ...item, done, doneBy: done ? me : undefined })
 
   // ---------- Покупки й витрати ----------
   const bought = $derived(boughtIndex(days))
   const shopList = $derived(listOf(items, 'shop'))
-  const unpaid = $derived(shopList.filter((i) => i.done && !bought.has(i.id)))
   const paid = $derived(paidFor(shopList, bought))
   const emojiOf = (id?: string) => BUILTIN.find((c) => c.id === id)?.emoji ?? ledger.find((i) => i.id === id)?.emoji ?? '🧾'
   let spend = $state.raw<{ item: Item; day: string; isNew: boolean; start?: { on: string; ids: string[] }; key: number } | null>(null)
-  function spendOn(ids: string[], on: string) {
-    // Дата витрати: день списку, а для списку на майбутнє сьогодні
-    spend = { item: make('money', '', { flow: 'out' }), day: on < today ? on : today, isNew: true, start: { on, ids }, key: ++opened }
-  }
   const openSpend = (item: Item, at: string) => (spend = { item, day: at, isNew: false, key: ++opened })
+  /** Значок ₺ біля покупки: оплачена показує свою витрату, інакше нова витрата з нею та всім уже позначеним */
+  function spendFor(item: Item) {
+    const have = bought.get(item.id)
+    if (have) return openSpend(have.item, have.day)
+    const ids = shopList.filter((i) => !bought.has(i.id) && (i.done || i.id === item.id)).map((i) => i.id)
+    spend = { item: make('money', '', { flow: 'out' }), day: today, isNew: true, start: { on: day, ids }, key: ++opened }
+  }
 
   const DID = { done: ['✓', 'didDone'], undone: ['↩', 'didUndone'], note: ['💬', 'didNote'], edit: ['✏️', 'didEdit'], move: ['➡️', 'didMove'] } as const
 
@@ -446,7 +440,7 @@
             <div class="check" class:done={it.done}>
               <label class="box"><input type="checkbox" checked={!!it.done} aria-label={it.text} onchange={(e) => (e.currentTarget.checked && bloom(e.currentTarget), toggle(it, e.currentTarget.checked))} /></label>
               <button class="body" onclick={() => openEntry(it, day)}>
-                <span class="name">{it.emoji ?? ''} {it.text}{#if it.kind === 'shop' && bought.has(it.id)} <span class="paidmark" title={jt('paidMark')}>💰</span>{/if}</span>
+                <span class="name">{it.emoji ?? ''} {it.text}</span>
                 {#if it.alt}<span class="alt">{it.alt}</span>{/if}
                 {#if it.more}<span class="more aside">{it.more}</span>{/if}
                 {@render story(it)}
@@ -469,6 +463,10 @@
               {/if}
             </div>
           {/if}
+          {#if it.kind === 'shop'}
+            {@const paidBy = bought.has(it.id)}
+            <button class="pen lira" class:paid={paidBy} aria-label={jt(paidBy ? 'paidMark' : 'spendAdd')} title={jt(paidBy ? 'paidMark' : 'spendAdd')} onclick={() => spendFor(it)}>₺</button>
+          {/if}
           <button class="pen" aria-label={jt('edit')} onclick={() => openEntry(it, day)}><Icon name="pencil" size={17} /></button>
           {#if shown.length > 1}{@render grip()}{/if}
         </li>
@@ -477,9 +475,8 @@
       {/each}
     </ul>
 
-    {#if tab === 'shop' && (paid.length || unpaid.length)}
+    {#if tab === 'shop' && paid.length}
       <div class="spent">
-        {#if paid.length}
           <h3>{jt('spentOnList')}</h3>
           {#each paid as e (e.item.id)}
             <button class="sp" onclick={() => openSpend(e.item, e.day)}>
@@ -488,8 +485,6 @@
               <b>{formatMoney(e.item.amount ?? 0, e.item.cur ?? 'TRY', locale())}</b>
             </button>
           {/each}
-        {/if}
-        {#if unpaid.length}<button class="btn" onclick={() => spendOn(unpaid.map((i) => i.id), day)}>💰 {jt('spendAdd')} ({unpaid.length})</button>{/if}
       </div>
     {/if}
 
@@ -652,9 +647,6 @@
     gap: 6px;
     align-items: stretch;
   }
-  .spent > .btn {
-    align-self: flex-start;
-  }
   .sp {
     display: flex;
     align-items: center;
@@ -673,8 +665,14 @@
     white-space: nowrap;
     color: var(--dg);
   }
-  .paidmark {
-    font-size: 13px;
+  .lira {
+    font-size: 19px;
+    font-weight: 700;
+    line-height: 1;
+  }
+  .lira.paid {
+    color: #1f9d55;
+    background: rgba(76, 190, 120, 0.18);
   }
   h2 {
     flex: 1;

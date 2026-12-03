@@ -2,19 +2,19 @@
   {
     "version": "1.8.0",
     "uk": [
-      "Покупки пов’язані з фінансами: після покупок внесіть суму, а у витраті видно, що куплено.",
+      "Покупки пов’язані з фінансами: значок ₺ біля покупки вносить витрачену суму, а у витраті видно, що куплено.",
       "Веселки: над позначеною справою чи покупкою і посеред екрана, коли щось додано.",
       "Вага: нова вкладка зі зважуваннями, графіком і ціллю.",
       "«Спільні» тепер називаються «Планер». Посилання, записи й доступ лишилися без змін."
     ],
     "tr": [
-      "Alışveriş artık finansa bağlı: alışverişten sonra tutarı girin, harcamada ne alındığı görünür.",
+      "Alışveriş artık finansa bağlı: ürünün yanındaki ₺ ile tutarı girin, harcamada ne alındığı görünür.",
       "Gökkuşakları: işaretlenen işin üstünde ve bir şey eklenince ekranın ortasında.",
       "Kilo: tartılar, grafik ve hedef içeren yeni sekme.",
       "«Ortak» artık «Planlayıcı» adını taşıyor. Bağlantı, kayıtlar ve erişim değişmedi."
     ],
     "en": [
-      "Shopping is linked to finance: enter the amount after shopping, and an expense shows what was bought.",
+      "Shopping is linked to finance: the ₺ next to an item records the amount, and the expense shows what was bought.",
       "Rainbows: over a ticked task or shopping item, and in the middle of the screen when something is added.",
       "Weight: a new tab with weigh-ins, a chart and a goal.",
       "Shared is now called Planner. The link, your entries and access are unchanged."
