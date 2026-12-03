@@ -142,6 +142,23 @@
     align-items: center;
     gap: 8px;
   }
+  /* Широке вікно з мишкою: кнопка посилання стає в один рядок із вкладками */
+  @media (min-width: 900px) and (pointer: fine) {
+    .jt {
+      position: relative;
+    }
+    .linkbtn {
+      position: absolute;
+      top: 8px;
+      right: 16px;
+      z-index: 1;
+      height: 34px;
+      font-size: 13px;
+    }
+    .panel {
+      margin-top: 44px;
+    }
+  }
   .panel {
     border: 1px solid var(--bd);
     background: var(--fl);

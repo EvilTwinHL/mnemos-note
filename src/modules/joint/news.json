@@ -1,5 +1,17 @@
 [
   {
+    "version": "1.6.0",
+    "uk": [
+      "На комп'ютері «Спільні» стали компактнішими: менші кнопки, події під календарем, фінанси й кредит у дві колонки."
+    ],
+    "tr": [
+      "Bilgisayarda «Ortak» daha derli toplu: daha küçük düğmeler, etkinlikler takvimin altında, finans ve kredi iki sütunda."
+    ],
+    "en": [
+      "On a computer Shared is more compact: smaller buttons, events under the calendar, finance and loan in two columns."
+    ]
+  },
+  {
     "version": "1.5.0",
     "uk": [
       "Кредит: нова вкладка з планом виплат по місяцях і кнопкою «Сплачено».",

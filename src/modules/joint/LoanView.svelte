@@ -137,10 +137,12 @@
     {@const all = open[loan.id]}
     {@const list = all ? plan.rows : compact(plan.rows)}
     <section class="card">
+      <div class="inner">
       <header>
         <h2>{loan.text}</h2>
         <button class="btn sqr" aria-label={jt('editLoan')} onclick={() => openLoan(loan)}><Icon name="pencil" size={17} /></button>
       </header>
+      <div class="half">
       <div class="ring">
         <svg viewBox="0 0 42 42" role="img" aria-label={jt('loanPaid')}>
           <circle cx="21" cy="21" r="15.915" fill="none" stroke="var(--bd)" stroke-width="4" />
@@ -155,6 +157,8 @@
       </dl>
       {#if !plan.end && plan.left}<p class="hint">{jt('loanNoEnd')}</p>{/if}
 
+      </div>
+      <div class="half">
       <h3>{jt('loanLeftN')}: {left.length} · {fmt(left.reduce((s, r) => s + r.amount, 0), cur)}</h3>
       <ul class="plan">
         {#each list as row (row.month)}
@@ -169,6 +173,8 @@
       </ul>
       <button class="lnk" onclick={() => (open[loan.id] = !all)}>{all ? jt('hideAll') : jt('showAll')}</button>
       {#if plan.end}<p class="hint">{jt('lastPay')} {monthName(plan.end)}</p>{/if}
+      </div>
+      </div>
     </section>
   {/each}
 
@@ -210,13 +216,56 @@
     gap: 14px;
   }
   .card {
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
+    container-type: inline-size;
     padding: 14px;
     border-radius: 16px;
     background: var(--fl2);
     border: 1px solid var(--bd);
+  }
+  .inner {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .half {
+    display: contents;
+  }
+  /* Широка картка з мишкою: кільце й підсумки ліворуч, план праворуч */
+  @media (pointer: fine) {
+    @container (min-width: 640px) {
+      .inner {
+        display: grid;
+        grid-template-columns: 260px minmax(0, 1fr);
+        column-gap: 24px;
+        align-items: start;
+      }
+      header {
+        grid-column: 1 / -1;
+      }
+      .half {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        min-width: 0;
+      }
+      .ring {
+        width: 170px;
+        height: 170px;
+      }
+      .mo {
+        min-height: 40px;
+        padding: 5px 10px;
+      }
+      .go {
+        padding: 6px 12px;
+        font-size: 13px;
+      }
+    }
+    @container (min-width: 720px) {
+      .lv > .pr {
+        align-self: flex-start;
+      }
+    }
   }
   header {
     display: flex;
