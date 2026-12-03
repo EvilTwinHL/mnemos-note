@@ -6,6 +6,7 @@ import news from '../../src/modules/joint/news.json'
 import { mergeNote } from '../src/merge'
 import { momentOf, nextDays, occurrences, remindAt } from '../../src/modules/joint/events'
 import { loansOf, planOf } from '../../src/modules/joint/loan'
+import { boughtIndex, buysOf, listDays, paidFor } from '../../src/modules/joint/buys'
 import { csvOf, deadlineOf, goalDay, heightOf, periodsOf, ratePerWeek, rangeOf, readWTrack, statsOf, trendOf, weekdaysOf, weighsOf } from '../../src/modules/joint/weight'
 import { amountText, byCategory, entriesOf, lastSunday, nextIso, overview, parseAmount, positionOf, snapshots, totalsOf, updateDue } from '../../src/modules/joint/fin'
 
@@ -151,5 +152,17 @@ check('дні тижня як відхилення від середнього',
 check('зріст з пари вага та ІМТ', heightOf(weighsOf({ '2026-11-01': [{ ...wg('2026-11-01', 81)[1][0], bmi: 25 }] }, 'o')) === 180)
 check('таблиця не перетворює примітку на формулу', csvOf(weighsOf({ '2026-11-01': [{ ...wg('2026-11-01', 81)[1][0], more: '=1+1' }] }, 'o')).includes("'=1+1"))
 check('файл WTrack: останнє за день, ціль і зріст', wt?.weighs.length === 1 && wt.weighs[0].kg === 80.1 && wt.goal === 75 && wt.height === 180 && readWTrack('{}') === null)
+// ---------- Покупки й витрати ----------
+const sh = (id: string, text: string, extra: Partial<Item> = {}): Item => ({ id, kind: 'shop', text, by: 'o', created: 1, t: 1, ...extra }) as Item
+const paidItem = { id: 'money-buy', kind: 'money', text: 'Покупки', amount: 5000, flow: 'out', buys: ['shop-a', 'shop-b', 'shop-a', 'x'], on: '2026-12-01', by: 'g', created: 1, t: 1 } as Item
+const cp = cleanItem(paidItem)!
+check('зв’язок із покупками чиститься', cp.buys?.join() === 'shop-a,shop-b' && cp.on === '2026-12-01')
+check('прихід покупок не тримає', cleanItem({ ...paidItem, flow: 'in' })?.buys === undefined)
+const sdays: Record<string, Item[]> = { '2026-12-01': [sh('shop-a', 'Хліб'), sh('shop-b', 'Сир', { del: true }), sh('shop-c', 'Кава')], '2026-12-02': [cp, sh('shop-b', 'Сир')] }
+const idx = boughtIndex(sdays)
+check('оплачені покупки видно, перенесена знаходиться', idx.get('shop-a')?.item.id === 'money-buy' && buysOf(sdays, cp).map((e) => `${e.item.text}${e.day}`).join() === 'Хліб2026-12-01,Сир2026-12-02')
+check('вільні списки: лише дні з неоплаченим', listDays(sdays, idx).join() === '2026-12-01' && listDays(sdays, idx, 'money-buy').join() === '2026-12-02,2026-12-01')
+check('витрата списку рахується раз', paidFor(sdays['2026-12-01'], idx).length === 1)
+check('видалена витрата звільняє покупки', boughtIndex({ '2026-12-02': [{ ...cp, del: true }] }).size === 0)
 console.log(failed ? `\nПровалено: ${failed}` : '\nУсе гаразд')
 process.exit(failed ? 1 : 0)

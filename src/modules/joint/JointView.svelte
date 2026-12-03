@@ -13,6 +13,9 @@
   import WeightView from './WeightView.svelte'
   import { addDays, deviceZone, isoOf, occurrences, parseIso, type Occurrence } from './events'
   import EventSheet from './EventSheet.svelte'
+  import { boughtIndex, paidFor } from './buys'
+  import { BUILTIN, formatMoney } from './fin'
+  import MoneySheet from './MoneySheet.svelte'
   import type { JointFiles } from './files'
   import Photo from './Photo.svelte'
   import { bloom, celebrate } from './rainbow'
@@ -177,7 +180,28 @@
     if (entry) put(entry.day, { ...entry.item, del: true })
     entry = null
   }
-  const toggle = (item: Item, done: boolean) => put(day, { ...item, done, doneBy: done ? me : undefined })
+  function toggle(item: Item, done: boolean) {
+    const others = item.kind === 'shop' ? listOf(items, 'shop').filter((i) => i.id !== item.id) : []
+    put(day, { ...item, done, doneBy: done ? me : undefined })
+    // Увесь список куплено: пропонуємо записати, скільки витрачено (після веселки над квадратиком)
+    if (!done || item.kind !== 'shop' || !others.every((i) => i.done)) return
+    const ids = [...others, item].filter((i) => !bought.has(i.id)).map((i) => i.id)
+    const at = day
+    if (ids.length) setTimeout(() => day === at && !spend && spendOn(ids, at), 900)
+  }
+
+  // ---------- Покупки й витрати ----------
+  const bought = $derived(boughtIndex(days))
+  const shopList = $derived(listOf(items, 'shop'))
+  const unpaid = $derived(shopList.filter((i) => i.done && !bought.has(i.id)))
+  const paid = $derived(paidFor(shopList, bought))
+  const emojiOf = (id?: string) => BUILTIN.find((c) => c.id === id)?.emoji ?? ledger.find((i) => i.id === id)?.emoji ?? '🧾'
+  let spend = $state.raw<{ item: Item; day: string; isNew: boolean; start?: { on: string; ids: string[] }; key: number } | null>(null)
+  function spendOn(ids: string[], on: string) {
+    // Дата витрати: день списку, а для списку на майбутнє сьогодні
+    spend = { item: make('money', '', { flow: 'out' }), day: on < today ? on : today, isNew: true, start: { on, ids }, key: ++opened }
+  }
+  const openSpend = (item: Item, at: string) => (spend = { item, day: at, isNew: false, key: ++opened })
 
   const DID = { done: ['✓', 'didDone'], undone: ['↩', 'didUndone'], note: ['💬', 'didNote'], edit: ['✏️', 'didEdit'], move: ['➡️', 'didMove'] } as const
 
@@ -422,7 +446,7 @@
             <div class="check" class:done={it.done}>
               <label class="box"><input type="checkbox" checked={!!it.done} aria-label={it.text} onchange={(e) => (e.currentTarget.checked && bloom(e.currentTarget), toggle(it, e.currentTarget.checked))} /></label>
               <button class="body" onclick={() => openEntry(it, day)}>
-                <span class="name">{it.emoji ?? ''} {it.text}</span>
+                <span class="name">{it.emoji ?? ''} {it.text}{#if it.kind === 'shop' && bought.has(it.id)} <span class="paidmark" title={jt('paidMark')}>💰</span>{/if}</span>
                 {#if it.alt}<span class="alt">{it.alt}</span>{/if}
                 {#if it.more}<span class="more aside">{it.more}</span>{/if}
                 {@render story(it)}
@@ -452,6 +476,22 @@
         <li class="empty">{jt('empty')}</li>
       {/each}
     </ul>
+
+    {#if tab === 'shop' && (paid.length || unpaid.length)}
+      <div class="spent">
+        {#if paid.length}
+          <h3>{jt('spentOnList')}</h3>
+          {#each paid as e (e.item.id)}
+            <button class="sp" onclick={() => openSpend(e.item, e.day)}>
+              <span>{emojiOf(e.item.cat)}</span>
+              <span class="body"><span>{e.item.text}</span><small>{parseIso(e.day).toLocaleDateString(locale(), { day: 'numeric', month: 'short' })} · 🛒 {e.item.buys?.length}</small></span>
+              <b>{formatMoney(e.item.amount ?? 0, e.item.cur ?? 'TRY', locale())}</b>
+            </button>
+          {/each}
+        {/if}
+        {#if unpaid.length}<button class="btn" onclick={() => spendOn(unpaid.map((i) => i.id), day)}>💰 {jt('spendAdd')} ({unpaid.length})</button>{/if}
+      </div>
+    {/if}
 
     <div class="tools">
       <button class="pr" onclick={() => openEntry(make(tab, ''), day, true)}><Icon name="plus" size={18} />{jt(current.add)}</button>
@@ -506,6 +546,11 @@
 {/if}
 {#if event}
   <EventSheet item={event.item} day={event.day} isNew={event.isNew} at={event.at} {zones} save={saveEvent} remove={removeEvent} close={() => (event = null)} />
+{/if}
+{#if spend}
+  {#key spend.key}
+    <MoneySheet item={spend.item} day={spend.day} isNew={spend.isNew} start={spend.start} {days} book={ledger} {me} {put} {notify} close={() => (spend = null)} />
+  {/key}
 {/if}
 {#if settings}<SettingsSheet {cities} {setCities} close={() => (settings = false)} />{/if}
 
@@ -600,6 +645,36 @@
     padding: 0 2px;
     font-size: 20px;
     line-height: 28px;
+  }
+  .spent {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    align-items: stretch;
+  }
+  .spent > .btn {
+    align-self: flex-start;
+  }
+  .sp {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 12px;
+    border-radius: 12px;
+    border: 1px solid var(--bd);
+    background: var(--fl2);
+    text-align: left;
+  }
+  .sp small {
+    font-size: 12px;
+    color: var(--ink2);
+  }
+  .sp b {
+    white-space: nowrap;
+    color: var(--dg);
+  }
+  .paidmark {
+    font-size: 13px;
   }
   h2 {
     flex: 1;

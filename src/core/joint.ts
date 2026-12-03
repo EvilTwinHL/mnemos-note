@@ -56,6 +56,8 @@ export interface Item {
   skip?: string[]
   /** loan: amount — вся сума, step — звичайний платіж на місяць, on — перший місяць. lplan: платіж за місяць on (cat — кредит), done — сплачено */
   step?: number
+  /** money: які покупки оплачено цією витратою (їхні id); on — день того списку */
+  buys?: string[]
   /** weigh: чия вага (who), кг, жир у % і кг, ІМТ. wgoal (у книзі): ціль у кг, зріст у см і бажаний термін (on) */
   who?: Who
   kg?: number
@@ -167,6 +169,11 @@ function cleanMoney(item: Item, r: Partial<Item>) {
     item.flow = r.flow === 'in' ? 'in' : 'out'
     if (typeof r.cat === 'string' && /^[A-Za-z0-9_-]{2,40}$/.test(r.cat)) item.cat = r.cat
     if (r.via === 'card') item.via = 'card'
+    const buys = Array.isArray(r.buys) ? [...new Set(r.buys.filter((x) => typeof x === 'string' && /^[A-Za-z0-9_-]{4,40}$/.test(x)))].slice(0, 100) : []
+    if (buys.length && item.flow === 'out' && isIsoDay(r.on)) {
+      item.buys = buys
+      item.on = r.on
+    }
     return
   }
   if (item.kind === 'loan' || item.kind === 'lplan') {
