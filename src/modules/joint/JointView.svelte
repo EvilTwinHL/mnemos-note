@@ -10,6 +10,7 @@
   import EntrySheet from './EntrySheet.svelte'
   import FinView from './FinView.svelte'
   import LoanView from './LoanView.svelte'
+  import WeightView from './WeightView.svelte'
   import { addDays, deviceZone, isoOf, occurrences, parseIso, type Occurrence } from './events'
   import EventSheet from './EventSheet.svelte'
   import type { JointFiles } from './files'
@@ -62,7 +63,7 @@
   const today = isoOf(new Date())
   let day = $state(today)
   let tab = $state<'task' | 'menu' | 'shop' | 'note'>('task')
-  let section = $state<'days' | 'fin' | 'loan'>('days')
+  let section = $state<'days' | 'fin' | 'loan' | 'weight'>('days')
   let month = $state(untrack(() => parseIso(day)))
   let calOpen = $state(false)
   let book = $state(false)
@@ -98,7 +99,7 @@
       const key = isoOf(d)
       // Крапки подій тими самими кольорами, що й самі події (не більше трьох різних)
       const colors = [...new Set((marks.get(key) ?? []).map((o) => colorOf(o.ev)))].slice(0, 3)
-      return { key, num: d.getDate(), other: d.getMonth() !== month.getMonth(), full: !!days[key]?.some((x) => !x.del && x.kind !== 'event' && x.kind !== 'money'), colors }
+      return { key, num: d.getDate(), other: d.getMonth() !== month.getMonth(), full: !!days[key]?.some((x) => !x.del && x.kind !== 'event' && x.kind !== 'money' && x.kind !== 'weigh'), colors }
     })
   })
 
@@ -311,11 +312,14 @@
     <button role="tab" aria-selected={section === 'days'} class:on={section === 'days'} onclick={() => (section = 'days')}>{jt('daysTab')}</button>
     <button role="tab" aria-selected={section === 'fin'} class:on={section === 'fin'} onclick={() => (section = 'fin')}>{jt('finance')}</button>
     <button role="tab" aria-selected={section === 'loan'} class:on={section === 'loan'} onclick={() => (section = 'loan')}>{jt('loanTab')}</button>
+    <button role="tab" aria-selected={section === 'weight'} class:on={section === 'weight'} onclick={() => (section = 'weight')}>{jt('weightTab')}</button>
   </div>
   {#if section === 'fin'}
     <FinView {days} book={ledger} {me} {put} {notify} />
   {:else if section === 'loan'}
     <LoanView book={ledger} {me} {put} {notify} />
+  {:else if section === 'weight'}
+    <WeightView {days} book={ledger} {me} {names} {put} {notify} />
   {:else}
   <section class="daybox">
     <header class="dh">
@@ -742,7 +746,7 @@
   }
   .secs {
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 4px;
     background: var(--fl2);
     border-radius: 14px;
@@ -926,7 +930,7 @@
   @media (pointer: fine) {
     @container (min-width: 720px) {
       .secs {
-        width: min(420px, 100%);
+        width: min(520px, 100%);
         margin-bottom: 12px;
       }
       .secs button,

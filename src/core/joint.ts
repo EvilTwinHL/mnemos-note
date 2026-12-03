@@ -2,9 +2,9 @@
 // у meta.joint, а книга рецептів та імена — у нотатці joint-space. Записи зливаються по одному (новіша зміна
 // перемагає), тож обоє можуть писати одночасно. Спільне для застосунку, сторінки гостя й сервера, без залежностей.
 
-export type Kind = 'task' | 'shop' | 'menu' | 'note' | 'event' | 'recipe' | 'money' | 'fcat' | 'fopen' | 'loan' | 'lplan'
+export type Kind = 'task' | 'shop' | 'menu' | 'note' | 'event' | 'recipe' | 'money' | 'fcat' | 'fopen' | 'loan' | 'lplan' | 'weigh' | 'wgoal'
 /** Записи книги (без дня): рецепти й налаштування фінансів. Решта живе в днях */
-export const BOOK_KINDS: Kind[] = ['recipe', 'fcat', 'fopen', 'loan', 'lplan']
+export const BOOK_KINDS: Kind[] = ['recipe', 'fcat', 'fopen', 'loan', 'lplan', 'wgoal']
 /** o: власник, g: людина за посиланням */
 export type Who = 'o' | 'g'
 
@@ -56,6 +56,14 @@ export interface Item {
   skip?: string[]
   /** loan: amount — вся сума, step — звичайний платіж на місяць, on — перший місяць. lplan: платіж за місяць on (cat — кредит), done — сплачено */
   step?: number
+  /** weigh: чия вага (who), кг, жир у % і кг, ІМТ. wgoal (у книзі): ціль у кг і зріст у см */
+  who?: Who
+  kg?: number
+  fat?: number
+  fatKg?: number
+  bmi?: number
+  goal?: number
+  height?: number
   count?: number
   done?: boolean
   by: Who
@@ -110,7 +118,9 @@ const SAME_DEED = 5 * 60_000
 export const FILE_ID = /^jf-[a-z0-9]{10,40}$/
 export const ITEMS_MAX = 400
 
-const KINDS: Kind[] = ['task', 'shop', 'menu', 'note', 'event', 'recipe', 'money', 'fcat', 'fopen', 'loan', 'lplan']
+const KINDS: Kind[] = ['task', 'shop', 'menu', 'note', 'event', 'recipe', 'money', 'fcat', 'fopen', 'loan', 'lplan', 'weigh', 'wgoal']
+export const WEIGHT_MIN = 20
+export const WEIGHT_MAX = 350
 export const MONEY_MAX = 100_000_000_000
 const line = (v: unknown, max: number) => String(v ?? '').replace(/[\u0000-\u001f\u007f]+/g, ' ').trim().slice(0, max)
 const block = (v: unknown, max: number) => String(v ?? '').replace(/\r\n?/g, '\n').replace(/[\u0000-\u0008\u000b-\u001f\u007f]+/g, '').trim().slice(0, max)
@@ -122,6 +132,7 @@ export function cleanItem(raw: unknown): Item | null {
   const text = r.kind === 'note' ? block(r.text, MORE_MAX) : line(r.text, TEXT_MAX)
   if (!text && !r.del) return null
   if (r.kind === 'money' && !r.del && !cents(r.amount, 1)) return null
+  if (r.kind === 'weigh' && !r.del && !within(r.kg, WEIGHT_MIN, WEIGHT_MAX)) return null
   const item: Item = { id: r.id, kind: r.kind as Kind, text, by: r.by === 'g' ? 'g' : 'o', created: Number(r.created) || 0, t: Number(r.t) || 0 }
   if (typeof r.order === 'number' && Number.isFinite(r.order)) item.order = r.order
   const more = block(r.more, MORE_MAX)
@@ -135,6 +146,7 @@ export function cleanItem(raw: unknown): Item | null {
   if (isTime(r.time)) item.time = r.time
   if (item.kind === 'event') cleanEvent(item, r)
   if (item.kind === 'money' || item.kind === 'fopen' || item.kind === 'loan' || item.kind === 'lplan') cleanMoney(item, r)
+  if (item.kind === 'weigh' || item.kind === 'wgoal') cleanWeight(item, r)
   if (r.done) {
     item.done = true
     item.doneBy = r.doneBy === 'g' ? 'g' : 'o'
@@ -168,6 +180,21 @@ function cleanMoney(item: Item, r: Partial<Item>) {
   if (cents(r.debt, 0)) item.debt = r.debt
   if (cents(r.limit, 0)) item.limit = r.limit
   if (isIsoDay(r.on)) item.on = r.on
+}
+
+const within = (v: unknown, min: number, max: number): v is number => typeof v === 'number' && Number.isFinite(v) && v >= min && v <= max
+
+function cleanWeight(item: Item, r: Partial<Item>) {
+  item.who = r.who === 'g' ? 'g' : 'o'
+  if (item.kind === 'wgoal') {
+    if (within(r.goal, WEIGHT_MIN, WEIGHT_MAX)) item.goal = r.goal
+    if (within(r.height, 100, 250)) item.height = r.height
+    return
+  }
+  if (within(r.kg, WEIGHT_MIN, WEIGHT_MAX)) item.kg = r.kg
+  if (within(r.fat, 1, 80)) item.fat = r.fat
+  if (within(r.fatKg, 0.5, 200)) item.fatKg = r.fatKg
+  if (within(r.bmi, 8, 90)) item.bmi = r.bmi
 }
 
 const isTime = (v: unknown): v is string => typeof v === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(v)

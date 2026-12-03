@@ -2,12 +2,15 @@
   {
     "version": "1.8.0",
     "uk": [
+      "Вага: нова вкладка зі зважуваннями, графіком і ціллю.",
       "«Спільні» тепер називаються «Планер». Посилання, записи й доступ лишилися без змін."
     ],
     "tr": [
+      "Kilo: tartılar, grafik ve hedef içeren yeni sekme.",
       "«Ortak» artık «Planlayıcı» adını taşıyor. Bağlantı, kayıtlar ve erişim değişmedi."
     ],
     "en": [
+      "Weight: a new tab with weigh-ins, a chart and a goal.",
       "Shared is now called Planner. The link, your entries and access are unchanged."
     ]
   },

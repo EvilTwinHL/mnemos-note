@@ -6,6 +6,7 @@ import news from '../../src/modules/joint/news.json'
 import { mergeNote } from '../src/merge'
 import { momentOf, nextDays, occurrences, remindAt } from '../../src/modules/joint/events'
 import { loansOf, planOf } from '../../src/modules/joint/loan'
+import { goalDay, ratePerWeek, rangeOf, readWTrack, trendOf, weighsOf } from '../../src/modules/joint/weight'
 import { amountText, byCategory, entriesOf, lastSunday, nextIso, overview, parseAmount, positionOf, snapshots, totalsOf, updateDue } from '../../src/modules/joint/fin'
 
 let failed = 0
@@ -127,5 +128,20 @@ check('кредит у прийомі: lplan і loan проходять, мін�
 const pil = { id: 'e0001', kind: 'event', text: 'Пілатес', by: 'g', created: 1, t: 1, skip: ['2026-12-03', 'ні', '2026-12-03'], remind: 30, time: '10:00' } as Item
 check('скасований день зберігається без сміття', JSON.stringify(cleanItem(pil)?.skip) === '["2026-12-03"]')
 check('скасована подія не нагадує', remindAt({ ev: pil, iso: '2026-12-03', own: '2026-12-03', source: '2026-12-01', time: '10:00' }) === null && remindAt({ ev: pil, iso: '2026-12-05', own: '2026-12-05', source: '2026-12-01', time: '10:00' }) !== null)
+// ---------- Вага ----------
+const wg = (day: string, kg: number, who: 'o' | 'g' = 'o'): [string, Item[]] => [day, [{ id: `weigh-${who}`, kind: 'weigh', text: String(kg), who, kg, by: 'o', created: 1, t: 1 } as Item]]
+check('зважування без ваги не приймається', cleanItem({ id: 'weigh-o', kind: 'weigh', text: 'x', by: 'o', created: 1, t: 1 }) === null && cleanItem({ id: 'weigh-o', kind: 'weigh', text: '9', kg: 900, by: 'o', created: 1, t: 1 }) === null)
+const cw = cleanItem({ id: 'weigh-g', kind: 'weigh', text: '60.5', who: 'g', kg: 60.5, fat: 25, bmi: 500, by: 'g', created: 1, t: 1 })
+check('зважування чиститься: хибний ІМТ відкинуто', cw?.who === 'g' && cw.kg === 60.5 && cw.fat === 25 && cw.bmi === undefined)
+check('ціль і зріст у книзі', cleanItem({ id: 'wgoal-o', kind: 'wgoal', text: 'goal', goal: 70, height: 20, by: 'o', created: 1, t: 1 })?.goal === 70)
+const wdays = Object.fromEntries([wg('2026-11-08', 79), wg('2026-11-01', 80), wg('2026-11-15', 60, 'g')])
+const own = weighsOf(wdays, 'o')
+check('зважування кожного окремо, за датами', own.map((w) => w.kg).join() === '80,79' && weighsOf(wdays, 'g').length === 1)
+const series = weighsOf(Object.fromEntries([wg('2026-11-01', 80), wg('2026-11-08', 79), wg('2026-11-15', 78)]), 'o')
+const pace = ratePerWeek(series)
+check('темп і прогноз ведуть до цілі', pace !== null && pace < 0 && goalDay(trendOf(series)[2], 75, pace, '2026-11-15')! > '2026-11-15' && goalDay(79, 90, pace, '2026-11-15') === null)
+check('зміна за період рахується від зважування перед ним', rangeOf(series, 7, '2026-11-15').change === -1)
+const wt = readWTrack(JSON.stringify({ measurements: [{ measuredAt: '2026-11-01T06:00:00Z', weight: 80.4, bodyFatPct: 22 }, { measuredAt: '2026-11-01T07:00:00Z', weight: 80.1 }, { measuredAt: 'ні', weight: 70 }], settings: { goalWeight: 75, heightCm: 180 } }))
+check('файл WTrack: останнє за день, ціль і зріст', wt?.weighs.length === 1 && wt.weighs[0].kg === 80.1 && wt.goal === 75 && wt.height === 180 && readWTrack('{}') === null)
 console.log(failed ? `\nПровалено: ${failed}` : '\nУсе гаразд')
 process.exit(failed ? 1 : 0)
