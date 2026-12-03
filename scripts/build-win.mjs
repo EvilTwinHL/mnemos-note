@@ -22,7 +22,7 @@ const env = {
   TAURI_SIGNING_PRIVATE_KEY_PASSWORD: existsSync(passPath) ? readFileSync(passPath, 'utf8').trim() : '',
 }
 
-if (isPublic) Object.assign(env, { VITE_SYNC_URL: PUBLIC_SYNC, VITE_WEB_URL: PUBLIC_WEB })
+if (isPublic) Object.assign(env, { VITE_PUBLIC_BUILD: '1', VITE_SYNC_URL: PUBLIC_SYNC, VITE_WEB_URL: PUBLIC_WEB })
 const args = ['tauri', 'build', '--bundles', 'nsis', ...(isPublic ? ['--config', 'src-tauri/tauri.public.conf.json'] : [])]
 const res = spawnSync('npx', args, { stdio: 'inherit', shell: true, env })
 // Обидві збірки мають однакову назву файла: позначка, щоб не опублікувати не ту

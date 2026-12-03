@@ -1,6 +1,9 @@
 // Маленьке свято: веселка розквітає, росте й тане, довкола розлітаються кольорові іскри. Над квадратиком, коли
 // справу чи покупку позначено, і посеред екрана, коли щось додано. Чистий DOM, щоб працювало й за посиланням.
 
+/** Веселки лише у власній збірці: у публічній (scripts: deploy-public, build-win --public) їх немає */
+export const RAINBOW: boolean = import.meta.env.VITE_PUBLIC_BUILD !== '1'
+
 const COLORS = ['#ff4d4d', '#ff9f1c', '#ffd60a', '#38c172', '#2ec4e6', '#4c6ef5', '#a855f7']
 const NS = 'http://www.w3.org/2000/svg'
 const W = 120
@@ -18,7 +21,7 @@ const calm = () => typeof matchMedia === 'function' && matchMedia('(prefers-redu
 
 /** Над квадратиком, який щойно позначили */
 export function bloom(from: Element) {
-  if (calm()) return
+  if (!RAINBOW || calm()) return
   const box = from.getBoundingClientRect()
   const x = box.left + box.width / 2
   // Біля лівого краю веселка трохи відсувається, щоб не обрізатись
@@ -28,7 +31,7 @@ export function bloom(from: Element) {
 
 /** Велика посеред екрана: щось додано */
 export function celebrate() {
-  if (calm()) return
+  if (!RAINBOW || calm()) return
   const scale = Math.min(2.2, (window.innerWidth - 48) / (W * 1.4))
   draw((window.innerWidth - W * scale) / 2, (window.innerHeight - H * scale) / 2, scale, (W * scale) / 2, 1500)
 }

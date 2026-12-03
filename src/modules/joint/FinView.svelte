@@ -5,6 +5,7 @@
   import Icon from '../../ui/Icon.svelte'
   import { isoOf } from './events'
   import MoneySheet from './MoneySheet.svelte'
+  import { RAINBOW } from './rainbow'
   import { BUILTIN, amountText, byCategory, entriesOf, formatMoney, monthBounds, monthKey, overview, parseAmount, positionOf, snapshots, totalsOf, updateDue } from './fin'
   import { locale } from './prefs.svelte'
   import Sheet from './Sheet.svelte'
@@ -174,7 +175,7 @@
             <text x={21 + 15.915 * Math.cos(ang)} y={21 + 15.915 * Math.sin(ang)} text-anchor="middle" dy="0.35em">{Math.round(a.len)}%</text>
           {/if}
         {/each}
-        <text class="bow" x="21" y="21" text-anchor="middle" dy="0.35em" aria-hidden="true">🌈</text>
+        {#if RAINBOW}<text class="bow" x="21" y="21" text-anchor="middle" dy="0.35em" aria-hidden="true">🌈</text>{/if}
       </svg>
       <ul class="split">
         {#each split as s, i (s.cat)}

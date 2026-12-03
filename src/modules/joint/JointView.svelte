@@ -18,7 +18,7 @@
   import MoneySheet from './MoneySheet.svelte'
   import type { JointFiles } from './files'
   import Photo from './Photo.svelte'
-  import { bloom, celebrate } from './rainbow'
+  import { bloom, celebrate, RAINBOW } from './rainbow'
   import { locale, prefs, savePrefs } from './prefs.svelte'
   import { sortable } from './sortable'
   import SettingsSheet from './SettingsSheet.svelte'
@@ -366,7 +366,7 @@
     {#if cities.length}
       <div class="weather">
         {#each cities as c (c.name + c.lat)}<span>{chip(c)}</span>{/each}
-        <span class="bow" aria-hidden="true">🌈</span>
+        {#if RAINBOW}<span class="bow" aria-hidden="true">🌈</span>{/if}
       </div>
     {/if}
 

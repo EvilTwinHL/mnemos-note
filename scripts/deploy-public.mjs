@@ -3,7 +3,7 @@ import { spawnSync } from 'node:child_process'
 import { cpSync, existsSync, rmSync } from 'node:fs'
 import { PUBLIC_SYNC, PUBLIC_UPDATES, PUBLIC_WEB } from './public-config.mjs'
 const run = (cmd, args) => {
-  const r = spawnSync(cmd, args, { stdio: 'inherit', shell: true, env: { ...process.env, PUBLIC: '1', VITE_SYNC_URL: PUBLIC_SYNC, VITE_WEB_URL: PUBLIC_WEB } })
+  const r = spawnSync(cmd, args, { stdio: 'inherit', shell: true, env: { ...process.env, PUBLIC: '1', VITE_PUBLIC_BUILD: '1', VITE_SYNC_URL: PUBLIC_SYNC, VITE_WEB_URL: PUBLIC_WEB } })
   if (r.status !== 0) process.exit(r.status ?? 1)
 }
 run('npx', ['vite', 'build'])
