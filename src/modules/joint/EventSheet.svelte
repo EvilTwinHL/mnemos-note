@@ -1,6 +1,8 @@
 <script lang="ts">
   // Подія, як у щоденнику: перегляд, а звідти редагування. Тип, день, час, нагадування, повтор, місце, опис.
   import { untrack } from 'svelte'
+  import { slide } from 'svelte/transition'
+  import Icon from '../../ui/Icon.svelte'
   import { MORE_MAX, TEXT_MAX, type Item } from '../../core/joint'
   import { HUES } from '../../core/hues'
   import { applyPreset, presetOf, type Repeat, type RepeatPreset } from '../diary/repeat'
@@ -42,6 +44,8 @@
   let mode = $state<RepeatPreset>(untrack(() => presetOf(item)))
   let endMode = $state<'never' | 'until' | 'count'>(untrack(() => (item.until ? 'until' : item.count ? 'count' : 'never')))
   let sure = $state(false)
+  /** Рідко потрібні поля сховані, доки в них порожньо */
+  let extra = $state(untrack(() => !!(item.alt || item.place || item.more || item.color)))
   /** Пояс, у якому вказано час */
   const tz = $derived(ev.tz ?? deviceZone())
   const choices = $derived(zones.some((z) => z.tz === tz) ? zones : [...zones, { tz, label: zoneLabel(tz, zones) }])
@@ -159,7 +163,6 @@
       <EmojiPick value={ev.emoji ?? ''} onchange={(v) => (ev.emoji = v || undefined)} />
       <input class="grow" bind:value={ev.text} maxlength={TEXT_MAX} placeholder={jt('title')} aria-label={jt('title')} />
     </div>
-    <input class="alt" value={ev.alt ?? ''} oninput={(e) => (ev.alt = e.currentTarget.value || undefined)} maxlength={TEXT_MAX} placeholder={jt('second')} aria-label={jt('second')} />
     <div class="line">
       <label class="lbl grow">{jt('day')}<input type="date" bind:value={date} /></label>
       <label class="ck"><input type="checkbox" bind:checked={allDay} />{jt('allDay')}</label>
@@ -224,13 +227,19 @@
         {/if}
       </div>
     {/if}
-    <label class="lbl">{jt('place')}<input value={ev.place ?? ''} maxlength="200" oninput={(e) => (ev.place = e.currentTarget.value || undefined)} /></label>
-    <label class="lbl">{jt('desc')}<textarea rows="3" maxlength={MORE_MAX} value={ev.more ?? ''} oninput={(e) => (ev.more = e.currentTarget.value || undefined)}></textarea></label>
-    <div class="lbl">{jt('color')}
-      <div class="chips">
-        {#each HUES as h (h.light)}<button type="button" class="sw" class:on={color.toLowerCase() === h.light.toLowerCase()} style:background={h.light} aria-label={h.name} onclick={() => (ev.color = h.light)}></button>{/each}
+    <button type="button" class="more-b" class:open={extra} aria-expanded={extra} onclick={() => (extra = !extra)}><Icon name="chev-r" size={16} />{jt('extras')}</button>
+    {#if extra}
+      <div class="extras" transition:slide={{ duration: 220 }}>
+        <input class="alt" value={ev.alt ?? ''} oninput={(e) => (ev.alt = e.currentTarget.value || undefined)} maxlength={TEXT_MAX} placeholder={jt('second')} aria-label={jt('second')} />
+        <label class="lbl">{jt('place')}<input value={ev.place ?? ''} maxlength="200" oninput={(e) => (ev.place = e.currentTarget.value || undefined)} /></label>
+        <label class="lbl">{jt('desc')}<textarea rows="3" maxlength={MORE_MAX} value={ev.more ?? ''} oninput={(e) => (ev.more = e.currentTarget.value || undefined)}></textarea></label>
+        <div class="lbl">{jt('color')}
+          <div class="chips">
+            {#each HUES as h (h.light)}<button type="button" class="sw" class:on={color.toLowerCase() === h.light.toLowerCase()} style:background={h.light} aria-label={h.name} onclick={() => (ev.color = h.light)}></button>{/each}
+          </div>
+        </div>
       </div>
-    </div>
+    {/if}
   {/if}
 
   {#snippet footer()}
@@ -252,6 +261,27 @@
   .head {
     flex-wrap: wrap;
     align-items: flex-start;
+  }
+  .more-b {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    align-self: flex-start;
+    padding: 4px 0;
+    color: var(--accent);
+    font-weight: 600;
+    font-size: 14px;
+  }
+  .more-b :global(.i) {
+    transition: transform var(--slow) var(--spring);
+  }
+  .more-b.open :global(.i) {
+    transform: rotate(90deg);
+  }
+  .extras {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
   }
   .two {
     display: grid;

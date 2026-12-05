@@ -90,7 +90,7 @@
     height: 100%;
     width: 0;
     border-radius: 4px;
-    background: #2f7bf6;
+    background: var(--accent);
     transition: width 200ms;
   }
   .bar span.ind {

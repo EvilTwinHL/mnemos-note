@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { docScrolls } from '../core/docscroll'
   import { confirmBox } from '../core/ask.svelte'
   import { tt } from '../core/i18n'
   import type { Editor } from '@tiptap/core'
@@ -36,18 +37,25 @@
       setTimeout(() => {
         try {
           const c = editor.view.coordsAtPos(editor.state.selection.head)
-          const r = box.getBoundingClientRect()
+          // Коли прокручується вся сторінка, межі задає видима область над клавіатурою
+          const flow = docScrolls()
+          const vv = window.visualViewport
+          const r = flow ? new DOMRect(0, vv?.offsetTop ?? 0, window.innerWidth, vv?.height ?? window.innerHeight) : box.getBoundingClientRect()
+          const scroll = (by: number) => (flow ? window.scrollBy(0, by) : void (box.scrollTop += by))
           if (app.typewriter) {
             // «Друкарська машинка»: рядок із курсором завжди приблизно посередині екрана
             const mid = r.top + r.height * 0.45
             const delta = c.top - mid
-            if (Math.abs(delta) > 4) box.scrollTop += delta
+            if (Math.abs(delta) > 4) scroll(delta)
             return
           }
-          const bottomLimit = r.bottom - Math.min(140, r.height * 0.25)
-          const topLimit = r.top + 40
-          if (c.bottom > bottomLimit) box.scrollTop += c.bottom - bottomLimit
-          else if (c.top < topLimit) box.scrollTop -= topLimit - c.top
+          let bottomLimit = r.bottom - Math.min(140, r.height * 0.25)
+          // Телефон: панель редагування лежить поверх тексту, тож рядок із курсором має бути вище за неї
+          const bar = document.querySelector('.scr.edit > .bs > .pill')
+          if (bar) bottomLimit = Math.min(bottomLimit, bar.getBoundingClientRect().top - 36)
+          const topLimit = r.top + (flow ? 100 : 40)
+          if (c.bottom > bottomLimit) scroll(c.bottom - bottomLimit)
+          else if (c.top < topLimit) scroll(c.top - topLimit)
         } catch {
           /* позиція ще не готова */
         }
@@ -214,7 +222,13 @@
     window.addEventListener('keydown', onKey)
     // На телефоні клавіатура зменшує видиму область: після цього курсор теж треба показати
     const vv = window.visualViewport
-    const onVv = () => revealCaret(true)
+    // Клавіатура виїжджає не миттєво: перевіряємо одразу і ще раз, коли вона вже стала на місце
+    let late: ReturnType<typeof setTimeout> | undefined
+    const onVv = () => {
+      revealCaret(true)
+      clearTimeout(late)
+      late = setTimeout(() => revealCaret(true), 420)
+    }
     vv?.addEventListener('resize', onVv)
     return () => {
       gone = true
@@ -224,6 +238,7 @@
       ed.headings = []
       ed.selWords = 0
       vv?.removeEventListener('resize', onVv)
+      clearTimeout(late)
       if (editor) {
         if (ed.editor === editor) ed.editor = undefined
         const dead = editor

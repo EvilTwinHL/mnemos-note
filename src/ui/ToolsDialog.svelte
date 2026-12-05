@@ -15,6 +15,8 @@
       : registry.tools.find((t) => t.id === app.tool),
   )
   const close = () => (app.tool = null)
+  /** На телефоні під цими інструментами лишається нижнє меню, тож окрема кнопка «Закрити» не потрібна */
+  const docked = $derived(!inline && (app.tool === 'diary' || app.tool === 'joint'))
 </script>
 
 <svelte:window onkeydown={(e) => app.tool && e.key === 'Escape' && !e.defaultPrevented && close()} />
@@ -22,10 +24,10 @@
 {#if def}
   {@const Tool = def.component}
   {#if !inline}<button class="scrim" aria-label={tt('Закрити')} onclick={close}></button>{/if}
-  <div class="box {inline ? 'island inl' : 'dlg'}" role={inline ? 'region' : 'dialog'} aria-modal={inline ? undefined : true} aria-label={def.title}>
+  <div class="box {inline ? 'island inl' : 'dlg'}" class:navkeep={docked} role={inline ? 'region' : 'dialog'} aria-modal={inline ? undefined : true} aria-label={def.title}>
     <div class="hd">
       <h2><Icon name={def.icon} size={22} />{def.title}</h2>
-      <button class="x cbtn" aria-label={tt('Закрити')} onclick={close}><Icon name="close" size={20} /></button>
+      {#if !docked}<button class="x cbtn" aria-label={tt('Закрити')} onclick={close}><Icon name="close" size={20} /></button>{/if}
     </div>
     <Tool {close} />
   </div>
@@ -54,7 +56,15 @@
     border-radius: 0;
     border: 0;
     padding-top: env(safe-area-inset-top, 0px);
-    animation: none;
+    /* Той самий колір, що й поле браузера внизу: без видимої межі */
+    background: var(--bg);
+    animation: enter 260ms var(--ease);
+  }
+  @keyframes enter {
+    from {
+      opacity: 0;
+      transform: translateY(14px);
+    }
   }
   .box.inl {
     position: static;

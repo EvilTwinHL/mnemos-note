@@ -3,11 +3,13 @@
   import { untrack } from 'svelte'
   import { MORE_MAX, PHOTOS_MAX, TEXT_MAX, type Item } from '../../core/joint'
   import Icon from '../../ui/Icon.svelte'
+  import DayPicker from './DayPicker.svelte'
   import EmojiPick from './EmojiPick.svelte'
   import type { JointFiles } from './files'
   import Photo from './Photo.svelte'
   import RichText from './RichText.svelte'
   import { addDays, isoOf, nextDays, parseIso } from './events'
+  import { locale } from './prefs.svelte'
   import Sheet from './Sheet.svelte'
   import { jt } from './words'
 
@@ -39,15 +41,40 @@
     copy: (item: Item, to: string[]) => void
   } = $props()
 
-  let moving = $state(false)
+  /** Перенесення й копіювання — окремі кроки того самого вікна: на них лише вибір дня */
+  let step = $state<'edit' | 'move' | 'copy'>('edit')
+  let picked = $state<string[]>([])
   const today = isoOf(new Date())
-  const next = $derived(day ? isoOf(addDays(parseIso(day), 1)) : '')
-  let target = $state('')
-  let copying = $state(false)
-  let span = $state(3)
-  let copyDate = $state('')
-  let workdays = $state(false)
+  const shifted = (n: number) => (day ? isoOf(addDays(parseIso(day), n)) : '')
   const canCopy = $derived(item.kind === 'task' || item.kind === 'shop' || item.kind === 'menu')
+  const short = (d: string) => parseIso(d).toLocaleDateString(locale(), { day: 'numeric', month: 'short' })
+  const same = (a: string[]) => a.length === picked.length && a.every((d, i) => d === picked[i])
+  function open(next: 'move' | 'copy') {
+    picked = []
+    sure = false
+    step = next
+  }
+  const quick = $derived.by((): { label: string; days: string[] }[] => {
+    if (!day) return []
+    const next = shifted(1)
+    if (step === 'move') {
+      const list = [{ label: jt('toNext'), days: [next] }]
+      if (day !== today && next !== today) list.unshift({ label: jt('toToday'), days: [today] })
+      list.push({ label: jt('inWeek'), days: [shifted(7)] })
+      return list
+    }
+    return [
+      { label: jt('nextOne'), days: [next] },
+      { label: jt('week7'), days: nextDays(day, 7, false) },
+      { label: jt('work5'), days: nextDays(day, 5, true) },
+    ]
+  })
+  function confirm() {
+    if (!picked.length || !text.trim() || busy) return
+    if (step === 'move') move(edited(), picked[0])
+    else copy(edited(), [...picked])
+  }
+  const heading = $derived(step === 'move' ? jt('moveTo') : step === 'copy' ? jt('copyTitle') : '')
 
   const start = untrack(() => item)
   let text = $state(start.text)
@@ -78,15 +105,6 @@
     round++
   }
 
-  function copyOne() {
-    if (!copyDate || copyDate === day || !text.trim()) return
-    copy(edited(), [copyDate])
-  }
-  function doCopy() {
-    if (!day || !text.trim()) return
-    copy(edited(), nextDays(day, Math.min(Math.max(1, Math.floor(span) || 1), 60), workdays))
-  }
-
   async function addPhotos(e: Event & { currentTarget: HTMLInputElement }) {
     const input = e.currentTarget
     const chosen = [...(input.files ?? [])].slice(0, PHOTOS_MAX - imgs.length)
@@ -103,7 +121,22 @@
   }
 </script>
 
-<Sheet {title} {close}>
+<Sheet title={heading || title} close={() => (step === 'edit' ? close() : (step = 'edit'))}>
+  {#if step !== 'edit'}
+  <div class="step">
+    <div class="what">
+      <span class="em">{emoji || '•'}</span>
+      <span class="txt">{text.trim()}</span>
+    </div>
+    <div class="chips">
+      {#each quick as q (q.label)}<button type="button" class="btn" class:on={same(q.days)} aria-pressed={same(q.days)} onclick={() => (picked = [...q.days])}>{q.label}</button>{/each}
+    </div>
+    <DayPicker value={picked} from={day ?? ''} multi={step === 'copy'} onchange={(d) => (picked = d)} />
+    <p class="hint" aria-live="polite">
+      {#if !picked.length}{jt(step === 'copy' ? 'pickDays' : 'pickDay')}{:else}{picked.slice(0, 6).map(short).join(', ')}{picked.length > 6 ? ' …' : ''}{#if step === 'copy'}<button type="button" class="clear" onclick={() => (picked = [])}>{jt('clearSel')}</button>{/if}{/if}
+    </p>
+  </div>
+  {:else}
   <div class="line head">
     <EmojiPick value={emoji} onchange={(v) => (emoji = v)} />
     {#if item.kind === 'note'}
@@ -143,41 +176,24 @@
   {#if error}<p class="err" role="alert">{error}</p>{/if}
 
   {#if !isNew && day}
-    <button type="button" class="btn" class:on={moving} aria-expanded={moving} onclick={() => (moving = !moving)}><Icon name="calendar" size={18} />{jt('moveTo')}</button>
-    {#if moving}
-      <div class="chips">
-        <button type="button" class="btn" disabled={!text.trim() || busy} onclick={() => move(edited(), next)}>{jt('toNext')}</button>
-        {#if day !== today && next !== today}<button type="button" class="btn" disabled={!text.trim() || busy} onclick={() => move(edited(), today)}>{jt('toToday')}</button>{/if}
-      </div>
-      <div class="line">
-        <input class="grow" type="date" bind:value={target} aria-label={jt('moveTo')} />
-        <button type="button" class="btn" disabled={!target || target === day || !text.trim() || busy} onclick={() => move(edited(), target)}>{jt('moveBtn')}</button>
-      </div>
-    {/if}
-    {#if canCopy}
-      <button type="button" class="btn" class:on={copying} aria-expanded={copying} onclick={() => ((copying = !copying), (copyDate ||= isoOf(addDays(parseIso(day ?? ''), 1))))}><Icon name="copy" size={18} />{jt('copyTo')}</button>
-      {#if copying}
-        <div class="line">
-          <input class="grow" type="date" bind:value={copyDate} aria-label={jt('copyOneDay')} />
-          <button type="button" class="pr" disabled={!copyDate || copyDate === day || !text.trim() || busy} onclick={copyOne}>{jt('copyBtn')}</button>
-        </div>
-        <div class="lbl">{jt('copySeries')}
-          <div class="chips">
-            {#each [2, 3, 7, 14, 30] as n (n)}<button type="button" class="btn" class:on={span === n} onclick={() => (span = n)}>{n}</button>{/each}
-            <input class="num" type="number" min="1" max="60" bind:value={span} aria-label={jt('copyFor')} />
-          </div>
-        </div>
-        <label class="ck"><input type="checkbox" bind:checked={workdays} />{jt('copyWork')}</label>
-        <button type="button" class="pr" disabled={!text.trim() || busy} onclick={doCopy}>{jt('copyBtn')} · {Math.min(Math.max(1, Math.floor(span) || 1), 60)}</button>
-      {/if}
-    {/if}
+    <div class="acts">
+      <button type="button" class="btn" disabled={!text.trim() || busy} onclick={() => open('move')}><Icon name="move" size={17} />{jt('moveBtn')}</button>
+      {#if canCopy}<button type="button" class="btn" disabled={!text.trim() || busy} onclick={() => open('copy')}><Icon name="copy" size={17} />{jt('copyShort')}</button>{/if}
+    </div>
   {/if}
 
   {#if history.length > 1}
-    <ul class="history">{#each history as line, i (i)}<li>{line}</li>{/each}</ul>
+    <details class="history"><summary>{jt('hist')}</summary><ul>{#each history as line, i (i)}<li>{line}</li>{/each}</ul></details>
+  {/if}
   {/if}
 
   {#snippet footer()}
+    {#if step !== 'edit'}
+      <button class="btn left" onclick={() => (step = 'edit')}><Icon name="chev-l" size={16} />{jt('back')}</button>
+      <button class="pr" disabled={!picked.length || !text.trim() || busy} onclick={confirm}>
+        {#if step === 'move'}{jt('moveBtn')}{picked.length ? ` · ${short(picked[0])}` : ''}{:else}{jt('copyShort')}{picked.length ? ` · ${picked.length}` : ''}{/if}
+      </button>
+    {:else}
     {#if !isNew}
       <button class="btn danger left" onclick={() => (sure ? remove() : (sure = true))}>{sure ? jt('delSure') : jt('del')}</button>
     {/if}
@@ -186,6 +202,7 @@
       <button class="btn" disabled={!text.trim()} onclick={() => submit(true)}>{jt('addMore')}</button>
     {/if}
     <button class="pr" disabled={!text.trim() || busy} onclick={() => submit(false)}>{isNew ? jt('add') : jt('save')}</button>
+    {/if}
   {/snippet}
 </Sheet>
 
@@ -218,31 +235,65 @@
     opacity: 0;
     cursor: pointer;
   }
-  .history {
-    list-style: none;
+  .acts {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: 1fr;
+    gap: 8px;
+  }
+  .step {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    animation: step var(--slow) var(--ease);
+  }
+  @keyframes step {
+    from {
+      opacity: 0;
+      transform: translateX(14px);
+    }
+  }
+  .what {
+    display: flex;
+    gap: 10px;
+    padding: 10px 12px;
+    border-radius: 12px;
+    background: var(--fl2);
+    overflow-wrap: anywhere;
+  }
+  .txt {
+    min-width: 0;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .hint {
     margin: 0;
+    min-height: 20px;
+    font-size: 13px;
+    color: var(--ink2);
+    text-align: center;
+  }
+  .clear {
+    margin-left: 10px;
+    color: var(--accent);
+    font-weight: 600;
+  }
+  summary {
+    cursor: pointer;
+    padding: 4px 0;
+  }
+  .history ul {
+    list-style: none;
+    margin: 4px 0 0;
     padding: 0;
+  }
+  .history {
     font-size: 12px;
     line-height: 18px;
     color: var(--ink2);
-  }
-  .num {
-    width: 84px !important;
-    flex: none;
-    text-align: center;
-  }
-  .ck {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    height: 44px;
-    flex: none;
-    font-size: 15px;
-  }
-  .ck input {
-    width: 22px;
-    height: 22px;
-    accent-color: var(--inv);
   }
   .left {
     margin-right: auto;

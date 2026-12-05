@@ -1,5 +1,5 @@
-## 0.25.18 «Perseus» · 03.12.2026 (web part 0.48.40)
-The whole Perseus release (0.25.0–0.25.18). Everything new in the web part is described in its changelog.
+## 0.25.19 «Perseus» · 06.12.2026 (web part 0.48.50)
+The whole Perseus release (0.25.0–0.25.19). Everything new in the web part is described in its changelog.
 - The “Shared” module and fixes from web 0.48.
 - AI in Shared and restoring deleted entries from web 0.48.9.
 - Copying tasks to the next days from web 0.48.10.
@@ -10,6 +10,7 @@ The whole Perseus release (0.25.0–0.25.18). Everything new in the web part is 
 - New spending categories from web 0.48.32.
 - Planner with Weight and shopping linked to finance, the diary emoji picker, from web 0.48.39.
 - Reading the weight from a screenshot, from web 0.48.40.
+- A new look, floating note bars, reorderable tools and simpler “Move” and “Copy”, from web 0.48.50.
 
 ## 0.24.9 «Hyperion» · 30.11.2026 (web part 0.47.9)
 The whole Hyperion release (0.24.0–0.24.9).

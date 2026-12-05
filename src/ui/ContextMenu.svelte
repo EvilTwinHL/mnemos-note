@@ -67,7 +67,9 @@
     }}
   ></button>
   <div
-    class="menu pop"
+    class="menu"
+    class:show={pos.ready}
+    class:up={spec.up}
     role="menu"
     bind:this={el}
     style="left:{pos.left}px;top:{pos.top}px;visibility:{pos.ready ? 'visible' : 'hidden'};{maxH > 0 ? `max-height:${maxH}px` : ''}"
@@ -125,10 +127,13 @@
     z-index: 60;
     min-width: 248px;
     max-width: calc(100vw - 16px);
-    background: var(--fl);
-    border: 1px solid var(--bd);
+    background: color-mix(in srgb, var(--bar) 68%, transparent);
+    -webkit-backdrop-filter: blur(9px) saturate(1.8);
+    backdrop-filter: blur(9px) saturate(1.8);
+    border: 1px solid color-mix(in srgb, var(--bd) 55%, transparent);
     border-radius: 16px;
-    box-shadow: var(--sh2);
+    transform-origin: top center;
+    box-shadow: var(--sh3);
     padding: 6px;
     max-height: calc(100dvh - 16px);
     overflow-y: auto;
@@ -139,6 +144,19 @@
     user-select: none;
     -webkit-user-select: none;
     -webkit-touch-callout: none;
+  }
+  .menu.up {
+    transform-origin: bottom center;
+  }
+  /* Рух починається лише тоді, коли меню вже стоїть на місці */
+  .menu.show {
+    animation: menu-in 340ms var(--spring);
+  }
+  @keyframes menu-in {
+    from {
+      opacity: 0;
+      transform: scale(0.82);
+    }
   }
   .it {
     width: 100%;
@@ -152,7 +170,8 @@
     line-height: 20px;
     text-align: left;
   }
-  .it span {
+  /* Позначка (.ck) не є підписом і не має розтягуватись на всю вільну ширину */
+  .it span:not(.ck) {
     flex: 1;
     white-space: nowrap;
   }

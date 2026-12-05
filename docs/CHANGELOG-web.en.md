@@ -1,6 +1,7 @@
-## 0.48.40 «Perseus» · 03.12.2026
-The whole Perseus release (0.48.0–0.48.40).
+## 0.48.50 «Perseus» · 06.12.2026
+The whole Perseus release (0.48.0–0.48.50).
 ### Added
+- The tool icons on a computer can be reordered by dragging; the order is remembered on that device.
 - Weight: “From a screenshot” reads the weight, date, BMI and body fat off a scale screenshot (or a Ctrl+V paste). Recognition runs on the device and the image is not sent anywhere; the site now allows WebAssembly for this.
 - “Shared” is now called “Planner”; links, entries and access are unchanged.
 - Planner: a Weight tab (moved from WTrack) for both people: an overview with a BMI scale and a goal with a target date, history by week, month and year, charts, a CSV table, and import of the history from a WTrack file. The person behind the link needs server 0.14.0.
@@ -20,6 +21,11 @@ The whole Perseus release (0.48.0–0.48.40).
 - “Shared”: a Loan tab (several loans in different currencies, for example “Loan from parents”): a “Paid” ring, an editable month-by-month plan (0 means no payment that month), a “Pay” button; the remaining debt and the end of the plan are recalculated.
 - An event in Shared can be cancelled for a single day: it is struck through, other repeats stay, and there is no reminder that day.
 ### Changed
+- A new look: neutral colours, one icon set, smooth animations, a clearly visible text selection.
+- Planner: “Move” and “Copy” open a separate step with a calendar (several days can be picked); rarely used event fields are tucked under “Place, notes, colour”.
+- On a computer the note’s top and bottom bars float over the text; popup menus are translucent.
+- Phone: the bottom menu floats, shows icons only and stays in the Diary, Planner and settings; a compact top for folders; editing bars lie over the text.
+- Safari on iPhone: the page itself scrolls, so content shows under the status bar and the browser bar.
 - Loan on a computer: the chart and totals in their own block, the whole payment plan visible at once in two columns.
 - Shared is more compact on a computer: smaller buttons and switches, events under the calendar, Finance and Loan in two columns. Phones are unchanged.
 - Pictures in notes: a tap opens a window with the size in the text (25–100%), saving to the device and drawing on top (pencil, colours, eraser, undo). Large screenshots no longer take half the screen.
@@ -27,6 +33,8 @@ The whole Perseus release (0.48.0–0.48.40).
 - Phone: the bottom bar now has categories. “Aa” opens formatting (bold, italic, headings, lists, checklist, quote, link), and the paperclip opens attachments (picture, file, scan, voice note, link to a note). They are no longer duplicated in “More”.
 - On phones the bottom bar has Shared instead of Modules; module tools are reachable from settings.
 ### Fixed
+- iPhone: the line you are typing moves above the editing bar over the keyboard.
+- The check marks in menus are no longer stretched.
 - Emoji missing from the device font are no longer shown as an empty frame in the picker (iPhone drew it differently; now also checked by glyph width; Emoji 18, which iPhones do not have yet, is hidden on Apple devices).
 - The “Details” window on the phone no longer shows a doubled close button.
 - Pictures now show in a task list opened by link.

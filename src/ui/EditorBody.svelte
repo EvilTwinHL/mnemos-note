@@ -98,7 +98,7 @@
 
 {#if note}
   {#key note.id}
-  <div class="eb">
+  <div class="eb float-scroll">
     <div class="col">
       {#if locked}
         <div class="trash-note">

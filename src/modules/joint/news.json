@@ -1,5 +1,23 @@
 [
   {
+    "version": "1.10.0",
+    "uk": [
+      "Новий вигляд: спокійні кольори, нові значки та плавні анімації.",
+      "«Перенести» і «Копіювати» тепер окремий простий екран із календарем: можна обрати кілька днів.",
+      "У вікні події місце, опис і колір сховані під одним рядком."
+    ],
+    "tr": [
+      "Yeni görünüm: sakin renkler, yeni simgeler ve akıcı animasyonlar.",
+      "“Taşı” ve “Kopyala” artık takvimli ayrı ve sade bir ekran: birkaç gün seçilebilir.",
+      "Etkinlik penceresinde yer, açıklama ve renk tek satırın altında."
+    ],
+    "en": [
+      "A new look: calm colours, new icons and smooth animations.",
+      "“Move” and “Copy” are now a separate simple screen with a calendar: several days can be picked.",
+      "In the event window, place, notes and colour are tucked under one line."
+    ]
+  },
+  {
     "version": "1.9.0",
     "uk": [
       "Вага: кнопка «Зі знімка» читає числа зі знімка екрана ваг прямо на вашому пристрої."

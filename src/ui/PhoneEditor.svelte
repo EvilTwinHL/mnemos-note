@@ -69,7 +69,7 @@
   }
 </script>
 
-<div class="scr">
+<div class="scr edit">
   <div class="hd">
     <button class="chp" onclick={closeNote}><Icon name="chev-l" size={22} />{app.backTool ? (registry.tools.find((t) => t.id === app.backTool)?.title ?? tt('Назад')) : (path[path.length - 1]?.name ?? tt('Назад'))}</button>
     <span class="sp"></span>
@@ -83,8 +83,8 @@
   <EditorBody />
 
   <div class="bs">
-    {#if statusLine}
-      <div class="stl"><span class="sch"><Icon name="count" size={16} />{statusLine}</span></div>
+    {#if statusLine && !app.menu && !sub && !app.emojiOpen}
+      <div class="stl pop"><span class="sch"><Icon name="count" size={16} />{statusLine}</span></div>
     {/if}
 
     {#if sub === 'fmt' && !readonly}
@@ -147,15 +147,21 @@
     inset: 0;
     display: flex;
     flex-direction: column;
-    padding-top: env(safe-area-inset-top, 0px);
   }
   .hd {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 4;
     display: flex;
     align-items: center;
     gap: 8px;
-    padding: 4px 16px;
-    height: 56px;
-    flex: none;
+    padding: calc(env(safe-area-inset-top, 0px) + 4px) 14px 4px;
+    pointer-events: none;
+  }
+  .hd > :global(button) {
+    pointer-events: auto;
   }
   .sp {
     flex: 1;
@@ -175,12 +181,28 @@
     white-space: nowrap;
     overflow: hidden;
   }
+  /* Панель лежить поверх тексту без власного фону, тож текст прокручується під нею */
+  .scr :global(.eb) {
+    padding-top: calc(env(safe-area-inset-top, 0px) + 60px);
+    padding-bottom: 150px;
+  }
   .bs {
-    flex: none;
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 3;
+    pointer-events: none;
     display: flex;
     flex-direction: column;
     gap: 8px;
-    padding: 6px 14px max(10px, env(safe-area-inset-bottom));
+    padding: 20px 10px max(2px, calc(env(safe-area-inset-bottom, 0px) - 28px));
+  }
+  .bs > * {
+    pointer-events: auto;
+  }
+  .stl {
+    align-self: flex-start;
   }
   .stl {
     display: flex;
@@ -203,9 +225,11 @@
   .pill {
     height: 52px;
     border-radius: 26px;
-    background: var(--fl);
-    border: 1px solid var(--bd);
-    box-shadow: var(--sh);
+    background: color-mix(in srgb, var(--bar) 96%, transparent);
+    -webkit-backdrop-filter: blur(22px) saturate(1.7);
+    backdrop-filter: blur(22px) saturate(1.7);
+    border: 0;
+    box-shadow: var(--sh3);
     display: flex;
     align-items: center;
     padding: 0 4px;

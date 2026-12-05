@@ -2,6 +2,8 @@
   import { tt } from '../core/i18n'
   import { newNoteMenuItems, profileMenuItems } from '../core/menus'
   import { syncInfo } from '../core/syncinfo'
+  import { moveTool, sortTools } from '../core/toolorder.svelte'
+  import { dragRow } from './dragrow'
   import { registry } from '../core/modules.svelte'
   import {
     app,
@@ -23,10 +25,14 @@
   const roots = $derived(childrenOf(null).filter((c) => c.id !== INBOX_ID))
   const kind = $derived(app.tool ? null : app.view.kind)
   // Ряд інструментів: модулі (щоденник, дошка…) і граф зв'язків з ядра
-  const tools = $derived([
-    ...registry.tools.map((t) => ({ id: t.id, title: t.title, icon: t.icon, kbd: t.kbd })),
-    { id: 'graph', title: tt('Граф зв\'язків'), icon: 'graph', kbd: undefined },
-  ])
+  // Порядок значків користувач задає сам, перетягуючи їх
+  const tools = $derived(
+    sortTools([
+      ...registry.tools.map((t) => ({ id: t.id, title: t.title, icon: t.icon, kbd: t.kbd })),
+      { id: 'graph', title: tt('Граф зв\'язків'), icon: 'graph', kbd: undefined },
+    ]),
+  )
+  const reorder = (from: number, to: number) => moveTool(tools.map((t) => t.id), from, to)
 
   const sy = (syncInfo())
 
@@ -54,10 +60,10 @@
         <button class="n2s" aria-label={tt('Інші способи створити нотатку')} title={tt('Нова з шаблону та інше')} onclick={(e) => menuAt(e.currentTarget, newNoteMenuItems(), { align: 'right' })}><Icon name="chev-d" size={15} /></button>
       {/if}
     </div>  </div>
-  <div class="cap">{tt('Інструменти')}</div>
-  <div class="rail" role="toolbar" aria-label={tt('Інструменти')}>
+  <div class="cap" title={tt('Перетягніть значки, щоб змінити порядок')}>{tt('Інструменти')}</div>
+  <div class="rail" role="toolbar" aria-label={tt('Інструменти')} use:dragRow={reorder}>
     {#each tools as t (t.id)}
-      <button class="rb" class:on={app.tool === t.id} aria-label={t.title} title={t.kbd ? `${t.title} (${t.kbd})` : t.title} onclick={() => (app.tool = app.tool === t.id ? null : t.id)}>
+      <button class="rb" data-drag class:on={app.tool === t.id} aria-label={t.title} title={t.kbd ? `${t.title} (${t.kbd})` : t.title} onclick={() => (app.tool = app.tool === t.id ? null : t.id)}>
         <Icon name={t.icon} size={17} />
       </button>
     {/each}
@@ -158,6 +164,17 @@
     letter-spacing: 0.06em;
     text-transform: uppercase;
     color: var(--ink2);
+  }
+  /* Значок, який тягнуть, піднімається над іншими */
+  .rail :global(.rb.dragged) {
+    position: relative;
+    z-index: 2;
+    cursor: grabbing;
+    box-shadow: var(--sh2);
+  }
+  .rail .rb {
+    touch-action: none;
+    user-select: none;
   }
   .rb.tgl {
     margin-left: auto;

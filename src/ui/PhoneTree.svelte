@@ -36,24 +36,24 @@
 
 <div class="scr">
   <div class="hd">
+    <h1>{tt('Теки')}</h1>
     <span class="sp"></span>
     <button class="rb" aria-label={tt('Пошук')} onclick={() => (app.paletteOpen = true)}><Icon name="search" size={22} /></button>
     <button class="rb" aria-label={tt('Теги')} onclick={() => (app.tagsOpen = true)}><Icon name="tagicon" size={22} /></button>
     <button class="rb" aria-label={tt('Нова тека')} onclick={add}><Icon name="plus" size={22} /></button>
   </div>
-  <h1>{tt('Теки')}</h1>
   <div class="sub">{colsCount} {plural(colsCount, [tt('тека'), tt('теки'), tt('тек')])} · {notesWord(total)}</div>
 
   <div class="tiles">
     {#each tiles as t (t.kind)}
       <button class="tile" onclick={() => setView({ kind: t.kind })}>
-        <Icon name={t.icon} size={22} />
-        <span><b>{t.label}</b><span class="n">{viewCount(t.kind)}</span></span>
+        <span class="top"><Icon name={t.icon} size={20} /><span class="n">{viewCount(t.kind)}</span></span>
+        <b>{t.label}</b>
       </button>
     {/each}
   </div>
 
-  <div class="sc">
+  <div class="body">
     {#if roots.length}
       <div class="tcard">
         {#each roots as col (col.id)}
@@ -77,78 +77,82 @@
   .scr {
     position: absolute;
     inset: 0;
-    display: flex;
-    flex-direction: column;
-    padding-top: env(safe-area-inset-top, 0px);
-    padding-bottom: 92px;
+    overflow-y: auto;
+    padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px));
+    --rh: 44px;
   }
   .hd {
+    position: sticky;
+    top: 0;
+    z-index: 5;
     display: flex;
     align-items: center;
     gap: 8px;
-    padding: 4px 16px;
-    height: 56px;
-    flex: none;
+    padding: calc(env(safe-area-inset-top, 0px) + 6px) 12px 10px 20px;
   }
   .sp {
     flex: 1;
   }
   h1 {
-    padding: 6px 20px 0;
-    font-size: 32px;
-    line-height: 38px;
+    margin-left: -10px;
+    padding: 2px 14px 4px;
+    border-radius: 22px;
+    background: color-mix(in srgb, var(--bg) 55%, transparent);
+    -webkit-backdrop-filter: blur(18px) saturate(1.5);
+    backdrop-filter: blur(18px) saturate(1.5);
+    font-size: 30px;
+    line-height: 36px;
     font-weight: 700;
     letter-spacing: -0.01em;
   }
   .sub {
-    padding: 2px 20px 12px;
+    padding: 0 20px 10px;
     font-size: 13px;
     line-height: 18px;
     color: var(--ink2);
   }
   .tiles {
     display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 10px;
-    padding: 0 16px 12px;
-    flex: none;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px;
+    padding: 0 12px 8px;
   }
   .tile {
-    height: 64px;
-    border-radius: 20px;
+    min-width: 0;
+    border-radius: 16px;
     background: var(--fl);
     border: 1px solid var(--bd);
     display: flex;
-    align-items: center;
-    gap: 12px;
-    padding: 0 14px;
+    flex-direction: column;
+    gap: 4px;
+    padding: 8px 10px;
     text-align: left;
+    transition: transform var(--slow) var(--spring);
+  }
+  .tile:active {
+    transform: scale(0.95);
+  }
+  .tile .top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
   }
   .tile b {
-    display: block;
-    font-size: 14px;
-    line-height: 18px;
+    font-size: 11.5px;
+    line-height: 15px;
     font-weight: 600;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
   .tile .n {
-    display: block;
-    font-size: 12px;
+    font-size: 13px;
     line-height: 16px;
     color: var(--ink2);
   }
-  .sc {
-    flex: 1;
-    min-height: 0;
-    overflow-y: auto;
-    padding-bottom: 24px;
-    --rh: 44px;
-  }
+  /* Дерево тек без власної рамки: на всю ширину екрана */
   .tcard {
-    margin: 0 16px 10px;
-    background: var(--fl);
-    border: 1px solid var(--bd);
-    border-radius: 20px;
-    padding: 6px;
+    margin: 0 8px;
   }
   .emp {
     margin: 0 16px;
@@ -176,19 +180,14 @@
     font-weight: 600;
   }
   @media (min-width: 640px) {
-    .hd,
-    h1,
-    .sub,
-    .tiles,
-    .sc {
-      max-width: 640px;
-      margin-left: auto;
-      margin-right: auto;
-      width: 100%;
+    .scr {
+      padding-left: calc((100% - 640px) / 2);
+      padding-right: calc((100% - 640px) / 2);
     }
   }
   .tgs {
     margin-top: 12px;
-    padding: 8px 6px;
+    padding-top: 8px;
+    border-top: 1px solid var(--bd);
   }
 </style>

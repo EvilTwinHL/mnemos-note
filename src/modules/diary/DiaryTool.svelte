@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { pill } from '../../ui/pill'
   import { tt, LOCALE } from '../../core/i18n'
   import { untrack } from 'svelte'
   import { hueFor } from '../../core/hues'
@@ -309,7 +310,7 @@
 
 <div class="dy" class:wide={view !== 'day'} class:rvon={view === 'week' && diaryOpts.review}>
   <div class="tb">
-    <div class="seg" role="tablist" aria-label={tt('Вигляд')}>
+    <div use:pill class="seg" role="tablist" aria-label={tt('Вигляд')}>
       <button role="tab" aria-selected={view === 'day'} class:on={view === 'day'} onclick={() => setView('day')}>{tt('День')}</button>
       <button role="tab" aria-selected={view === 'week'} class:on={view === 'week'} onclick={() => setView('week')}>{tt('Тиждень')}</button>
       <button role="tab" aria-selected={view === 'month'} class:on={view === 'month'} onclick={() => setView('month')}>{tt('Місяць')}</button>
@@ -831,6 +832,17 @@
   :global(.phone) .wk {
     grid-template-columns: 1fr;
     overflow-y: auto;
+  }
+  /* Низ не ховається під плаваючим меню */
+  :global(.phone) .dayv,
+  :global(.phone) .wl,
+  :global(.phone) .dy.rvon,
+  :global(.phone) .wk {
+    padding-bottom: calc(90px + env(safe-area-inset-bottom, 0px));
+  }
+  :global(.phone) .dy.wide:not(.rvon) .wk {
+    margin-bottom: calc(80px + env(safe-area-inset-bottom, 0px));
+    padding-bottom: 0;
   }
   /* Телефон з оглядом тижня: дні й огляд гортаються разом, дні не стискаються */
   :global(.phone) .dy.rvon {

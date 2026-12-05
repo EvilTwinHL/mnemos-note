@@ -57,8 +57,9 @@
     --w-drawer: 480px;
     height: 100%;
     display: grid;
-    gap: 8px;
-    padding: 8px;
+    --pad: 8px;
+    gap: var(--pad);
+    padding: var(--pad);
   }
   /* У вужчому вікні бічні острівці стискаються, щоб тексту вистачало місця */
   @media (max-width: 1279px) {
@@ -68,8 +69,7 @@
       --w-det: 264px;
       --w-tool: 320px;
       --w-drawer: 380px;
-      gap: 6px;
-      padding: 6px;
+      --pad: 6px;
     }
   }
   .dt {

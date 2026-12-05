@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { pill as thumb } from '../../ui/pill'
   // «Вага» (перенесено з WTrack): огляд, історія за періодами та графіки; окремо для кожної людини.
   // Власник може один раз перенести історію з WTrack (його файл «Експорт JSON»).
   import { WEIGHT_MAX, WEIGHT_MIN, type Item, type Names, type Who } from '../../core/joint'
@@ -321,7 +322,7 @@
 {/snippet}
 
 {#snippet ranges()}
-  <div class="seg small" role="group" aria-label={jt('period')}>
+  <div use:thumb class="seg small" role="group" aria-label={jt('period')}>
     {#each RANGES as r (r.v)}<button class:on={range === r.v} onclick={() => (range = r.v)}>{jt(r.word)}</button>{/each}
   </div>
 {/snippet}
@@ -330,7 +331,7 @@
 
 <div class="jx wv">
   <div class="top">
-    <div class="seg" role="group" aria-label={jt('weightWho')}>
+    <div use:thumb class="seg" role="group" aria-label={jt('weightWho')}>
       {#each PEOPLE as p (p)}<button class:on={who === p} onclick={() => ((who = p), (opened = null))}>{nameOf(p)}</button>{/each}
     </div>
     <div class="adds">
@@ -424,7 +425,7 @@
       </section>
     {/if}
   {:else if view === 'history'}
-    <div class="seg small narrow" role="group">
+    <div use:thumb class="seg small narrow" role="group">
       {#each GROUPS as g (g.v)}<button class:on={grouping === g.v} onclick={() => ((grouping = g.v), (opened = null))}>{jt(g.word)}</button>{/each}
     </div>
     <small>{jt('changeHint')}</small>
