@@ -137,6 +137,9 @@
     flex-direction: column;
     gap: 12px;
   }
+  :global(.phone) .jt {
+    padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px));
+  }
   .linkbtn {
     align-self: flex-end;
     display: flex;

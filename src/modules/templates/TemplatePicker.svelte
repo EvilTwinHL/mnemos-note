@@ -94,7 +94,7 @@
   }
   :global(.phone) .wrap {
     top: auto;
-    bottom: max(14px, env(safe-area-inset-bottom));
+    bottom: max(4px, calc(env(safe-area-inset-bottom, 0px) - 24px));
     margin: 0 auto;
   }
   h2 {

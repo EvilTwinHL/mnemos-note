@@ -1,7 +1,10 @@
 <script lang="ts">
+  import { pill } from '../../ui/pill'
   // «Спільні»: день із подіями та вкладками і календар. Той самий вигляд у власника (дані з його нотаток)
   // і в людини за посиланням (дані з сервера), тому звідки записи беруться, тут невідомо.
   import { untrack } from 'svelte'
+  import { flip } from 'svelte/animate'
+  import { fly } from 'svelte/transition'
   import { listOf, moveItems, type Item, type Names, type Who } from '../../core/joint'
   import { plainChars, renderMarkdown } from '../../core/markdown'
   import Icon from '../../ui/Icon.svelte'
@@ -335,7 +338,7 @@
 {/snippet}
 
 <div class="jx jv">
-  <div class="secs" role="tablist">
+  <div use:pill class="secs" role="tablist">
     <button role="tab" aria-selected={section === 'days'} class:on={section === 'days'} onclick={() => (section = 'days')}>{jt('daysTab')}</button>
     <button role="tab" aria-selected={section === 'fin'} class:on={section === 'fin'} onclick={() => (section = 'fin')}>{jt('finance')}</button>
     <button role="tab" aria-selected={section === 'loan'} class:on={section === 'loan'} onclick={() => (section = 'loan')}>{jt('loanTab')}</button>
@@ -426,7 +429,7 @@
 
     </div>
 
-    <div class="tabs" role="tablist">
+    <div use:pill class="tabs" role="tablist">
       {#each TABS as t (t.id)}
         <button role="tab" aria-selected={tab === t.id} class:on={tab === t.id} onclick={() => ((tab = t.id), (book = false))}>
           {jt(t.word)}{#if (t.id === 'task' || t.id === 'shop') && left(t.id)}<small>{left(t.id)}</small>{/if}
@@ -436,7 +439,7 @@
 
     <ul class="list" use:sortable={reorder(shown, day)}>
       {#each shown as it (it.id)}
-        <li data-row>
+        <li data-row in:fly={{ y: 8, duration: 220 }} animate:flip={{ duration: 220 }}>
           {#if it.kind === 'task' || it.kind === 'shop'}
             <!-- Позначає лише сам квадратик: дотик до тексту відкриває запис і нічого не змінює -->
             <div class="check" class:done={it.done}>
@@ -932,11 +935,56 @@
     align-items: flex-start;
   }
   .check input {
+    appearance: none;
+    -webkit-appearance: none;
     width: 22px;
     height: 22px;
     flex: none;
-    margin-top: 1px;
-    accent-color: var(--inv);
+    margin: 1px 0 0;
+    padding: 0;
+    display: grid;
+    place-content: center;
+    border-radius: 7px;
+    border: 1.5px solid var(--cbd);
+    background: var(--cfield);
+    cursor: pointer;
+    transition:
+      background-color var(--fast) var(--ease),
+      border-color var(--fast) var(--ease),
+      transform var(--slow) var(--spring);
+  }
+  .check input::after {
+    content: '';
+    width: 5px;
+    height: 10px;
+    border: solid var(--oninv);
+    border-width: 0 2px 2px 0;
+    transform: translateY(-1px) rotate(45deg) scale(0);
+    transition: transform var(--slow) var(--spring);
+  }
+  .check input:checked {
+    background: var(--accent);
+    border-color: var(--accent);
+  }
+  .check input:checked::after {
+    transform: translateY(-1px) rotate(45deg) scale(1);
+  }
+  .check input:active {
+    transform: scale(0.86);
+  }
+  .name,
+  .alt {
+    transition: color var(--slow) var(--ease);
+  }
+  /* Розділ і вкладка змінюються м'яко, а не ривком */
+  .daybox {
+    animation: show var(--slow) var(--ease);
+  }
+  @keyframes show {
+    from {
+      opacity: 0;
+      transform: translateY(6px);
+    }
   }
   .body {
     flex: 1;

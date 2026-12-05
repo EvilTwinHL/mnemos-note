@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { pill } from '../../ui/pill'
   // «Кредит»: сума, яку треба виплатити, звичайний платіж і план по місяцях, який можна правити.
   // Кнопка «Сплачено» зараховує платіж, і залишок та кінець плану перераховуються самі.
   import type { Item, Who } from '../../core/joint'
@@ -196,7 +197,7 @@
   <Sheet title={loanSheet.isNew ? jt('addLoan') : jt('editLoan')} close={() => (loanSheet = null)}>
     <label class="f"><span>{jt('loanName')}</span><input bind:value={lName} maxlength="80" placeholder={jt('loanDefault')} /></label>
     <label class="f"><span>{jt('loanTotal')}</span><input inputmode="decimal" bind:value={lTotal} placeholder="0,00" /></label>
-    <div class="seg" role="group" aria-label={jt('currency')}>
+    <div use:pill class="seg" role="group" aria-label={jt('currency')}>
       {#each CURS as k (k)}<button class:on={lCur === k} onclick={() => (lCur = k)}>{k}</button>{/each}
     </div>
     <label class="f"><span>{jt('loanStep')}</span><input inputmode="decimal" bind:value={lStep} placeholder="0,00" /></label>

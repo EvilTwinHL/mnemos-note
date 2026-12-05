@@ -111,7 +111,7 @@
     z-index: 35;
     left: 8px;
     right: 8px;
-    bottom: max(10px, env(safe-area-inset-bottom));
+    bottom: max(4px, calc(env(safe-area-inset-bottom, 0px) - 24px));
     border: 1px solid var(--bd);
     border-radius: 18px;
     box-shadow: var(--sh2);

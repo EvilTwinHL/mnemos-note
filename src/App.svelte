@@ -39,6 +39,8 @@
   import ReminderDialog from './ui/ReminderDialog.svelte'
   import ScanDialog from './ui/ScanDialog.svelte'
   import ToolsDialog from './ui/ToolsDialog.svelte'
+  import PhoneDock from './ui/PhoneDock.svelte'
+  import { iosBrowser } from './core/docscroll'
   import SettingsDialog from './ui/SettingsDialog.svelte'
   import TagManager from './ui/TagManager.svelte'
   import IconPicker from './ui/IconPicker.svelte'
@@ -121,6 +123,13 @@
       const root = document.documentElement.style
       root.setProperty('--app-h', `${vv ? vv.height : window.innerHeight}px`)
       root.setProperty('--app-top', `${vv ? vv.offsetTop : 0}px`)
+      // Висота клавіатури: у режимі прокрутки сторінки панель редагування має стояти над нею
+      const kb = vv ? window.innerHeight - vv.height - vv.offsetTop : 0
+      root.setProperty('--kb', `${kb > 80 ? kb : 0}px`)
+      // Повна висота клавіатури (не залежить від того, чи Safari зсунув видиму область)
+      const full = vv ? window.innerHeight - vv.height : 0
+      root.setProperty('--kbh', `${full > 80 ? full : 0}px`)
+      document.documentElement.classList.toggle('kbd', full > 80)
     }
     syncViewport()
     vv?.addEventListener('resize', syncViewport)
@@ -190,6 +199,23 @@
       document.removeEventListener('visibilitychange', onHide)
     }
   })
+
+  // Safari на iPhone: прокручується сама сторінка, щоб вміст було видно під панеллю адреси.
+  // Граф і дошка мають власний рух по екрану, тож лишаються як є
+  const flows = iosBrowser()
+  $effect(() => {
+    const sheet = !!app.settingsOpen || app.tool === 'diary' || app.tool === 'joint'
+    const on = flows && app.phone && app.ready && (!app.tool || app.tool === 'diary' || app.tool === 'joint')
+    const root = document.documentElement.classList
+    root.toggle('docscroll', on)
+    // Щоденник, Планер і Налаштування стають самою сторінкою
+    root.toggle('docsheet', on && sheet)
+  })
+  $effect(() => {
+    // Новий екран починається зверху
+    void [app.pane, app.view, app.selectedId, app.tool, app.settingsOpen]
+    if (flows) window.scrollTo(0, 0)
+  })
 </script>
 
 <div class="app" class:phone={app.phone} class:desk={!app.phone}>
@@ -198,6 +224,7 @@
     <div class="content" class:bar={isTauri}>
       {#if app.phone}<Phone />{:else}<Desktop />{/if}
     </div>
+    {#if app.phone && app.pane !== 'editor' && (!app.tool || app.tool === 'diary' || app.tool === 'joint')}<PhoneDock />{/if}
     <ContextMenu />
     <Picker />
     {#each registry.overlays as o (o.moduleId + o.id)}{@const Overlay = o.component}<Overlay />{/each}
@@ -216,7 +243,7 @@
     {#if app.captureOpen}<QuickCapture />{/if}
     {#if app.recordFor}<Recorder />{/if}
     {#if app.e2eOpen}<E2EDialog />{/if}
-    {#if app.tool && app.phone}<ToolsDialog />{/if}
+    {#if app.tool && app.phone}{#key app.tool}<ToolsDialog />{/key}{/if}
     {#if app.settingsOpen}<SettingsDialog />{/if}
     {#if app.tagsOpen}<TagManager />{/if}
     {#if app.tagPicker}<TagPicker />{/if}

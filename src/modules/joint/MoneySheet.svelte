@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { pill } from '../../ui/pill'
   // Вікно витрати чи приходу. До витрати можна прив'язати покупки зі списку; тоді вікно спершу показує,
   // на що пішли гроші. Відкривається з «Фінансів» і зі списку покупок.
   import { untrack } from 'svelte'
@@ -131,14 +132,14 @@
 {:else}
   <Sheet title={jt('addMoney')} {close}>
     {#if !start}
-      <div class="seg" role="group">
+      <div use:pill class="seg" role="group">
         <button class:on={flow === 'out'} onclick={() => (flow = 'out')}>{jt('expense')}</button>
         <button class:on={flow === 'in'} onclick={() => (flow = 'in')}>{jt('income')}</button>
       </div>
     {/if}
     <div class="pair amt">
       <label class="f"><span>{jt('amount')}</span><input inputmode="decimal" bind:value={amountIn} placeholder="0,00" /></label>
-      <div class="seg" role="group" aria-label={jt('currency')}>
+      <div use:pill class="seg" role="group" aria-label={jt('currency')}>
         {#each CURS as k (k)}<button class:on={cur === k} onclick={() => (cur = k)}>{k}</button>{/each}
       </div>
     </div>
@@ -146,7 +147,7 @@
       {#each flowCats as c (c.id)}<button class:on={cat === c.id} onclick={() => (cat = c.id)}>{c.emoji} {c.name}</button>{/each}
     </div>
     {#if flow === 'out' && cat !== 'cardpay'}
-      <div class="seg" role="group" aria-label={jt('payFrom')}>
+      <div use:pill class="seg" role="group" aria-label={jt('payFrom')}>
         <button class:on={!card} onclick={() => (card = false)}>{jt('fromAccount')}</button>
         <button class:on={card} onclick={() => (card = true)}>{jt('fromCard')}</button>
       </div>

@@ -77,7 +77,7 @@
   .tm.sheet {
     left: 8px;
     right: 8px;
-    bottom: max(8px, env(safe-area-inset-bottom));
+    bottom: max(4px, calc(env(safe-area-inset-bottom, 0px) - 24px));
     width: auto;
     max-height: 70vh;
   }

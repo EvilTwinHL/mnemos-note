@@ -200,31 +200,36 @@
     border: 1.5px solid var(--ink2);
   }
   .box.on {
-    border-color: #2f7bf6;
-    background: #2f7bf6;
-    color: #fff;
+    border-color: var(--accent);
+    background: var(--accent);
+    color: var(--oninv);
   }
   .card:focus-visible {
     outline: none;
   }
   .card.picked {
-    border-color: #2f7bf6;
-    box-shadow: 0 0 0 1px #2f7bf6;
+    border-color: var(--accent);
+    box-shadow: 0 0 0 1px var(--accent);
   }
   .scr {
     position: absolute;
     inset: 0;
     display: flex;
     flex-direction: column;
-    padding-top: env(safe-area-inset-top, 0px);
-    padding-bottom: 92px;
+    overflow-y: auto;
+    padding-bottom: calc(150px + env(safe-area-inset-bottom, 0px));
+  }
+  .scr > * {
+    flex-shrink: 0;
   }
   .hd {
+    position: sticky;
+    top: 0;
+    z-index: 5;
     display: flex;
     align-items: center;
     gap: 8px;
-    padding: 4px 16px;
-    height: 56px;
+    padding: calc(env(safe-area-inset-top, 0px) + 6px) 12px 10px;
     flex: none;
   }
   .sp {
@@ -246,9 +251,9 @@
     overflow: hidden;
   }
   h1 {
-    padding: 6px 20px 0;
-    font-size: 32px;
-    line-height: 38px;
+    padding: 0 20px;
+    font-size: 28px;
+    line-height: 34px;
     font-weight: 700;
     letter-spacing: -0.01em;
     white-space: nowrap;
@@ -311,10 +316,7 @@
     font-weight: 600;
   }
   .sc {
-    flex: 1;
-    min-height: 0;
-    overflow-y: auto;
-    padding-bottom: 24px;
+    flex: 1 0 auto;
   }
   .lab {
     padding: 6px 20px;
@@ -476,10 +478,11 @@
     color: var(--bg);
   }
   .tray {
-    position: absolute;
+    position: fixed;
+    z-index: 4;
     right: 14px;
     /* Над нижньою панеллю: її висота 64 px плюс відступ знизу (на iPhone він більший за 18 px) */
-    bottom: calc(max(18px, env(safe-area-inset-bottom)) + 64px + 12px);
+    bottom: calc(max(2px, env(safe-area-inset-bottom, 0px) - 24px) + 60px + 10px);
   }
   .qp {
     height: 40px;

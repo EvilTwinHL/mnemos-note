@@ -1,27 +1,39 @@
-/* Дизайн-система Mnemos Note: «Папір» (світла) і «Чорнило» (темна).
-   Острівці замість смуг, один м'який акцент (пудровий синій), шрифти Onest і Literata. */
+/* Дизайн-система Mnemos Note: спокійні нейтральні поверхні й один приглушений «чорнильно-синій» акцент.
+   Ієрархія заокруглень, м'які тіні, короткі пружні анімації. */
 
 :root {
-  --bg: #f5f4ef;
+  /* Світла тема: чиста нейтральна біла (без синього відтінку) і приглушений грифельний акцент */
+  --bg: #f6f6f5;
   --fl: #ffffff;
-  --fl2: #edebe4;
-  --bd: #e4e1d8;
-  --cbd: #c2beb1;
+  --fl2: #f4f4f3;
+  --bd: #e7e7e5;
+  --cbd: #d2d2cf;
   --cfield: #ffffff;
   --cbtn: #ffffff;
-  --ink: #17181c;
-  --ink2: #66635b;
-  --mk: #e7e4da;
-  --onmk: #17181c;
-  --inv: #17181c;
-  --oninv: #f4f1ea;
-  --hv: rgba(40, 36, 24, 0.07);
-  --dg: #b4503f;
-  --scr: rgba(23, 24, 28, 0.34);
-  --sh: 0 8px 28px rgba(40, 34, 18, 0.14), 0 1px 2px rgba(40, 34, 18, 0.08);
-  --sh2: 0 18px 48px rgba(40, 34, 18, 0.24);
+  --ink: #1c1c1b;
+  --ink2: #686865;
+  --mk: #e8eaec;
+  --onmk: #26313c;
+  --inv: #465667;
+  --oninv: #ffffff;
+  --accent: #465667;
+  --seg: #ffffff;
+  --segbg: #ededeb;
+  --hv: rgba(30, 30, 25, 0.055);
+  --dg: #a54a42;
+  --scr: rgba(24, 24, 22, 0.26);
+  --sh: 0 1px 2px rgba(25, 25, 20, 0.05), 0 4px 14px rgba(25, 25, 20, 0.05);
+  --sh2: 0 1px 3px rgba(25, 25, 20, 0.04), 0 6px 16px rgba(25, 25, 20, 0.06), 0 16px 40px rgba(25, 25, 20, 0.07);
+  --sh3: 0 0 0 1px rgba(25, 25, 20, 0.04), 0 2px 6px rgba(25, 25, 20, 0.05), 0 10px 28px rgba(25, 25, 20, 0.09);
+  --bar: #ffffff;
+  --selbg: rgba(66, 118, 190, 0.34);
   --fw: 400;
   --dfs: 13.5px;
+  /* Рух: швидко для відгуку на дотик, пружно для вікон і перемикачів */
+  --fast: 140ms;
+  --slow: 280ms;
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --spring: cubic-bezier(0.3, 1.25, 0.5, 1);
   --ui: 'Inter Variable', Inter, 'Onest Variable', Onest, 'Noto Color Emoji', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --serif: 'Literata Variable', Literata, 'Noto Color Emoji', Georgia, serif;
   --lime: #c9e265;
@@ -29,47 +41,59 @@
 }
 
 :root[data-theme='dark'] {
-  --bg: #171716;
-  --fl: #1f1f1e;
-  --fl2: #2a2a28;
-  --bd: #31312e;
-  --cbd: #5a5a52;
-  --cfield: #191918;
-  --cbtn: #393936;
-  --ink: #ecebe4;
-  --ink2: #9d9b92;
-  --mk: #3a3a37;
-  --onmk: #ecebe4;
-  --inv: #f1efe8;
-  --oninv: #171716;
-  --hv: rgba(255, 255, 255, 0.075);
-  --dg: #e89a8c;
-  --scr: rgba(0, 0, 0, 0.6);
-  --sh: 0 8px 28px rgba(0, 0, 0, 0.5), 0 1px 2px rgba(0, 0, 0, 0.4);
-  --sh2: 0 18px 48px rgba(0, 0, 0, 0.65);
+  --bg: #15171a;
+  --fl: #1c1f23;
+  --fl2: #24282e;
+  --bd: #2d3239;
+  --cbd: #444b55;
+  --cfield: #171a1e;
+  --cbtn: #2b3037;
+  --ink: #e7eaee;
+  --ink2: #98a0ac;
+  --mk: #2f4054;
+  --onmk: #e2ebf5;
+  --inv: #a7bfd8;
+  --oninv: #14191f;
+  --accent: #a7bfd8;
+  --seg: #373d46;
+  --segbg: #23272d;
+  --hv: rgba(200, 218, 245, 0.075);
+  --dg: #df968f;
+  --scr: rgba(6, 8, 12, 0.55);
+  --sh: 0 1px 2px rgba(0, 0, 0, 0.3), 0 4px 14px rgba(0, 0, 0, 0.24);
+  --sh2: 0 1px 4px rgba(0, 0, 0, 0.16), 0 8px 22px rgba(0, 0, 0, 0.2), 0 20px 48px rgba(0, 0, 0, 0.22);
+  --sh3: 0 0 0 1px rgba(255, 255, 255, 0.07), 0 3px 10px rgba(0, 0, 0, 0.45), 0 14px 36px rgba(0, 0, 0, 0.55);
+  --bar: #2e343c;
+  --selbg: rgba(120, 170, 235, 0.4);
   color-scheme: dark;
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']):not([data-theme='dark']) {
-    --bg: #171716;
-    --fl: #1f1f1e;
-    --fl2: #2a2a28;
-    --bd: #31312e;
-    --cbd: #5a5a52;
-    --cfield: #191918;
-    --cbtn: #393936;
-    --ink: #ecebe4;
-    --ink2: #9d9b92;
-    --mk: #3a3a37;
-    --onmk: #ecebe4;
-    --inv: #f1efe8;
-    --oninv: #171716;
-    --hv: rgba(255, 255, 255, 0.075);
-    --dg: #e89a8c;
-    --scr: rgba(0, 0, 0, 0.6);
-    --sh: 0 8px 28px rgba(0, 0, 0, 0.5), 0 1px 2px rgba(0, 0, 0, 0.4);
-    --sh2: 0 18px 48px rgba(0, 0, 0, 0.65);
+    --bg: #15171a;
+    --fl: #1c1f23;
+    --fl2: #24282e;
+    --bd: #2d3239;
+    --cbd: #444b55;
+    --cfield: #171a1e;
+    --cbtn: #2b3037;
+    --ink: #e7eaee;
+    --ink2: #98a0ac;
+    --mk: #2f4054;
+    --onmk: #e2ebf5;
+    --inv: #a7bfd8;
+    --oninv: #14191f;
+    --accent: #a7bfd8;
+    --seg: #373d46;
+    --segbg: #23272d;
+    --hv: rgba(200, 218, 245, 0.075);
+    --dg: #df968f;
+    --scr: rgba(6, 8, 12, 0.55);
+    --sh: 0 1px 2px rgba(0, 0, 0, 0.3), 0 4px 14px rgba(0, 0, 0, 0.24);
+    --sh2: 0 1px 4px rgba(0, 0, 0, 0.16), 0 8px 22px rgba(0, 0, 0, 0.2), 0 20px 48px rgba(0, 0, 0, 0.22);
+    --sh3: 0 0 0 1px rgba(255, 255, 255, 0.07), 0 3px 10px rgba(0, 0, 0, 0.45), 0 14px 36px rgba(0, 0, 0, 0.55);
+    --bar: #2e343c;
+    --selbg: rgba(120, 170, 235, 0.4);
     color-scheme: dark;
   }
 }
@@ -78,6 +102,10 @@
   box-sizing: border-box;
   scrollbar-width: thin;
   scrollbar-color: var(--bd) transparent;
+}
+
+html {
+  background: var(--bg);
 }
 
 html,
@@ -158,7 +186,7 @@ input:focus-visible,
 }
 
 ::selection {
-  background: var(--hv);
+  background: var(--selbg);
 }
 
 /* Висота рядка дерева тек: палець 44, миша 30 */
@@ -205,7 +233,7 @@ input:focus-visible,
   border-radius: 3px;
 }
 
-/* Значки «Бусина» */
+/* Значки */
 .i {
   fill: none;
   stroke: currentColor;
@@ -215,11 +243,6 @@ input:focus-visible,
   flex: none;
 }
 
-.i .d {
-  fill: var(--mk);
-  stroke: currentColor;
-  stroke-width: 1.3;
-}
 
 /* Спільні елементи */
 .pop {
@@ -265,7 +288,7 @@ input:focus-visible,
 .rb.mk {
   background: var(--mk);
   color: var(--onmk);
-  border: 1.5px solid var(--ink);
+  border: 1.5px solid var(--cbd);
 }
 
 .btn-mk {
@@ -378,14 +401,14 @@ input:focus-visible,
 
 .phone .dlg {
   width: calc(100vw - 20px);
-  margin-bottom: max(14px, env(safe-area-inset-bottom));
+  margin-bottom: max(4px, calc(env(safe-area-inset-bottom, 0px) - 24px));
   max-height: calc(100% - 72px);
-  animation: sheet 200ms ease-out;
+  animation: sheet 340ms var(--spring);
 }
 
 @keyframes sheet {
   from {
-    transform: translateY(24px);
+    transform: translateY(56px) scale(0.97);
     opacity: 0;
   }
   to {
@@ -571,13 +594,121 @@ input:focus-visible,
   }
 }
 
-/* Перемикачі: ввімкнений стан синій */
+/* Перемикачі: ввімкнений стан у кольорі акценту */
 input.sw:checked {
-  background: #2f7bf6 !important;
-  border-color: #2f7bf6 !important;
+  background: var(--accent) !important;
+  border-color: var(--accent) !important;
 }
 input.sw:checked::after {
-  background: #fff !important;
+  background: var(--oninv) !important;
+}
+
+/* ---------- Рух ---------- */
+
+/* Відгук на дотик: кнопки м'яко міняють колір і трохи «втискаються» */
+.btn,
+.pr,
+.ghost,
+.ok,
+.rb,
+.btn-mk,
+.dlgx-b {
+  transition:
+    background-color var(--fast) var(--ease),
+    border-color var(--fast) var(--ease),
+    color var(--fast) var(--ease),
+    box-shadow var(--fast) var(--ease),
+    transform var(--fast) var(--ease),
+    filter var(--fast) var(--ease);
+}
+.btn:active:not(:disabled),
+.pr:active:not(:disabled),
+.ghost:active:not(:disabled),
+.ok:active:not(:disabled),
+.rb:active:not(:disabled),
+.btn-mk:active:not(:disabled),
+.dlgx-b:active {
+  transform: scale(0.97);
+}
+@media (hover: hover) {
+  .btn:hover:not(:disabled),
+  .rb:hover:not(:disabled) {
+    filter: brightness(0.97);
+  }
+  .pr:hover:not(:disabled),
+  .ok:hover:not(:disabled),
+  .btn-mk:hover:not(:disabled) {
+    filter: brightness(1.07);
+  }
+  :root[data-theme='dark'] .btn:hover:not(:disabled) {
+    filter: brightness(1.12);
+  }
+}
+
+/* Вікна з'являються пружно, затемнення — плавно */
+.scrim {
+  animation: fade var(--slow) var(--ease);
+}
+.dlg {
+  animation: rise var(--slow) var(--spring);
+}
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.975);
+  }
+}
+
+/* Перемикач із пігулкою (ui/pill.ts) */
+.pilled {
+  position: relative;
+  isolation: isolate;
+  background: var(--segbg) !important;
+  border-radius: 12px !important;
+  padding: 3px !important;
+  gap: 2px !important;
+}
+.pilled > button {
+  background: transparent !important;
+  border-color: transparent !important;
+}
+.pilled::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: var(--pw);
+  height: var(--ph);
+  transform: translate(var(--px), var(--py));
+  border-radius: var(--pr);
+  background: var(--seg);
+  box-shadow:
+    0 0 0 1px var(--bd),
+    0 2px 6px rgba(20, 30, 48, 0.1);
+  z-index: -1;
+  pointer-events: none;
+}
+.pilled.moving::before {
+  transition:
+    transform var(--slow) var(--spring),
+    width var(--slow) var(--ease),
+    height var(--slow) var(--ease);
+}
+.pilled > .on,
+.pilled > [aria-selected='true'],
+.pilled > [aria-checked='true'] {
+  background: transparent !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+  color: var(--ink) !important;
+}
+.pilled > * small {
+  color: var(--ink2) !important;
 }
 
 /* Кнопка «Закрити» у вспливаючих вікнах: нерухома, у правому верхньому куті */
@@ -628,4 +759,184 @@ input.sw:checked::after {
 }
 .phone .dlgx-b {
   margin: 10px 12px 0 0;
+}
+
+/* ---------- Телефон: скло й рух ---------- */
+
+/* Спливаючі вікна трохи прозорі, вміст під ними розмивається */
+.phone .dlg:not(.navkeep) {
+  background: color-mix(in srgb, var(--bar) 72%, transparent) !important;
+  -webkit-backdrop-filter: blur(16px) saturate(1.8);
+  backdrop-filter: blur(16px) saturate(1.8);
+  border-color: transparent !important;
+}
+.phone .scrim {
+  -webkit-backdrop-filter: blur(3px);
+  backdrop-filter: blur(3px);
+}
+/* Кнопки вгорі «скляні»: навколо них вміст видно повністю */
+.phone .hd .rb,
+.phone .hd .chp {
+  background: color-mix(in srgb, var(--fl) 62%, transparent);
+  -webkit-backdrop-filter: blur(18px) saturate(1.6);
+  backdrop-filter: blur(18px) saturate(1.6);
+  border-color: transparent;
+}
+/* Перехід між екранами */
+.pshell > .scr {
+  animation: fade 240ms var(--ease);
+}
+
+/* Плаваючі панелі на комп'ютері: «скло» без суцільної смуги під ними */
+.glass {
+  background: color-mix(in srgb, var(--bar) 96%, transparent);
+  -webkit-backdrop-filter: blur(20px) saturate(1.7);
+  backdrop-filter: blur(20px) saturate(1.7);
+  border: 1px solid color-mix(in srgb, var(--bd) 45%, transparent);
+  box-shadow: var(--sh);
+}
+
+/* Повзунок не заїжджає під плаваючі панелі: його доріжка коротша зверху (--sb-top) і знизу (--sb-bottom) */
+.float-scroll {
+  scrollbar-width: auto;
+  scrollbar-color: auto;
+}
+.float-scroll::-webkit-scrollbar {
+  width: 10px;
+}
+.float-scroll::-webkit-scrollbar-track {
+  background: transparent;
+  margin-top: var(--sb-top, 0px);
+  margin-bottom: var(--sb-bottom, 0px);
+}
+.float-scroll::-webkit-scrollbar-thumb {
+  background: var(--cbd) padding-box;
+  border: 3px solid transparent;
+  border-radius: 6px;
+}
+
+/* ---------- Safari на iPhone: прокручується сама сторінка (core/docscroll.ts) ---------- */
+html.docscroll,
+html.docscroll body,
+html.docscroll #app {
+  height: auto;
+  overflow: visible;
+}
+html.docscroll .app {
+  position: relative;
+  top: auto;
+  height: auto;
+  min-height: 100dvh;
+  overflow: visible;
+}
+html.docscroll .app > .content,
+html.docscroll .pshell {
+  position: static;
+}
+html.docscroll .pshell > .scr {
+  position: relative;
+  inset: auto;
+  min-height: 100dvh;
+  overflow: visible;
+}
+html.docscroll .pshell > .scr .eb {
+  flex: none;
+  overflow: visible;
+  min-height: 100dvh;
+}
+html.docscroll .pshell > .scr.edit > .hd {
+  position: fixed;
+  top: var(--app-top, 0px);
+}
+html.docscroll .pshell > .scr.edit > .bs {
+  position: fixed;
+  bottom: var(--kb, 0px);
+}
+html.docscroll .app > .dockw {
+  position: fixed;
+}
+
+/* Щоденник, Планер і Налаштування в режимі прокрутки сторінки */
+html.docscroll.docsheet .app > .content,
+html.docscroll.docsheet .app > .scrim {
+  display: none;
+}
+html.docscroll.docsheet .app .dlg.navkeep.navkeep {
+  position: relative;
+  inset: auto;
+  z-index: auto;
+  width: 100%;
+  height: auto;
+  min-height: 100dvh;
+  max-height: none;
+  margin: 0;
+  padding-top: 0;
+  overflow: visible;
+  animation: fade 240ms var(--ease);
+}
+/* Верх: без смуги, вміст пропливає під ним; «скляна» плашка лише під назвою */
+html.docscroll.docsheet .dlg.navkeep.navkeep > .hd,
+html.docscroll.docsheet .dlg.navkeep.navkeep .ph {
+  position: sticky;
+  top: 0;
+  z-index: 6;
+  height: auto;
+  padding: calc(env(safe-area-inset-top, 0px) + 8px) 12px 8px;
+  border: 0;
+  background: transparent;
+}
+html.docscroll.docsheet .dlg.navkeep.navkeep > .hd h2,
+html.docscroll.docsheet .dlg.navkeep.navkeep .ph h3,
+html.docscroll .pshell > .scr > h1 {
+  flex: 0 1 auto;
+}
+html.docscroll.docsheet .dlg.navkeep.navkeep > .hd h2,
+html.docscroll.docsheet .dlg.navkeep.navkeep .ph h3,
+html.docscroll.docsheet .dlg.navkeep.navkeep .ph .bk {
+  padding: 7px 14px;
+  border-radius: 20px;
+  background: color-mix(in srgb, var(--bar) 62%, transparent);
+  -webkit-backdrop-filter: blur(18px) saturate(1.6);
+  backdrop-filter: blur(18px) saturate(1.6);
+}
+html.docscroll.docsheet .dlg.navkeep .pane,
+html.docscroll.docsheet .dlg.navkeep .pb,
+html.docscroll.docsheet .dlg.navkeep .jt,
+html.docscroll.docsheet .dlg.navkeep .dy,
+html.docscroll.docsheet .dlg.navkeep .dayv,
+html.docscroll.docsheet .dlg.navkeep .wk,
+html.docscroll.docsheet .dlg.navkeep .wl {
+  flex: none;
+  min-height: 0;
+  overflow: visible;
+}
+html.docscroll.docsheet .dlg.navkeep .dayv {
+  margin-right: 0;
+  padding-right: 0;
+}
+html.docscroll.docsheet .dlg.navkeep .dy.wide:not(.rvon) .wk {
+  min-height: 70dvh;
+  margin-bottom: 0;
+  padding-bottom: 0;
+}
+html.docscroll.docsheet .dlg.navkeep .dy {
+  padding-bottom: 96px;
+}
+/* Екран «Модулі»: кнопка пошуку вгорі теж плаває */
+html.docscroll .pshell > .scr > .hd {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+}
+/* Тиждень і місяць займають щонайменше весь екран */
+html.docscroll.docsheet .dlg.navkeep .dy.wide {
+  min-height: calc(100dvh - 64px - env(safe-area-inset-top, 0px));
+}
+
+/* Відкрита клавіатура: лічильник слів не займає місця, а текст можна підняти вище за неї */
+html.kbd .pshell > .scr.edit > .bs .stl {
+  display: none;
+}
+html.docscroll .pshell > .scr.edit .eb.eb {
+  padding-bottom: calc(150px + var(--kbh, 0px));
 }

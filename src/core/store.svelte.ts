@@ -392,6 +392,11 @@ function applyTheme() {
   document.documentElement.dataset.font = app.font
   const mq = window.matchMedia('(prefers-color-scheme: dark)')
   app.dark = app.theme === 'dark' || (app.theme === 'auto' && mq.matches)
+  // Колір панелей браузера (і поля за адресним рядком Safari) такий самий, як фон застосунку
+  const bg = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim()
+  if (!bg) return
+  document.documentElement.style.backgroundColor = bg
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', bg)
 }
 
 // Тема «авто» стежить за системною

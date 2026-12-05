@@ -54,7 +54,7 @@
   }
   :global(.phone) .box {
     top: auto;
-    bottom: max(10px, env(safe-area-inset-bottom));
+    bottom: max(4px, calc(env(safe-area-inset-bottom, 0px) - 24px));
     margin: 0 auto;
   }
   h3 {

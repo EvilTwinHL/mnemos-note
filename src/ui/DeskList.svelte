@@ -175,7 +175,7 @@
 <style>
   .tl.picked {
     background: var(--hv);
-    box-shadow: inset 3px 0 0 #2f7bf6;
+    box-shadow: inset 3px 0 0 var(--accent);
   }
   .open {
     user-select: none;
@@ -196,9 +196,9 @@
     border: 1.5px solid var(--ink2);
   }
   .box.on {
-    border-color: #2f7bf6;
-    background: #2f7bf6;
-    color: #fff;
+    border-color: var(--accent);
+    background: var(--accent);
+    color: var(--oninv);
   }
   .ib.act {
     background: var(--inv);

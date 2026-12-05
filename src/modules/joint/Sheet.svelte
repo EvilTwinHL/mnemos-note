@@ -50,6 +50,9 @@
     position: absolute;
     inset: 0;
     background: var(--scr);
+    -webkit-backdrop-filter: blur(5px);
+    backdrop-filter: blur(5px);
+    animation: fade var(--slow, 280ms) var(--ease, ease-out);
   }
   .sheet {
     position: relative;
@@ -57,18 +60,40 @@
     max-height: 92dvh;
     display: flex;
     flex-direction: column;
-    background: var(--fl);
-    border: 1px solid var(--bd);
+    background: color-mix(in srgb, var(--bar) 72%, transparent);
+    -webkit-backdrop-filter: blur(16px) saturate(1.8);
+    backdrop-filter: blur(16px) saturate(1.8);
+    border: 1px solid color-mix(in srgb, var(--bd) 55%, transparent);
     border-radius: 22px 22px 0 0;
     box-shadow: var(--sh2);
     padding-bottom: env(safe-area-inset-bottom, 0px);
+    /* На телефоні вікно виїжджає знизу */
+    animation: up var(--slow, 280ms) var(--ease, ease-out);
+  }
+  @keyframes fade {
+    from {
+      opacity: 0;
+    }
+  }
+  @keyframes up {
+    from {
+      transform: translateY(48px);
+      opacity: 0;
+    }
+  }
+  @keyframes center {
+    from {
+      transform: translateY(10px) scale(0.97);
+      opacity: 0;
+    }
   }
   @media (min-width: 640px) {
     .back {
       align-items: center;
     }
     .sheet {
-      border-radius: 22px;
+      border-radius: 18px;
+      animation: center var(--slow, 280ms) var(--spring, ease-out);
     }
   }
   header {

@@ -120,7 +120,7 @@
 
 <main class="mn">
   <div class="tp">
-    <h1 class="ttl">{note ? noteTitle(note) : tt('Оберіть або створіть нотатку')}</h1>
+    <h1 class="ttl"><span>{note ? noteTitle(note) : tt('Оберіть або створіть нотатку')}</span></h1>
     {#if note}
       <div class="cl">
         {#if note.deletedAt === null}
@@ -153,7 +153,7 @@
   {#if note}
     <div class="bt" bind:clientWidth={btW}>
       {#if !readonly}
-        <div class="tbar island" role="toolbar" aria-label={tt('Панель редагування')}>
+        <div class="tbar island glass" role="toolbar" aria-label={tt('Панель редагування')}>
           {#if paged}
             <button class="tbb pg" aria-label={tt('Попередні інструменти')} disabled={cur === 0} onpointerdown={keep} onclick={() => (page = cur - 1)}><Icon name="chev-l" size={16} /></button>
           {/if}
@@ -166,10 +166,10 @@
           {/if}
         </div>
       {:else if app.preview}
-        <button class="tbar island ed" onclick={() => (app.preview = false)}><Icon name="pencil" size={16} />{tt('Редагувати')}</button>
+        <button class="tbar island glass ed" onclick={() => (app.preview = false)}><Icon name="pencil" size={16} />{tt('Редагувати')}</button>
       {/if}
       {#if chipOn}
-        <span class="sch island" bind:clientWidth={chipW}><Icon name="count" size={15} />{statusLine}</span>
+        <span class="sch island glass" bind:clientWidth={chipW}><Icon name="count" size={15} />{statusLine}</span>
       {/if}
     </div>
   {/if}</main>
@@ -181,6 +181,16 @@
     min-width: 0;
     min-height: 0;
     container-type: inline-size;
+    position: relative;
+    /* Сторінка нотатки тягнеться до самих країв вікна: текст і розмиття не мають рамки */
+    margin: calc(-1 * var(--pad, 0px));
+  }
+  /* Текст прокручується на всю висоту, під обома панелями */
+  .mn :global(.eb) {
+    padding-top: calc(48px + var(--pad, 0px));
+    padding-bottom: calc(84px + var(--pad, 0px));
+    --sb-top: calc(50px + var(--pad, 0px));
+    --sb-bottom: calc(68px + var(--pad, 0px));
   }
   /* Мало місця: «Експорт» стає значком, вкладки отримують решту ширини */
   @container (max-width: 640px) {
@@ -198,8 +208,13 @@
     }
   }
   .tp {
+    position: absolute;
+    top: var(--pad, 0px);
+    left: var(--pad, 0px);
+    right: var(--pad, 0px);
+    z-index: 4;
+    pointer-events: none;
     height: 38px;
-    flex: none;
     display: flex;
     align-items: center;
     gap: 12px;
@@ -211,6 +226,28 @@
     padding: 0 6px;
     font-size: 17px;
     font-weight: 700;
+    display: flex;
+  }
+  /* Легке розмиття під назвою та кнопками: найсильніше вгорі й плавно сходить нанівець */
+  .tp::before {
+    content: '';
+    position: absolute;
+    top: calc(-1 * var(--pad, 0px));
+    left: calc(-1 * var(--pad, 0px));
+    right: calc(-1 * var(--pad, 0px));
+    height: calc(64px + var(--pad, 0px));
+    z-index: -1;
+    background: linear-gradient(color-mix(in srgb, var(--bg) 70%, transparent), color-mix(in srgb, var(--bg) 36%, transparent) 55%, transparent);
+    -webkit-backdrop-filter: blur(4px);
+    backdrop-filter: blur(4px);
+    -webkit-mask-image: linear-gradient(#000 50%, transparent);
+    mask-image: linear-gradient(#000 50%, transparent);
+    pointer-events: none;
+  }
+  .ttl span {
+    pointer-events: auto;
+    max-width: 100%;
+    padding: 6px 6px;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -229,10 +266,19 @@
     }
   }
   .cl {
+    pointer-events: auto;
     display: flex;
     gap: 8px;
     align-items: center;
     flex: none;
+  }
+  .cl .rb {
+    background: color-mix(in srgb, var(--fl) 78%, transparent);
+    -webkit-backdrop-filter: blur(18px) saturate(1.6);
+    backdrop-filter: blur(18px) saturate(1.6);
+  }
+  .cl .rb.on {
+    background: var(--inv);
   }
   .sv {
     height: 30px;
@@ -252,15 +298,31 @@
     border-radius: 8px;
   }
   .bt {
-    height: 64px;
-    flex: none;
+    position: absolute;
+    left: var(--pad, 0px);
+    right: var(--pad, 0px);
+    bottom: calc(var(--pad, 0px) + 4px);
+    z-index: 4;
+    pointer-events: none;
+    height: 52px;
     display: flex;
     align-items: center;
     justify-content: center;
     gap: 12px;
-    padding-top: 8px;
     min-width: 0;
-    overflow: hidden;
+  }
+  .bt > * {
+    pointer-events: auto;
+  }
+  .bt .tbb:hover,
+  .bt .tbb.mdl {
+    background: var(--segbg);
+  }
+  .bt .tbar,
+  .bt .sch {
+    background: var(--bar);
+    box-shadow: var(--sh3);
+    border-color: transparent;
   }
   .tbar {
     min-width: 0;

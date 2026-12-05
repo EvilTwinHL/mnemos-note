@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { docScrolls } from '../core/docscroll'
+  import { pill } from './pill'
   import { alertBox, confirmBox } from '../core/ask.svelte'
   import { tt, LOCALE, lang, LANGS, setLang } from '../core/i18n'
   import { onMount } from 'svelte'
@@ -202,12 +204,18 @@
     { key: 'docx', label: 'Word (.docx)' },
     { key: 'txt', label: tt('Текст (.txt)') },
   ] as const
+
+  // Коли прокручується вся сторінка, новий розділ починається зверху
+  $effect(() => {
+    void [page, cur]
+    if (docScrolls()) window.scrollTo(0, 0)
+  })
 </script>
 
 <svelte:window onkeydown={(e) => app.settingsOpen && e.key === 'Escape' && close()} />
 
 <button class="scrim" aria-label={tt('Закрити')} onclick={close}></button>
-<div class="dlg box" role="dialog" aria-modal="true" aria-label={tt('Налаштування')}>
+<div class="dlg box" class:navkeep={app.phone} role="dialog" aria-modal="true" aria-label={tt('Налаштування')}>
   <nav class="nav" aria-label={tt('Розділи налаштувань')}>
     <h2>{tt('Налаштування')}</h2>
     {#each SECTIONS as s (s.id)}
@@ -229,7 +237,7 @@
         <h3>{app.phone ? tt('Налаштування') : title}</h3>
       {/if}
       <input class="srch" type="search" bind:value={q} placeholder={tt('Пошук налаштувань')} aria-label={tt('Пошук налаштувань')} />
-      <button class="x cbtn" aria-label={tt('Закрити')} onclick={close}><Icon name="close" size={20} /></button>
+      {#if !app.phone}<button class="x cbtn" aria-label={tt('Закрити')} onclick={close}><Icon name="close" size={20} /></button>{/if}
     </div>
     <div class="pb">
     {#if app.phone && (page === 'list' || q.trim())}
@@ -318,7 +326,7 @@
     {:else if cur === 'view'}
       <div class="grp">
         <span class="lb">{tt('Тема')}</span>
-        <div class="seg" role="radiogroup" aria-label={tt('Тема')}>
+        <div use:pill class="seg" role="radiogroup" aria-label={tt('Тема')}>
           {#each themes as t (t.key)}
             <button role="radio" aria-checked={app.theme === t.key} class:on={app.theme === t.key} onclick={() => setTheme(t.key)}>{t.label}</button>
           {/each}
@@ -326,7 +334,7 @@
       </div>
       <div class="grp">
         <span class="lb">{tt('Шрифт інтерфейсу')}</span>
-        <div class="seg" role="radiogroup" aria-label={tt('Шрифт')}>
+        <div use:pill class="seg" role="radiogroup" aria-label={tt('Шрифт')}>
           {#each UI_FONTS as f (f.key)}
             <button role="radio" aria-checked={app.font === f.key} class:on={app.font === f.key} onclick={() => setFont(f.key)}>{f.label}</button>
           {/each}
@@ -335,7 +343,7 @@
       </div>
       <div class="grp">
         <span class="lb">{tt('Мова')}</span>
-        <div class="seg" role="radiogroup" aria-label={tt('Мова')}>
+        <div use:pill class="seg" role="radiogroup" aria-label={tt('Мова')}>
           {#each LANGS as l (l.key)}
             <button role="radio" aria-checked={lang === l.key} class:on={lang === l.key} onclick={() => lang !== l.key && setLang(l.key)}>{l.label}</button>
           {/each}
@@ -344,7 +352,7 @@
       </div>
       <div class="grp">
         <span class="lb">{tt('Шрифт нотаток')}</span>
-        <div class="seg" role="radiogroup" aria-label={tt('Шрифт нотаток')}>
+        <div use:pill class="seg" role="radiogroup" aria-label={tt('Шрифт нотаток')}>
           <button role="radio" aria-checked={app.noteFont === 'ui'} class:on={app.noteFont === 'ui'} onclick={() => setNoteFont('ui')}>{tt('Як в інтерфейсі')}</button>
           <button role="radio" aria-checked={app.noteFont === 'serif'} class:on={app.noteFont === 'serif'} onclick={() => setNoteFont('serif')}>{tt('З засічками')}</button>
         </div>
@@ -771,6 +779,23 @@
     animation: none;
     padding-top: env(safe-area-inset-top, 0px);
   }
+  :global(.phone) .box.box {
+    background: var(--bg);
+    animation: enter 260ms var(--ease);
+  }
+  :global(.phone) .pb > :global(*) {
+    animation: enter 240ms var(--ease);
+  }
+  @keyframes enter {
+    from {
+      opacity: 0;
+      transform: translateY(12px);
+    }
+  }
+  :global(.phone) .gl.gl,
+  :global(.phone) .srch2.srch2 {
+    background: var(--fl);
+  }
   :global(.phone) .nav {
     display: none;
   }
@@ -863,8 +888,13 @@
   :global(.phone) .ph {
     padding: 0 14px;
   }
+  /* Списки не стискаються й не обрізаються: прокручується все вікно */
+  :global(.phone) .pb > :global(*) {
+    flex-shrink: 0;
+  }
+  /* Низ списку не ховається під плаваючим меню */
   :global(.phone) .pb {
-    padding: 14px;
+    padding: 14px 14px calc(96px + env(safe-area-inset-bottom, 0px));
   }
   :global(.phone) h2 {
     display: none;
