@@ -10,7 +10,9 @@ import { activeProfileId } from './profiles'
 import { DGROUPS_ID, INBOX_ID, isLocalOnly, isSystemCollection, TAGS_ID, TEMPLATES_ID, type Collection, type Note, type View } from './types'
 import { pickTwin } from './daypage'
 import { mergeDay, sameDay, type DayData } from './daymerge'
-import { isJointId, jointOf, mergeJoint, sameJoint } from './joint'
+
+/** Службові записи старого «Планера» (їх лишили попередні версії) у списках не показуємо */
+export const isJointId = (id: string): boolean => id.startsWith('joint-')
 import { showDayTitle } from './daytitle'
 import { plainChars } from './markdown'
 
@@ -1212,10 +1214,6 @@ export async function mergeRemote(remote: RemoteChanges, localTombstones: Map<st
     const mine = local && !twin ? ($state.snapshot(local.meta?.diary) as DayData | undefined) : undefined
     const theirs = r.meta?.diary as DayData | undefined
     const day = mine && theirs ? mergeDay(r.updated > local!.updated ? theirs : mine, r.updated > local!.updated ? mine : theirs) : undefined
-    // Спільний простір: записи з обох версій
-    const ours = local ? jointOf($state.snapshot(local.meta)) : undefined
-    const remoteJoint = jointOf(r.meta)
-    const joint = ours && remoteJoint ? mergeJoint(ours, remoteJoint) : undefined
     if (!local) {
       app.notes.push(r)
       putNotes.push(r)
@@ -1259,13 +1257,6 @@ export async function mergeRemote(remote: RemoteChanges, localTombstones: Map<st
     }
     // Тут є те, чого ще немає на сервері: надішлемо наступною синхронізацією
     if (local && day && !sameDay(day, theirs)) local.updated = Math.max(local.updated, nowStamp(), r.updated + 1)
-    if (local && joint) {
-      if (!sameJoint(joint, jointOf(local.meta))) {
-        local.meta = { ...local.meta, joint }
-        if (!putNotes.includes(local)) putNotes.push(local)
-      }
-      if (!sameJoint(joint, remoteJoint)) local.updated = Math.max(local.updated, nowStamp(), r.updated + 1)
-    }
   }
   for (const c of conflicts) {
     const copy = createNote({

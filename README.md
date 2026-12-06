@@ -17,7 +17,6 @@ Write in a fast Markdown editor, keep everything on your own device, and sync th
 - **Folders, tags, favorites, pinned notes**, global search with filters, graph of links.
 - **Profiles with Google sign-in:** notes, settings, name and photo follow you across devices; data is isolated per profile.
 - **Diary module:** a page per day, events and reminders, repeating events, public holidays by country, read-only import of Apple/Google/any iCalendar feeds; optional mood and habit trackers, week review, NBU exchange rates, weather forecast and a second city’s time.
-- **Planner module:** tasks, menu, shopping, notes, events and a recipe book for every day; can be shared with someone close through a permanent link, without an account for them. Whoever has the link can change everything in that space (and nothing else).
 - **Modules:** diary, board, templates and more; switch them on and off.
 - **Private by design:** your server, your database. Optional per-note password encryption.
 - **Installable:** PWA for iPhone/Android/desktop browsers, native app for Windows (Tauri, auto-update).

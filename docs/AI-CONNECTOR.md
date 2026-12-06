@@ -24,7 +24,6 @@ Whether the Gemini or ChatGPT apps offer custom connectors depends on your plan 
 |---|---|---|---|
 | Read and search | on | `list_folders`, `search_notes`, `get_note` | What it reads goes to the company that runs the AI |
 | Diary and events | off | `get_diary` | Regardless of open folders |
-| Shared: read and fill | off | `get_shared`, `add_shared`, `update_shared` | The other person writes there too: agree on it with them. The AI cannot delete |
 | Create notes | on | `create_note` (tag `ai`) | |
 | Edit notes | off | `append_to_note`, `replace_in_note` | The previous text stays in “Previous versions” |
 | Organize | off | `organize_note` | Move, tags, pin, archive |

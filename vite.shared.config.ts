@@ -1,10 +1,10 @@
 // Окрема збірка сторінки за посиланнями (shared.html). Запускається після основної й дописує свої файли в ту саму
-// папку (shared-assets/). Власна версія: перший запис src/modules/joint/news.json.
+// папку (shared-assets/). Власна версія: перший запис src/shared/news.json.
 import { readFileSync } from 'node:fs'
 import { svelte } from '@sveltejs/vite-plugin-svelte'
 import { defineConfig, type Plugin } from 'vite'
 
-const news = JSON.parse(readFileSync(new URL('./src/modules/joint/news.json', import.meta.url), 'utf8')) as { version: string }[]
+const news = JSON.parse(readFileSync(new URL('./src/shared/news.json', import.meta.url), 'utf8')) as { version: string }[]
 const version = news[0].version
 const beta = process.env.BETA === '1'
 const pub = process.env.PUBLIC === '1'

@@ -1,3 +1,8 @@
+## 0.49.0 «Odyssey» · 07.12.2026
+### Changed
+- The Planner module is removed from the general app: it is now a separate private edition. Regular notes, the diary, the board and links to notes and task lists work as before.
+- The AI connector and its settings no longer include the Planner section.
+
 ## 0.48.51 «Perseus» · 06.12.2026
 The whole Perseus release (0.48.0–0.48.51).
 ### Added
