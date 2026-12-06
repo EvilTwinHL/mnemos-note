@@ -84,11 +84,16 @@ export function formatMoney(cents: number, cur: string, locale: string): string 
 
 /** Записи-гроші днів від from до to включно (дні як РРРР-ММ-ДД) */
 export function entriesOf(days: Record<string, Item[]>, from: string, to: string): Entry[] {
-  const out: Entry[] = []
+  // Той самий запис на двох днях (після перенесення дати) береться один раз: новіший
+  const newest = new Map<string, Entry>()
   for (const [day, items] of Object.entries(days)) {
-    if (day < from || day > to) continue
-    for (const item of items) if (item.kind === 'money' && !item.del && item.amount) out.push({ item, day })
+    for (const item of items) {
+      if (item.kind !== 'money' || item.del) continue
+      const have = newest.get(item.id)
+      if (!have || item.t > have.item.t) newest.set(item.id, { item, day })
+    }
   }
+  const out = [...newest.values()].filter(({ item, day }) => item.amount && day >= from && day <= to)
   return out.sort((a, b) => b.day.localeCompare(a.day) || a.item.created - b.item.created)
 }
 
