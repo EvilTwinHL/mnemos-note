@@ -1,5 +1,5 @@
-## 0.48.50 «Perseus» · 06.12.2026
-The whole Perseus release (0.48.0–0.48.50).
+## 0.48.51 «Perseus» · 06.12.2026
+The whole Perseus release (0.48.0–0.48.51).
 ### Added
 - The tool icons on a computer can be reordered by dragging; the order is remembered on that device.
 - Weight: “From a screenshot” reads the weight, date, BMI and body fat off a scale screenshot (or a Ctrl+V paste). Recognition runs on the device and the image is not sent anywhere; the site now allows WebAssembly for this.
@@ -33,6 +33,7 @@ The whole Perseus release (0.48.0–0.48.50).
 - Phone: the bottom bar now has categories. “Aa” opens formatting (bold, italic, headings, lists, checklist, quote, link), and the paperclip opens attachments (picture, file, scan, voice note, link to a note). They are no longer duplicated in “More”.
 - On phones the bottom bar has Shared instead of Modules; module tools are reachable from settings.
 ### Fixed
+- Finance: changing a payment's date no longer leaves the entry on the old day, which made the tab freeze.
 - iPhone: the line you are typing moves above the editing bar over the keyboard.
 - The check marks in menus are no longer stretched.
 - Emoji missing from the device font are no longer shown as an empty frame in the picker (iPhone drew it differently; now also checked by glyph width; Emoji 18, which iPhones do not have yet, is hidden on Apple devices).

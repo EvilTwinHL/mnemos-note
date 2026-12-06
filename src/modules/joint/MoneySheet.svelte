@@ -98,7 +98,10 @@
       delete next.on
     }
     if (isNew) celebrate()
-    put(when, next, isNew || when === day ? undefined : day)
+    const moved = !isNew && when !== day
+    put(when, next, moved ? day : undefined)
+    // Запис не повинен лишатися й на старому дні: інакше він буде двічі
+    if (moved) put(day, { ...item, del: true, t: Date.now() })
     // Оплачене куплене: позначаємо те, що ще не позначили
     for (const i of chosen) {
       if (i.done) continue
