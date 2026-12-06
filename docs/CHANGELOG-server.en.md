@@ -4,6 +4,10 @@ The server version is in `worker/src/index.ts` (`SERVER_VERSION`) and available 
 The server is versioned separately from the web version and the Windows app. Significant releases have a codename (see [VERSIONING.md](VERSIONING.md)).
 Entries before 0.6.0 were restored retrospectively from the development history, so no dates are given.
 
+## 0.15.0 «Odyssey» · 07.12.2026
+### Changed
+- Removed the shared-space addresses (/joint/…) and the AI tools get_shared, add_shared, update_shared. Links to notes and task lists are unchanged. No database migration needed.
+
 ## 0.14.0 «Perseus» · 03.12.2026
 The whole Perseus release (0.13.0–0.14.0).
 ### Added

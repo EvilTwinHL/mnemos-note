@@ -1,3 +1,6 @@
+## 0.26.0 «Odyssey» · 07.12.2026 (web part 0.49.0)
+The Planner is removed from the general app; the rest is as in web part 0.49.0.
+
 ## 0.25.20 «Perseus» · 06.12.2026 (web part 0.48.51)
 The whole Perseus release (0.25.0–0.25.20). Everything new in the web part is described in its changelog.
 - The “Shared” module and fixes from web 0.48.
