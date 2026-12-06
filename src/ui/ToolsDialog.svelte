@@ -16,7 +16,7 @@
   )
   const close = () => (app.tool = null)
   /** На телефоні під цими інструментами лишається нижнє меню, тож окрема кнопка «Закрити» не потрібна */
-  const docked = $derived(!inline && (app.tool === 'diary' || app.tool === 'joint'))
+  const docked = $derived(!inline && app.tool === 'diary')
 </script>
 
 <svelte:window onkeydown={(e) => app.tool && e.key === 'Escape' && !e.defaultPrevented && close()} />

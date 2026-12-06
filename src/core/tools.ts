@@ -1,9 +1,8 @@
 // Дані для оглядових інструментів: граф зв'язків і щоденник (дні з нотатками й нагадуваннями). Усе рахується з уже наявних нотаток.
 import { remindOf } from './reminders'
 import { wikiTargets } from './search'
-import { app, descendantIds } from './store.svelte'
+import { app, descendantIds, isJointId } from './store.svelte'
 import { TEMPLATES_ID, type Note } from './types'
-import { isJointId } from './joint'
 
 import { tt } from './i18n'
 const live = (): Note[] => {

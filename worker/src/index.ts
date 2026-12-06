@@ -24,7 +24,6 @@ const SERVER_NAME = 'Mnemos Note sync'
 import { sendPush, type VapidKeys } from './webpush'
 import { applyText, docFrom, stateOf } from '../../src/core/crdt-core'
 import { applyTaskOp, type TaskOp } from '../../src/core/sharetasks'
-import { BOOK_KINDS, cleanItem, dayId, dayOfId, FILE_ID as JOINT_FILE, isIsoDay, jointOf, putItem, ROOT_COLLECTION, SPACE_ID, type Item, type JointData } from '../../src/core/joint'
 
 interface Env extends GoogleEnv {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -417,107 +416,6 @@ async function adminLimits(env: Env): Promise<Response> {
   return json({ limits: await limitsOf(env), defaults: defaultLimits(env) })
 }
 
-/** Посилання на спільний простір і книга з нього; інакше готова відповідь */
-async function openJoint(env: Env, token: unknown): Promise<{ owner: string; space: Entity } | Response> {
-  const row = await openShare(env, token)
-  if (row instanceof Response) return row
-  const space = row.edit === 2 && !(await hasKeybag(env, row.owner)) ? await liveNote(env, row.owner, SPACE_ID) : null
-  return space ? { owner: row.owner, space } : json({ error: 'Посилання недійсне або вимкнене' }, 404)
-}
-
-/** Усі дні, рецепти й імена. since: позначка з попередньої відповіді, щоб без змін нічого не читати й не надсилати */
-async function jointGet(req: Request, env: Env): Promise<Response> {
-  const { token, since } = (await req.json().catch(() => ({}))) as { token?: string; since?: number }
-  const open = await openJoint(env, token)
-  if (open instanceof Response) return open
-  // Службові нотатки мають id, що починається з «joint-» (далі за абеткою лише «joint.»)
-  const range = "FROM notes WHERE owner = ?1 AND id >= 'joint-' AND id < 'joint.'"
-  const last = await env.DB.prepare('SELECT MAX(server_ts) AS ts ' + range).bind(open.owner).first()
-  const mark = Number(last?.ts ?? 0)
-  if (since === mark) return json({ same: true })
-  const rows = (await env.DB.prepare('SELECT data ' + range).bind(open.owner).all()).results as { data: string }[]
-  const days: Record<string, Item[]> = {}
-  for (const r of rows) {
-    const note = JSON.parse(r.data) as Entity
-    const iso = dayOfId(note.id)
-    const data = jointOf(note.meta)
-    if (iso && data && !note.deletedAt) days[iso] = data.items
-  }
-  const book = jointOf(open.space.meta)
-  return json({ since: mark, days, recipes: book?.items ?? [], names: book?.names ?? null, cities: book?.cities?.list ?? [] })
-}
-
-const JOINT_LIMIT = 300 // змін з однієї адреси за вікно
-const JOINT_PHOTOS = 40 // фото з однієї адреси за вікно
-const JOINT_DAYS_MAX = 1500 // скільки спільних днів може бути, щоб посиланням не забити профіль
-
-/** Гість пише лише в близькі дати: два роки назад і п'ять уперед */
-function guestDay(iso: string, now: number): boolean {
-  const year = new Date(now).getUTCFullYear()
-  const asked = Number(iso.slice(0, 4))
-  return asked >= year - 2 && asked <= year + 5
-}
-
-/** Один запис від гостя: у день (day) чи в книгу рецептів (day: null). Новий день створюється тут */
-async function jointPut(req: Request, env: Env): Promise<Response> {
-  const body = (await req.json().catch(() => ({}))) as { token?: string; day?: unknown; item?: Item; from?: unknown }
-  if (await tooMany(env.DB, req, 'joint', JOINT_LIMIT, TASK_WINDOW, true)) return json({ error: 'Забагато змін поспіль: зачекайте кілька хвилин' }, 429)
-  const open = await openJoint(env, body.token)
-  if (open instanceof Response) return open
-  const day = body.day
-  const now = Date.now()
-  const probe = cleanItem({ ...body.item, t: now })
-  if (!probe || (day === null ? !BOOK_KINDS.includes(probe.kind) : !isIsoDay(day) || !guestDay(day, now) || BOOK_KINDS.includes(probe.kind))) return json({ error: 'Некоректний запит' }, 400)
-  const id = day === null ? SPACE_ID : dayId(day as string)
-  const row = await env.DB.prepare('SELECT data FROM notes WHERE owner = ?1 AND id = ?2').bind(open.owner, id).first()
-  const note: Entity = row
-    ? (JSON.parse(String(row.data)) as Entity)
-    : { id, title: String(day), text: '', created: now, updated: now, source: '', tags: [], collectionId: ROOT_COLLECTION, lang: '', pinned: false, archived: false, deletedAt: null, meta: {} }
-  if (!row && day !== null) {
-    const days = await env.DB.prepare("SELECT COUNT(*) AS n FROM notes WHERE owner = ?1 AND id >= 'joint-day-' AND id < 'joint-day.'").bind(open.owner).first()
-    if (Number(days?.n ?? 0) >= JOINT_DAYS_MAX) return json({ error: 'У цій нотатці більше немає місця' }, 413)
-  }
-  const data: JointData = jointOf(note.meta) ?? { items: [] }
-  // Перенесення з іншого дня: автора й виконавця беремо з того запису, а не зі слів гостя
-  let origin: Item | undefined
-  if (isIsoDay(body.from) && day !== null && body.from !== day) {
-    const source = await env.DB.prepare('SELECT data FROM notes WHERE owner = ?1 AND id = ?2').bind(open.owner, dayId(body.from)).first()
-    if (source) origin = jointOf((JSON.parse(String(source.data)) as Entity).meta)?.items.find((i) => i.id === probe.id)
-  }
-  const next = putItem(data, probe, 'g', now, origin)
-  if (!next) return json({ error: 'Список уже змінився: перевірте його й спробуйте ще раз' }, 409)
-  if (await overQuota(env, open.owner, 'notes')) return json({ error: 'У цій нотатці більше немає місця' }, 413)
-  const updated = Math.max(now, stamp(note) + 1)
-  const changed = { ...note, deletedAt: null, meta: { ...(note.meta as object), joint: next }, updated }
-  if (await storeNotes(env.DB, open.owner, [changed], now)) return json({ error: 'У цій нотатці більше немає місця' }, 413)
-  const saved = await liveNote(env, open.owner, id)
-  return json({ items: jointOf(saved?.meta)?.items ?? next.items })
-}
-
-/** Фото страви від гостя. Лише картинки й лише з id «jf-…»: решту файлів профілю гість не бачить і не змінює */
-async function jointFilePut(req: Request, env: Env): Promise<Response> {
-  const { token, id, mime, data } = (await req.json().catch(() => ({}))) as { token?: string; id?: string; mime?: string; data?: string }
-  if (await tooMany(env.DB, req, 'joint-photo', JOINT_PHOTOS, TASK_WINDOW, true)) return json({ error: 'Забагато змін поспіль: зачекайте кілька хвилин' }, 429)
-  const open = await openJoint(env, token)
-  if (open instanceof Response) return open
-  if (typeof id !== 'string' || !JOINT_FILE.test(id) || typeof data !== 'string' || !/^[A-Za-z0-9+/]+={0,2}$/.test(data) || !/^image\/(webp|jpeg|png)$/.test(String(mime))) return json({ error: 'Некоректний файл' }, 400)
-  if (data.length > MAX_FILE_B64) return json({ error: 'Файл завеликий' }, 413)
-  if (await overQuota(env, open.owner, 'images')) return json({ error: KIND_FULL.images }, 413)
-  await env.DB.prepare('INSERT OR IGNORE INTO files (owner, id, mime, size, data, created) VALUES (?1, ?2, ?3, ?4, ?5, ?6)')
-    .bind(open.owner, id, mime, Math.floor((data.length * 3) / 4), data, Date.now())
-    .run()
-  return json({ ok: true })
-}
-
-async function jointFileGet(req: Request, env: Env): Promise<Response> {
-  const { token, id } = (await req.json().catch(() => ({}))) as { token?: string; id?: string }
-  const open = await openJoint(env, token)
-  if (open instanceof Response) return open
-  if (typeof id !== 'string' || !JOINT_FILE.test(id)) return json({ error: 'Файл не знайдено' }, 404)
-  const row = await env.DB.prepare("SELECT mime, data FROM files WHERE owner = ?1 AND id = ?2 AND mime LIKE 'image/%'").bind(open.owner, id).first()
-  return row ? json({ mime: row.mime, data: row.data }) : json({ error: 'Файл не знайдено' }, 404)
-}
-
 /** Нові ліміти для всіх профілів; порожнє тіло повертає значення сервера */
 async function adminSetLimits(req: Request, env: Env): Promise<Response> {
   const body = await readBody<{ limits?: Record<string, unknown> | null }>(req)
@@ -768,13 +666,10 @@ async function getFile(req: Request, env: Env, owner: string): Promise<Response>
 
 // Посилання для читання: знімок нотатки за довгим випадковим кодом (його не підібрати), з терміном дії
 async function shareCreate(req: Request, env: Env, owner: string): Promise<Response> {
-  const { noteId, title, text, ttlDays, edit } = (await req.json().catch(() => ({}))) as { noteId?: string; title?: string; text?: string; ttlDays?: number | null; edit?: boolean | 'joint' }
+  const { noteId, title, text, ttlDays, edit } = (await req.json().catch(() => ({}))) as { noteId?: string; title?: string; text?: string; ttlDays?: number | null; edit?: boolean }
   if (typeof noteId !== 'string' || !noteId || noteId.length > 80 || typeof text !== 'string' || text.length > MAX_ROW) return json({ error: 'Некоректний запит' }, 400)
   const live = edit === true
-  // Спільний простір: одне постійне посилання на всі спільні дні (edit = 2)
-  const joint = edit === 'joint'
-  if (joint && noteId !== SPACE_ID) return json({ error: 'Некоректний запит' }, 400)
-  if (live || joint) {
+  if (live) {
     if (await hasKeybag(env, owner)) return json({ error: 'У зашифрованому профілі список завдань за посиланням недоступний' }, 400)
     if (!(await liveNote(env, owner, noteId))) return json({ error: 'Нотатки ще немає на сервері: дочекайтеся синхронізації' }, 409)
   }
@@ -787,10 +682,9 @@ async function shareCreate(req: Request, env: Env, owner: string): Promise<Respo
   await env.DB.batch([
     dropShareFiles(env, owner, noteId),
     env.DB.prepare('DELETE FROM shares WHERE owner = ?1 AND note_id = ?2').bind(owner, noteId),
-    env.DB.prepare('INSERT INTO shares (token, owner, note_id, title, text, created, expires, edit) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)').bind(token, owner, noteId, String(title ?? '').slice(0, 300), live || joint ? '' : text, now, expires, joint ? 2 : live ? 1 : 0),
+    env.DB.prepare('INSERT INTO shares (token, owner, note_id, title, text, created, expires, edit) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)').bind(token, owner, noteId, String(title ?? '').slice(0, 300), live ? '' : text, now, expires, live ? 1 : 0),
   ])
   if (live) return json({ token, expires, edit: true })
-  if (joint) return json({ token, expires, joint: true })
   // Зашифрований профіль: сервер не може прочитати файли, тож застосунок надішле їхні відкриті копії для посилання
   return json({ token, expires, needFiles: await hasKeybag(env, owner) })
 }
@@ -820,7 +714,7 @@ async function shareFile(req: Request, env: Env, owner: string): Promise<Respons
 async function shareRevoke(req: Request, env: Env, owner: string): Promise<Response> {
   const { noteId } = (await req.json().catch(() => ({}))) as { noteId?: string }
   if (typeof noteId !== 'string' || !noteId) return json({ error: 'Некоректний запит' }, 400)
-  await env.DB.batch([dropShareFiles(env, owner, noteId), env.DB.prepare('DELETE FROM shares WHERE owner = ?1 AND note_id = ?2').bind(owner, noteId), ...(noteId === SPACE_ID ? dropGuestPush(env, owner) : [])])
+  await env.DB.batch([dropShareFiles(env, owner, noteId), env.DB.prepare('DELETE FROM shares WHERE owner = ?1 AND note_id = ?2').bind(owner, noteId)])
   return json({ ok: true })
 }
 
@@ -859,7 +753,6 @@ async function shareGet(req: Request, env: Env): Promise<Response> {
   const { token, since } = (await req.json().catch(() => ({}))) as { token?: string; since?: number }
   const row = await openShare(env, token)
   if (row instanceof Response) return row
-  if (row.edit === 2) return json({ error: 'Посилання недійсне або вимкнене' }, 404)
   let version = 0
   if (row.edit) {
     const note = (await hasKeybag(env, row.owner)) ? null : await liveNote(env, row.owner, row.note_id)
@@ -1311,24 +1204,6 @@ async function saveEvents(env: Env, owner: string, body: EventsBody | null): Pro
   return json({ ok: true, count: rows.length })
 }
 
-/**
- * Сповіщення людини за постійним посиланням «Спільних»: підписка й нагадування лежать під ключем «g:власник»
- * (без входу й профілю). Сторінка гостя сама рахує найближчі нагадування й передає їх сюди, як застосунок власника.
- */
-const GUEST_DEVICES = 6
-async function jointPush(req: Request, env: Env, what: 'subscribe' | 'unsubscribe' | 'events'): Promise<Response> {
-  const body = (await req.json().catch(() => null)) as (SubBody & EventsBody & { token?: string }) | null
-  if (await tooMany(env.DB, req, 'joint-push', 120, TASK_WINDOW, true)) return json({ error: 'Забагато змін поспіль: зачекайте кілька хвилин' }, 429)
-  const open = await openJoint(env, body?.token)
-  if (open instanceof Response) return open
-  const key = 'g:' + open.owner
-  if (what === 'subscribe') return saveSubscription(env, key, body, GUEST_DEVICES)
-  if (what === 'events') return saveEvents(env, key, body)
-  if (typeof body?.endpoint !== 'string') return json({ error: 'Некоректний запит' }, 400)
-  await env.DB.prepare('DELETE FROM push_subs WHERE owner = ?1 AND endpoint = ?2').bind(key, body.endpoint).run()
-  return json({ ok: true })
-}
-
 /** Усе, що стосується сповіщень гостя цього профілю: коли профіль чи посилання зникають */
 const dropGuestPush = (env: Env, owner: string): D1PreparedStatement[] => [
   env.DB.prepare('DELETE FROM push_subs WHERE owner = ?1').bind('g:' + owner),
@@ -1424,14 +1299,6 @@ export default {
       // Список завдань за посиланням: лише дії з завданнями, обмежені за частотою
       if (path === '/share/task' && req.method === 'POST') return await shareTask(req, env)
       // Спільний простір за постійним посиланням
-      if (path === '/joint/get' && req.method === 'POST') return await jointGet(req, env)
-      if (path === '/joint/put' && req.method === 'POST') return await jointPut(req, env)
-      if (path === '/joint/file/put' && req.method === 'POST') return await jointFilePut(req, env)
-      if (path === '/joint/file/get' && req.method === 'POST') return await jointFileGet(req, env)
-      if (path === '/joint/push/key') return json({ key: env.VAPID_PUBLIC ?? null })
-      if (path === '/joint/push/subscribe' && req.method === 'POST') return await jointPush(req, env, 'subscribe')
-      if (path === '/joint/push/unsubscribe' && req.method === 'POST') return await jointPush(req, env, 'unsubscribe')
-      if (path === '/joint/push/events' && req.method === 'POST') return await jointPush(req, env, 'events')
 
       // Вхід через Google: ці запити без ключа, їх захищає перевірка токена Google та перелік дозволених адрес
       if (path === '/auth/config' && req.method === 'GET') return authConfig(env)

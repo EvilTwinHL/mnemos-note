@@ -204,11 +204,11 @@
   // Граф і дошка мають власний рух по екрану, тож лишаються як є
   const flows = iosBrowser()
   $effect(() => {
-    const sheet = !!app.settingsOpen || app.tool === 'diary' || app.tool === 'joint'
-    const on = flows && app.phone && app.ready && (!app.tool || app.tool === 'diary' || app.tool === 'joint')
+    const sheet = !!app.settingsOpen || app.tool === 'diary'
+    const on = flows && app.phone && app.ready && (!app.tool || app.tool === 'diary')
     const root = document.documentElement.classList
     root.toggle('docscroll', on)
-    // Щоденник, Планер і Налаштування стають самою сторінкою
+    // Щоденник і Налаштування стають самою сторінкою
     root.toggle('docsheet', on && sheet)
   })
   $effect(() => {
@@ -224,7 +224,7 @@
     <div class="content" class:bar={isTauri}>
       {#if app.phone}<Phone />{:else}<Desktop />{/if}
     </div>
-    {#if app.phone && app.pane !== 'editor' && (!app.tool || app.tool === 'diary' || app.tool === 'joint')}<PhoneDock />{/if}
+    {#if app.phone && app.pane !== 'editor' && (!app.tool || app.tool === 'diary')}<PhoneDock />{/if}
     <ContextMenu />
     <Picker />
     {#each registry.overlays as o (o.moduleId + o.id)}{@const Overlay = o.component}<Overlay />{/each}

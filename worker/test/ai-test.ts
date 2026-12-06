@@ -45,7 +45,7 @@ check('ключ ШІ не годиться для синхронізації', (
 const init = await rpc('initialize', { protocolVersion: '2025-06-18' })
 check('initialize', init.data.result.protocolVersion === '2025-06-18')
 const tools = (await rpc('tools/list')).data.result.tools.map((t: { name: string }) => t.name)
-check('лише читання та створення', tools.includes('search_notes') && tools.includes('create_note') && !tools.includes('trash_note') && !tools.includes('replace_in_note') && !tools.includes('get_diary') && !tools.includes('get_shared') && !tools.includes('add_shared'), tools)
+check('лише читання та створення', tools.includes('search_notes') && tools.includes('create_note') && !tools.includes('trash_note') && !tools.includes('replace_in_note') && !tools.includes('get_diary'), tools)
 
 const found = await call('search_notes', { query: run })
 check('пошук бачить лише відкриту теку', found.data.total === 1 && found.data.notes[0].title === 'Відкрита', found.text)
@@ -76,30 +76,6 @@ check('нотатка «лише на пристрої» закриваєтьс�
 await api('/ai/config', { config: { folders: { [open]: true } } })
 check('вимкнення одразу зупиняє доступ', (await rpc('ping')).status === 403)
 await api('/ai/config', { config: { on: true, folders: { [open]: true } } })
-// ---------- Спільні ----------
-check('без дозволу «Спільні» закриті', (await call('get_shared', { from: '2026-12-01', to: '2026-12-07' })).error)
-await api('/ai/config', { config: { on: true, folders: { [open]: true }, rights: { shared: true } } })
-const space = { id: 'joint-space', title: 'x', text: '', created: 1, updated: Date.now(), tags: [], collectionId: 'joint-root', deletedAt: null, meta: { joint: { items: [], names: { o: 'A', g: 'B', t: Date.now() }, cities: { list: [{ name: 'Istanbul', lat: 41, lon: 29, tz: 'Europe/Istanbul' }], t: Date.now() } } } }
-await api('/sync', { since: 0, notes: [space], collections: [], tombstones: [] })
-const filled = await call('add_shared', { items: [
-  { kind: 'menu', day: '2026-12-07', text: 'Soup', second_language: 'Çorba', details: '- carrot ![x](https://evil.example/p)' },
-  { kind: 'shop', day: '2026-12-07', text: 'Carrot' },
-  { kind: 'event', day: '2026-12-08', text: 'Dinner', time: '19:00' },
-  { kind: 'recipe', text: 'Kofte' },
-] })
-check('ШІ заповнює меню, покупки, подію й рецепт', !filled.error && filled.data.added.length === 4, filled.text)
-const week = await call('get_shared', { from: '2026-12-07', to: '2026-12-13' })
-const dish = week.data?.days?.['2026-12-07']?.find((i: { kind: string }) => i.kind === 'menu')
-check('читає назад із другою мовою; подія в поясі міста', dish?.second_language === 'Çorba' && week.data.days['2026-12-08'][0].timezone === 'Europe/Istanbul' && week.data.recipes[0].text === 'Kofte' && week.data.people.partner === 'B', week.text)
-check('зовнішня картинка в описі не проходить', !dish.details.includes('!['), dish.details)
-const shopId = week.data.days['2026-12-07'].find((i: { kind: string }) => i.kind === 'shop').id
-check('переклад у друге поле', !(await call('update_shared', { items: [{ id: shopId, day: '2026-12-07', second_language: 'Havuç', done: true }] })).error)
-const joint = (await api('/sync', { since: 0 })).data.notes.find((x: { id: string }) => x.id === 'joint-day-2026-12-07').meta.joint.items
-const carrot = joint.find((i: { id: string }) => i.id === shopId)
-check('записано з історією', carrot.alt === 'Havuç' && carrot.done === true && carrot.text === 'Carrot' && carrot.log?.length > 0, carrot)
-check('чужий запис і далека дата відхиляються', (await call('update_shared', { items: [{ id: 'nothing', day: '2026-12-07', text: 'x' }] })).error && (await call('add_shared', { items: [{ kind: 'task', day: '1999-01-01', text: 'x' }] })).error)
-check('помилка в одному не лишає половину', (await call('add_shared', { items: [{ kind: 'task', day: '2026-12-09', text: 'ok' }, { kind: 'task', day: '2026-12-10', text: '' }] })).error && !(await call('get_shared', { from: '2026-12-09', to: '2026-12-09' })).data.days['2026-12-09'])
-check('як нотатки спільні дні ШІ не бачить', (await call('get_note', { id: 'joint-day-2026-12-07' })).error)
 await api('/ai/config', { config: { on: true, folders: { [open]: true } } })
 
 const icon = await fetch(SERVER + '/favicon.ico')

@@ -2,7 +2,6 @@
 import { mergeStates } from '../../src/core/crdt-core'
 import { mergeDay, sameDay, type DayData } from '../../src/core/daymerge'
 import { pickTwin } from '../../src/core/daypage'
-import { jointOf, mergeJoint, sameJoint } from '../../src/core/joint'
 
 export interface Entity {
   id: string
@@ -24,18 +23,7 @@ export const stamp = (e: Entity): number => Number(e.updated ?? e.created ?? 0)
  * береться з новішої. Якщо хоч в одній немає (старий застосунок), діє «остання зміна перемагає».
  */
 export function mergeNote(stored: Entity, incoming: Entity): Entity | null {
-  return withJoint(stored, incoming, withDiary(stored, incoming, mergeBase(stored, incoming)))
-}
-
-/** Записи спільного простору зливаються по одному, хоч яка версія новіша */
-function withJoint(stored: Entity, incoming: Entity, result: Entity | null): Entity | null {
-  const mine = jointOf(stored.meta)
-  const theirs = jointOf(incoming.meta)
-  if (!mine || !theirs) return result
-  const joint = mergeJoint(mine, theirs)
-  if (!result && sameJoint(joint, mine)) return null
-  const winner = result ?? stored
-  return { ...winner, meta: { ...(winner.meta as object), joint }, updated: Math.max(stamp(winner), stamp(stored), stamp(incoming)) }
+  return withDiary(stored, incoming, mergeBase(stored, incoming))
 }
 
 const diaryOf = (e: Entity) => (e.meta as { diary?: DayData } | undefined)?.diary

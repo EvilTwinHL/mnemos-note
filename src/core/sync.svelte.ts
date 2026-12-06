@@ -1044,21 +1044,6 @@ export async function createShare(noteId: string, title: string, text: string, t
   return { token: res.token, expires: res.expires, at: Date.now() }
 }
 
-/** Постійне посилання на спільний простір: одне на всі дні, без терміну дії */
-export async function createJointShare(): Promise<ShareInfo> {
-  const cfg = requireCfg()
-  // Книга простору має вже бути на сервері
-  await syncNow()
-  const res = await api<{ token: string; expires: null; joint?: boolean }>(cfg.url, '/share/create', { token: cfg.token, body: { noteId: 'joint-space', title: 'joint', text: '', ttlDays: null, edit: 'joint' } })
-  if (!res.joint) {
-    await revokeShare('joint-space')
-    throw new Error(tt('Сервер ще не вміє ділитися спільним простором: оновіть його'))
-  }
-  return { token: res.token, expires: null, at: Date.now(), edit: true }
-}
-
-export const jointLink = (token: string): string => shareLink(token).replace('shared.html#share=', 'shared.html#joint=')
-
 export async function revokeShare(noteId: string): Promise<void> {
   const cfg = requireCfg()
   await api(cfg.url, '/share/revoke', { token: cfg.token, body: { noteId } })

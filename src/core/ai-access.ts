@@ -1,7 +1,7 @@
 // Що бачить і що може ШІ через конектор. Спільне для сервера (тут це справді перевіряється) та застосунку
 // (позначки на теках і нотатках). За замовчуванням закрито все: людина сама відкриває теки чи нотатки.
 
-export const AI_RIGHTS = ['read', 'diary', 'shared', 'create', 'edit', 'organize', 'trash'] as const
+export const AI_RIGHTS = ['read', 'diary', 'create', 'edit', 'organize', 'trash'] as const
 export type AiRight = (typeof AI_RIGHTS)[number]
 
 export interface AiConfig {
@@ -18,7 +18,7 @@ export interface AiConfig {
 
 export const defaultAiConfig = (): AiConfig => ({
   on: false,
-  rights: { read: true, diary: false, shared: false, create: true, edit: false, organize: false, trash: false },
+  rights: { read: true, diary: false, create: true, edit: false, organize: false, trash: false },
   all: false,
   folders: {},
   notes: {},
